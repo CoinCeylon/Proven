@@ -1,0 +1,195 @@
+:root {
+  --bg: #0e140f;
+  --bg-desktop: #080c09;
+  --surface: #17201a;
+  --surface-2: #1f2a22;
+  --surface-3: #29372d;
+  --text: #eef3ea;
+  --muted: #a2b0a4;
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-muted: #7f8f82;
+  --lime: #c9f26b;
+  --lime-ink: #0e140f;
+  --lime-tint: rgba(201, 242, 107, 0.14);
+  --amber: #f4b942;
+  --amber-tint: rgba(244, 185, 66, 0.16);
+  --coral: #ff8a78;
+  --coral-tint: rgba(255, 138, 120, 0.14);
+  --periwinkle: #a9b4ff;
+  --periwinkle-tint: rgba(169, 180, 255, 0.12);
+
+  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --safe-top: max(12px, env(safe-area-inset-top, 0px));
+  --safe-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  --target-size: 44px;
+}
+
+@media (pointer: fine) {
+  :root {
+    --target-size: 36px;
+  }
+}
+
+html {
+  color-scheme: dark;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  scroll-padding-bottom: calc(6.5rem + var(--safe-bottom));
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (min-width: 520px) {
+  body {
+    background-color: var(--bg);
+  }
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+:where(a, code, .mono-hash) {
+  overflow-wrap: anywhere;
+}
+
+:where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :where(a:any-link, button, [aria-current='page']) {
+    outline: 2px solid ButtonText;
+  }
+}
+
+@keyframes pulse-vote {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pulse-vote {
+  animation: pulse-vote 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-vote {
+    animation: none;
+  }
+}
+
+/* Native <progress> styling per Modern Web Guidance */
+.proven-progress {
+  appearance: none;
+  border: 0 solid;
+  inline-size: 100%;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: clip;
+  display: block;
+}
+
+.proven-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.proven-progress::-webkit-progress-value {
+  background: var(--lime);
+  border-radius: 999px;
+  transition: inline-size 0.3s ease;
+}
+
+.proven-progress::-moz-progress-bar {
+  background: var(--lime);
+  border-radius: 999px;
+  transition: inline-size 0.3s ease;
+}
+
+/* Stretched-link card pattern per Modern Web Guidance */
+.proven-card-host {
+  position: relative;
+}
+
+.proven-card-host .proven-card-link:focus-visible {
+  outline: none;
+}
+
+.proven-card-host .proven-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.proven-card-host:has(.proven-card-link:focus-visible) {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.proven-card-host :is(a:not(.proven-card-link), button, input) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Choice cards styled via :has(:checked) without layout shift */
+.proven-choice-card {
+  border: 2px solid transparent;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.proven-choice-card:has(> input:checked) {
+  border-color: var(--lime);
+}
+
+.proven-choice-card:has(> input:focus-visible) {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+/* Dialog backdrop styling */
+dialog.proven-dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-subtle);
+  border-radius: 28px;
+  padding: 24px;
+  max-inline-size: min(390px, calc(100dvw - 32px));
+  margin: auto;
+}
+
+dialog.proven-dialog::backdrop {
+  background: rgba(8, 12, 9, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
