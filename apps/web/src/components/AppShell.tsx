@@ -1,0 +1,99 @@
+import { useEffect, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppState } from '@/state/useAppState';
+import { BottomNav } from './BottomNav';
+import { BellIcon, ProvenMark } from './Icons';
+import { RoleSwitcher } from './RoleSwitcher';
+
+interface AppShellProps {
+  title: string;
+  children: ReactNode;
+  showBottomNav?: boolean;
+  hasMobileActionBar?: boolean;
+  hideMobileBrandHeader?: boolean;
+}
+
+export function AppShell({
+  title,
+  children,
+  showBottomNav = false,
+  hasMobileActionBar = false,
+  hideMobileBrandHeader = false,
+}: AppShellProps) {
+  const { unreadCount } = useAppState();
+
+  useEffect(() => {
+    document.title = `${title} | Proven`;
+  }, [title]);
+
+  return (
+    <div className="relative flex min-h-dvh w-full flex-col bg-[var(--bg)] text-[var(--text)]">
+      <a
+        href="#main-content"
+        className="visually-hidden fixed left-4 top-3 z-50 rounded-full bg-[var(--lime)] px-4 py-2 text-[14px] font-extrabold text-[var(--lime-ink)]"
+      >
+        Skip to content
+      </a>
+
+      <header
+        className={[
+          'no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.9)] md:backdrop-blur-md',
+          hideMobileBrandHeader ? 'max-md:hidden' : '',
+        ].join(' ')}
+      >
+        <div className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-4 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
+          <Link to="/" className="flex items-center gap-2.5">
+            <ProvenMark />
+            <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
+              Proven
+            </span>
+          </Link>
+
+          <BottomNav showOnMobile={showBottomNav} />
+
+          <div className="flex items-center gap-2">
+            <RoleSwitcher />
+            <Link
+              to="/updates"
+              aria-label={
+                unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
+              }
+              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
+            >
+              <BellIcon />
+              {unreadCount > 0 ? (
+                <i
+                  aria-hidden="true"
+                  className="absolute right-2.5 top-2.5 h-[9px] w-[9px] rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
+                />
+              ) : null}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={[
+          'mx-auto w-full max-w-[1120px] flex-1 px-5 outline-none md:px-8 md:py-8',
+          hideMobileBrandHeader
+            ? 'max-md:pt-[calc(var(--safe-top)+8px)]'
+            : 'max-md:pt-3',
+          showBottomNav || hasMobileActionBar
+            ? 'max-md:pb-[calc(var(--safe-bottom)+120px)]'
+            : 'max-md:pb-[calc(var(--safe-bottom)+28px)]',
+        ].join(' ')}
+      >
+        {children}
+      </main>
+
+      {showBottomNav ? (
+        <div
+          aria-hidden="true"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[104px] bg-gradient-to-t from-[var(--bg)] via-[rgba(14,20,15,0.88)] via-50% to-transparent md:hidden"
+        />
+      ) : null}
+    </div>
+  );
+}
