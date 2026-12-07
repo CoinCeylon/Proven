@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
-import { BellIcon, DiscoverIcon, LockIcon, VotesIcon } from './Icons';
+import { BellIcon, DashboardIcon, DiscoverIcon, VotesIcon } from './Icons';
 
 interface BottomNavProps {
   showOnMobile?: boolean;
@@ -13,7 +13,7 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
     [
       'flex flex-1 md:flex-initial flex-col md:flex-row items-center justify-center gap-[3px] md:gap-2 min-h-[44px] md:px-4 rounded-[22px] md:rounded-full text-[12px] md:text-[14px] transition-colors',
       isActive
-        ? 'bg-[rgba(255,255,255,0.08)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]'
+        ? 'bg-[rgba(255,255,255,0.09)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]'
         : 'font-semibold text-[var(--muted)] hover:text-[var(--text)]',
     ].join(' ');
 
@@ -31,17 +31,23 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
       <NavLink to="/" end className={itemClass}>
         {({ isActive }) => (
           <>
-            <DiscoverIcon strokeWidth={isActive ? 2.4 : 2} className="md:h-[18px] md:w-[18px]" />
+            <DiscoverIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
             <span>Discover</span>
           </>
         )}
       </NavLink>
 
-      <NavLink to="/backed" className={itemClass}>
+      <NavLink to="/dashboard" className={itemClass}>
         {({ isActive }) => (
           <>
-            <LockIcon strokeWidth={isActive ? 2.4 : 2} className="md:h-[18px] md:w-[18px]" />
-            <span>Backed</span>
+            <DashboardIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
+            <span>Dashboard</span>
           </>
         )}
       </NavLink>
@@ -49,7 +55,10 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
       <NavLink to="/votes" className={itemClass}>
         {({ isActive }) => (
           <>
-            <VotesIcon strokeWidth={isActive ? 2.4 : 2} className="md:h-[18px] md:w-[18px]" />
+            <VotesIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
             <span>Votes</span>
           </>
         )}
@@ -59,7 +68,10 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         {({ isActive }) => (
           <>
             <span className="relative inline-flex">
-              <BellIcon strokeWidth={isActive ? 2.4 : 2} className="md:h-[18px] md:w-[18px]" />
+              <BellIcon
+                strokeWidth={isActive ? 2.4 : 2}
+                className="md:h-[18px] md:w-[18px]"
+              />
               {unreadCount > 0 ? (
                 <i
                   aria-hidden="true"

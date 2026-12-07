@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
 import { BottomNav } from './BottomNav';
 import { BellIcon, ProvenMark } from './Icons';
-import { RoleSwitcher } from './RoleSwitcher';
+import { UserMenu } from './UserMenu';
 
 interface AppShellProps {
   title: string;
@@ -27,7 +27,7 @@ export function AppShell({
   }, [title]);
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-[var(--bg)] text-[var(--text)]">
+    <div className="relative flex min-h-dvh w-full flex-col text-[var(--text)]">
       <a
         href="#main-content"
         className="visually-hidden fixed left-4 top-3 z-50 rounded-full bg-[var(--lime)] px-4 py-2 text-[14px] font-extrabold text-[var(--lime-ink)]"
@@ -37,11 +37,11 @@ export function AppShell({
 
       <header
         className={[
-          'no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.9)] md:backdrop-blur-md',
+          'no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.88)] md:backdrop-blur-md',
           hideMobileBrandHeader ? 'max-md:hidden' : '',
         ].join(' ')}
       >
-        <div className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-4 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
+        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-4 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
           <Link to="/" className="flex items-center gap-2.5">
             <ProvenMark />
             <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
@@ -52,19 +52,19 @@ export function AppShell({
           <BottomNav showOnMobile={showBottomNav} />
 
           <div className="flex items-center gap-2">
-            <RoleSwitcher />
+            <UserMenu />
             <Link
               to="/updates"
               aria-label={
                 unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
               }
-              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
             >
-              <BellIcon />
+              <BellIcon width={20} height={20} />
               {unreadCount > 0 ? (
                 <i
                   aria-hidden="true"
-                  className="absolute right-2.5 top-2.5 h-[9px] w-[9px] rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
+                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
                 />
               ) : null}
             </Link>
@@ -76,7 +76,7 @@ export function AppShell({
         id="main-content"
         tabIndex={-1}
         className={[
-          'mx-auto w-full max-w-[1120px] flex-1 px-5 outline-none md:px-8 md:py-8',
+          'mx-auto w-full max-w-[1160px] flex-1 px-5 outline-none md:px-8 md:py-8',
           hideMobileBrandHeader
             ? 'max-md:pt-[calc(var(--safe-top)+8px)]'
             : 'max-md:pt-3',

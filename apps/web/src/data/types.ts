@@ -8,12 +8,34 @@ export type VoteChoice = 'approve' | 'reject';
 
 export type UpdateKind = 'Released' | 'Vote' | 'Refund' | 'New';
 
-export type DemoRole = 'backer' | 'officer' | 'auditor';
+export type UserRole = 'backer' | 'officer' | 'advisor' | 'auditor';
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  role: UserRole;
+  affiliation: string;
+  clubId?: string;
+  walletProvider: 'Lace' | 'Eternl' | 'Campus Wallet';
+  walletAddress: string;
+  balanceAda: number;
+  midnightCommitmentReady: boolean;
+  nullifiersUsed: number;
+}
+
+export interface NotificationPrefs {
+  milestoneVotes: boolean;
+  trancheReleases: boolean;
+  refundAlerts: boolean;
+}
 
 export interface EvidenceFile {
   id: string;
   name: string;
   fingerprint: string;
+  sizeLabel?: string;
   kind: 'pdf' | 'image';
 }
 
@@ -34,9 +56,11 @@ export interface Milestone {
   sharePercent: number;
   amountLkr: number;
   status: MilestoneStatus;
+  deadlineLabel?: string;
   evidenceFingerprint?: string;
   evidenceFiles: EvidenceFile[];
   advisorSigned: boolean;
+  advisorSignedAt?: string;
   votingDays: 3 | 5 | 7;
   voteSummary?: VoteSummary;
 }
@@ -44,11 +68,14 @@ export interface Milestone {
 export interface Campaign {
   id: string;
   title: string;
+  description: string;
   clubId: string;
   clubName: string;
   category: CampaignCategory;
   subtitle?: string;
   closesLabel: string;
+  escrowAddress: string;
+  advisorName: string;
   raisedLkr: number;
   goalLkr: number;
   backersCount: number;
@@ -60,6 +87,8 @@ export interface Campaign {
 export interface PastProject {
   id: string;
   title: string;
+  year: string;
+  raisedLabel: string;
   status: 'Delivered' | 'Refunded';
 }
 
@@ -68,11 +97,13 @@ export interface Club {
   initials: string;
   name: string;
   facultyLine: string;
+  committeeTerm: string;
   deliveredCount: number;
   totalProjectsCount: number;
   totalRaisedLabel: string;
   refundsCount: number;
   committeeLine: string;
+  policyId: string;
   pastProjects: PastProject[];
 }
 
