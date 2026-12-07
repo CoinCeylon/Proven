@@ -1,5 +1,7 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppStateProvider } from '@/state/AppStateContext';
+import type { ReactNode } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { RouteMessage } from '@/components/RouteMessage';
+import type { UserRole } from '@/data/types';
 import { AuditorScreen } from '@/screens/AuditorScreen';
 import { BackProjectScreen } from '@/screens/BackProjectScreen';
 import { CampaignScreen } from '@/screens/CampaignScreen';
@@ -12,6 +14,24 @@ import { ProfileScreen } from '@/screens/ProfileScreen';
 import { SignInScreen } from '@/screens/SignInScreen';
 import { SubmitMilestoneScreen } from '@/screens/SubmitMilestoneScreen';
 import { UpdatesScreen } from '@/screens/UpdatesScreen';
+import { VotesScreen } from '@/screens/VotesScreen';
+import { AppStateProvider } from '@/state/AppStateContext';
+import { useAppState } from '@/state/useAppState';
+
+function RoleRoute({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
+  const { currentUser } = useAppState();
+
+  if (currentUser && roles.includes(currentUser.role)) return children;
+
+  return (
+    <RouteMessage
+      title="This page requires a different role"
+      message="Choose a demo account with access to this page."
+      returnTo="/signin"
+      returnLabel="Choose a demo account"
+    />
+  );
+}
 
 export function AppRoutes() {
   return (
@@ -21,22 +41,43 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<DashboardScreen />} />
       <Route path="/profile" element={<ProfileScreen />} />
       <Route path="/signin" element={<SignInScreen />} />
-      <Route path="/campaigns/new" element={<CreateCampaignScreen />} />
+      <Route
+        path="/campaigns/new"
+        element={
+          <RoleRoute roles={['officer']}>
+            <CreateCampaignScreen />
+          </RoleRoute>
+        }
+      />
       <Route path="/campaigns/:id" element={<CampaignScreen />} />
       <Route path="/campaigns/:id/back" element={<BackProjectScreen />} />
       <Route
         path="/campaigns/:id/milestones/:milestoneId/vote"
         element={<MilestoneVoteScreen />}
       />
-      <Route path="/votes" element={<MilestoneVoteScreen />} />
+      <Route path="/votes" element={<VotesScreen />} />
       <Route path="/updates" element={<UpdatesScreen />} />
       <Route path="/clubs/:clubId" element={<ClubRecordScreen />} />
       <Route
         path="/campaigns/:id/milestones/:milestoneId/submit"
-        element={<SubmitMilestoneScreen />}
+        element={
+          <RoleRoute roles={['officer']}>
+            <SubmitMilestoneScreen />
+          </RoleRoute>
+        }
       />
-      <Route path="/auditor" element={<AuditorScreen />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route
+        path="/auditor"
+        element={
+          <RoleRoute roles={['auditor', 'advisor']}>
+            <AuditorScreen />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="*"
+        element={<RouteMessage title="Page unavailable" message="This address does not match a page in Proven." />}
+      />
     </Routes>
   );
 }

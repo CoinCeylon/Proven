@@ -16,7 +16,7 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
-import { shortFingerprint } from '@/lib/format';
+import { formatRs, shortFingerprint } from '@/lib/format';
 import {
   AppStateContext,
   type AppStateContextValue,
@@ -49,43 +49,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const signInAsPersona = useCallback((userId: string) => {
     const match = DEMO_USERS.find((u) => u.id === userId) ?? DEMO_USERS[0];
     setCurrentUser(match);
-  }, []);
-
-  const signInWithEmail = useCallback((email: string, nextRole: UserRole = 'backer') => {
-    const existing = DEMO_USERS.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-    );
-    if (existing) {
-      setCurrentUser(existing);
-      return;
-    }
-
-    const handle = email.split('@')[0] || 'Member';
-    const displayName = handle
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part[0].toUpperCase() + part.slice(1))
-      .join(' ');
-    const initials = displayName
-      .split(' ')
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-
-    setCurrentUser({
-      id: `user-${Date.now()}`,
-      name: displayName || 'Campus Member',
-      initials: initials || 'CM',
-      email: email.trim(),
-      role: nextRole,
-      affiliation: 'University of Moratuwa · Campus Wallet',
-      clubId: nextRole === 'officer' ? 'compsoc' : undefined,
-      walletProvider: 'Campus Wallet',
-      walletAddress: 'addr_test1qcampus8wallet9proven3demo5k',
-      balanceAda: 500,
-      midnightCommitmentReady: true,
-      nullifiersUsed: 0,
-    });
   }, []);
 
   const connectWallet = useCallback(
@@ -163,7 +126,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           kind: 'New',
           timeAgo: 'Just now',
           title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
-          subtitle: `Locked via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'} · commitment registered`,
+          subtitle: `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
@@ -175,55 +138,37 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const castVote = useCallback(
     (campaignId: string, milestoneId: string, choice: VoteChoice) => {
-      const proofId = `zk_${Math.random().toString(16).slice(2, 10)}`;
+      if (role !== 'backer' || !currentUser) return;
+      const campaign = campaigns.find((item) => item.id === campaignId);
+      const ballot = campaign?.milestones.find((item) => item.id === milestoneId);
+      if (!campaign || campaign.userBackedLkr <= 0 || ballot?.status !== 'voting' ||
+        !ballot.voteSummary || ballot.voteSummary.userVote) return;
 
-      setCampaigns((prev) =>
-        prev.map((c) => {
-          if (c.id !== campaignId) return c;
+      const receiptId = `demo_${Math.random().toString(16).slice(2, 10)}`;
+      setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
+        ...item,
+        milestones: item.milestones.map((milestone) => {
+          const summary = milestone.voteSummary;
+          if (milestone.id !== milestoneId || !summary || summary.userVote) return milestone;
+
+          const weight = Math.min(2, summary.notVotedPercent);
           return {
-            ...c,
-            milestones: c.milestones.map((m) => {
-              if (m.id !== milestoneId || !m.voteSummary) return m;
-              if (m.voteSummary.userVote === choice) return m;
-
-              const current = m.voteSummary;
-              const delta = 2;
-              let approve = current.approvePercent;
-              let reject = current.rejectPercent;
-              let notVoted = current.notVotedPercent;
-
-              if (current.userVote === null) {
-                notVoted = Math.max(0, notVoted - delta);
-              } else if (current.userVote === 'approve') {
-                approve = Math.max(0, approve - delta);
-              } else {
-                reject = Math.max(0, reject - delta);
-              }
-
-              if (choice === 'approve') approve += delta;
-              else reject += delta;
-
-              return {
-                ...m,
-                voteSummary: {
-                  ...current,
-                  approvePercent: approve,
-                  rejectPercent: reject,
-                  notVotedPercent: notVoted,
-                  userVote: choice,
-                  proofId,
-                },
-              };
-            }),
+            ...milestone,
+            voteSummary: {
+              ...summary,
+              approvePercent: summary.approvePercent + (choice === 'approve' ? weight : 0),
+              rejectPercent: summary.rejectPercent + (choice === 'reject' ? weight : 0),
+              notVotedPercent: summary.notVotedPercent - weight,
+              userVote: choice,
+              proofId: receiptId,
+            },
           };
         }),
-      );
+      } : item));
 
-      setCurrentUser((prev) =>
-        prev ? { ...prev, nullifiersUsed: prev.nullifiersUsed + 1 } : prev,
-      );
+      setCurrentUser((previous) => previous ? { ...previous, nullifiersUsed: previous.nullifiersUsed + 1 } : previous);
     },
-    [],
+    [campaigns, currentUser, role],
   );
 
   const claimRefund = useCallback((updateId: string) => {
@@ -246,6 +191,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
+      if (role !== 'advisor') return;
       setCampaigns((prev) =>
         prev.map((c) =>
           c.id !== campaignId
@@ -253,7 +199,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             : {
                 ...c,
                 milestones: c.milestones.map((m) =>
-                  m.id === milestoneId
+                  m.id === milestoneId && m.status === 'locked' && m.evidenceFiles.length > 0
                     ? {
                         ...m,
                         advisorSigned: !m.advisorSigned,
@@ -267,56 +213,56 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         ),
       );
     },
-    [],
+    [role],
   );
 
   const submitMilestoneProof = useCallback(
-    ({
-      campaignId,
-      milestoneId,
-      files,
-      advisorSigned,
-      votingDays,
-    }: SubmitMilestonePayload) => {
-      const combinedFingerprint =
-        files.length > 0
-          ? shortFingerprint(files[0].fingerprint)
-          : '9f3a…7c21';
+    ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
+      const campaign = campaigns.find((item) => item.id === campaignId);
+      const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
+      if (!campaign || !milestone || role !== 'officer' || campaign.clubId !== currentUser?.clubId ||
+        milestone.status !== 'locked' || files.length === 0) return false;
 
-      setCampaigns((prev) =>
-        prev.map((c) =>
-          c.id !== campaignId
-            ? c
-            : {
-                ...c,
-                milestones: c.milestones.map((m) =>
-                  m.id !== milestoneId
-                    ? m
-                    : {
-                        ...m,
-                        status: 'voting',
-                        evidenceFiles: files,
-                        evidenceFingerprint: combinedFingerprint,
-                        advisorSigned,
-                        advisorSignedAt: advisorSigned
-                          ? m.advisorSignedAt ?? 'Signed just now'
-                          : undefined,
-                        votingDays,
-                        voteSummary: m.voteSummary ?? {
-                          approvePercent: 0,
-                          rejectPercent: 0,
-                          notVotedPercent: 100,
-                          thresholdPercent: 60,
-                          closesInLabel: `Closes in ${votingDays} days`,
-                          userVote: null,
-                        },
-                      },
-                ),
-              },
-        ),
-      );
+      const signed = files === milestone.evidenceFiles && milestone.advisorSigned;
+      if (openVote && !signed) return false;
+
+      setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
+        ...item,
+        milestones: item.milestones.map((entry) => entry.id === milestoneId ? {
+          ...entry,
+          status: openVote ? 'voting' : 'locked',
+          evidenceFiles: files,
+          evidenceFingerprint: shortFingerprint(files[0].fingerprint),
+          advisorSigned: signed,
+          advisorSignedAt: signed ? entry.advisorSignedAt : undefined,
+          votingDays,
+          voteSummary: openVote ? {
+            approvePercent: 0,
+            rejectPercent: 0,
+            notVotedPercent: 100,
+            thresholdPercent: 60,
+            closesInLabel: `Closes in ${votingDays} days`,
+            userVote: null,
+          } : undefined,
+        } : entry),
+      } : item));
+
+      if (openVote) {
+        const updateId = `vote-${campaignId}-${milestoneId}`;
+        setUpdates((previous) => previous.some((item) => item.id === updateId) ? previous : [{
+          id: updateId,
+          kind: 'Vote',
+          timeAgo: 'Just now',
+          title: `Vote open: Milestone ${milestone.number}`,
+          subtitle: `${milestone.title} · ${formatRs(milestone.amountLkr)} at stake`,
+          unread: true,
+          href: `/campaigns/${campaignId}/milestones/${milestoneId}/vote`,
+        }, ...previous]);
+      }
+
+      return true;
     },
-    [],
+    [campaigns, currentUser?.clubId, role],
   );
 
   const createCampaign = useCallback(
@@ -387,7 +333,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
       connectWallet,
       signOut,
       setRole,
@@ -411,7 +356,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
       connectWallet,
       signOut,
       setRole,

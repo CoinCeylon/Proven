@@ -178,7 +178,7 @@ export function UserMenu() {
               onClick={() => setOpen(false)}
               className="flex min-h-[38px] items-center rounded-[12px] px-3 text-[13px] font-semibold text-[var(--muted)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text)]"
             >
-              Sign in with email or wallet…
+              Choose a demo account
             </Link>
             <button
               type="button"

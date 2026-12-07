@@ -13,7 +13,6 @@ import { useAppState } from '@/state/useAppState';
 
 export function AuditorScreen() {
   const { audit } = useAppState();
-  const [downloaded, setDownloaded] = useState(false);
   const [backerQuery, setBackerQuery] = useState('');
 
   const filteredBackers = useMemo(() => {
@@ -28,7 +27,6 @@ export function AuditorScreen() {
   const lockedRatio = Math.max(0, 100 - releasedRatio);
 
   function handleDownloadReport() {
-    setDownloaded(true);
     if (typeof window !== 'undefined' && typeof window.print === 'function') {
       window.print();
     }
@@ -84,15 +82,14 @@ export function AuditorScreen() {
           onClick={handleExportCsv}
           className="no-print inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:border-[var(--border-hover)]"
         >
-          Export CSV
+          Export full CSV
         </button>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
         <div>
           <CalloutCard variant="midnight" icon="shield">
-            Only you can see these details. Backer records are encrypted to your
-            key.
+            This ledger uses sample records. CSV export includes all rows for this campaign.
           </CalloutCard>
 
           <div className="mt-[18px] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -219,11 +216,7 @@ export function AuditorScreen() {
               className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
               <DownloadIcon />
-              <span>
-                {downloaded
-                  ? 'Audit report ready (PDF / Print)'
-                  : 'Download audit report (PDF)'}
-              </span>
+              <span>Print or save PDF</span>
             </button>
           </StickyActionBar>
         </aside>

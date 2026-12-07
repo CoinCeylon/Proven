@@ -36,7 +36,7 @@ export function DashboardScreen() {
             Sign in to open your dashboard
           </h1>
           <p className="mt-2 text-[15px] text-[var(--muted)]">
-            Track projects you backed, cast private votes, submit milestone
+            Track projects you backed, review ballots, submit milestone
             receipts, or review advisor and auditor records.
           </p>
           <Link
@@ -57,7 +57,7 @@ export function DashboardScreen() {
   );
   const openVotes = campaigns.flatMap((c) =>
     c.milestones
-      .filter((m) => m.status === 'voting')
+      .filter((m) => m.status === 'voting' && m.voteSummary)
       .map((m) => ({ campaign: c, milestone: m })),
   );
   const pendingRefund = updates.find((u) => u.kind === 'Refund' && !u.claimed);
@@ -68,7 +68,7 @@ export function DashboardScreen() {
   );
   const advisorQueue = campaigns.flatMap((c) =>
     c.milestones
-      .filter((m) => m.evidenceFiles.length > 0)
+      .filter((m) => m.status === 'locked' && m.evidenceFiles.length > 0)
       .map((m) => ({ campaign: c, milestone: m })),
   );
 
@@ -291,8 +291,7 @@ export function DashboardScreen() {
               <ul className="mt-3 flex flex-col gap-3">
                 {officerCampaigns.map((campaign) => {
                   const nextMilestone =
-                    campaign.milestones.find((m) => m.status !== 'released') ??
-                    campaign.milestones[0];
+                    campaign.milestones.find((m) => m.status === 'locked');
                   return (
                     <li
                       key={campaign.id}
@@ -312,12 +311,14 @@ export function DashboardScreen() {
                             backers
                           </div>
                         </div>
-                        <Link
-                          to={`/campaigns/${campaign.id}/milestones/${nextMilestone.id}/submit`}
-                          className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
-                        >
-                          Submit M{nextMilestone.number} proof ›
-                        </Link>
+                        {nextMilestone ? (
+                          <Link
+                            to={`/campaigns/${campaign.id}/milestones/${nextMilestone.id}/submit`}
+                            className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
+                          >
+                            Submit M{nextMilestone.number} proof ›
+                          </Link>
+                        ) : null}
                       </div>
                       <MilestoneBar
                         milestones={campaign.milestones}
@@ -356,7 +357,7 @@ export function DashboardScreen() {
                         <div className="mt-1 text-[13px] text-[var(--muted)]">
                           Fingerprint{' '}
                           <code className="font-mono-code text-[var(--text)]">
-                            {milestone.evidenceFingerprint ?? '9f3a…7c21'}
+                            {milestone.evidenceFingerprint ?? 'Unavailable'}
                           </code>{' '}
                           · {milestone.evidenceFiles.length}{' '}
                           {milestone.evidenceFiles.length === 1
@@ -500,10 +501,9 @@ export function DashboardScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Your votes stay private"
+            title="Demo activity"
           >
-            Your secret ballot on Midnight cannot be linked to your public
-            Cardano deposits.
+            Backing, votes, and refunds use sample data for this session.
           </CalloutCard>
         </aside>
       </div>

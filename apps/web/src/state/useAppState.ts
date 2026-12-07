@@ -23,7 +23,7 @@ export interface SubmitMilestonePayload {
   campaignId: string;
   milestoneId: string;
   files: EvidenceFile[];
-  advisorSigned: boolean;
+  openVote: boolean;
   votingDays: 3 | 5 | 7;
 }
 
@@ -48,7 +48,6 @@ export interface AppStateContextValue {
   role: UserRole;
   unreadCount: number;
   signInAsPersona: (userId: string) => void;
-  signInWithEmail: (email: string, role?: UserRole) => void;
   connectWallet: (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => void;
   signOut: () => void;
   setRole: (role: UserRole) => void;
@@ -58,7 +57,7 @@ export interface AppStateContextValue {
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
   markAllUpdatesRead: () => void;
-  submitMilestoneProof: (payload: SubmitMilestonePayload) => void;
+  submitMilestoneProof: (payload: SubmitMilestonePayload) => boolean;
   toggleAdvisorApproval: (campaignId: string, milestoneId: string) => void;
   createCampaign: (payload: CreateCampaignPayload) => string;
 }

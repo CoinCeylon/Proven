@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { RouteMessage } from '@/components/RouteMessage';
 import { CalloutCard } from '@/components/CalloutCard';
 import { CopyButton } from '@/components/CopyButton';
 import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
@@ -9,10 +10,13 @@ import { useAppState } from '@/state/useAppState';
 
 export function ClubRecordScreen() {
   const { clubId } = useParams();
-  const { clubs } = useAppState();
+  const { clubs, role } = useAppState();
   const explorerDialogRef = useRef<HTMLDialogElement>(null);
 
-  const club = (clubId && clubs[clubId]) || clubs.compsoc;
+  const club = clubId && Object.hasOwn(clubs, clubId) ? clubs[clubId] : undefined;
+  if (!club) {
+    return <RouteMessage title="Club unavailable" message="This link does not match a club record." />;
+  }
 
   const segments = Array.from(
     { length: Math.max(club.totalProjectsCount, 1) },
@@ -38,12 +42,14 @@ export function ClubRecordScreen() {
             Back to campaign
           </span>
         </Link>
-        <Link
-          to="/auditor"
-          className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-        >
-          Auditor view ›
-        </Link>
+        {role === 'auditor' || role === 'advisor' ? (
+          <Link
+            to="/auditor"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+          >
+            Auditor view
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-8">
@@ -150,7 +156,7 @@ export function ClubRecordScreen() {
             onClick={() => explorerDialogRef.current?.showModal()}
             className="font-mono-code mt-6 inline-flex min-h-[48px] cursor-pointer items-center text-[14px] text-[var(--lime)] hover:underline"
           >
-            View on Cardano explorer ›
+            View sample verification details
           </button>
         </div>
       </div>
@@ -162,7 +168,7 @@ export function ClubRecordScreen() {
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="explorer-title" className="text-[20px] font-extrabold">
-            Cardano Preprod record
+            Sample verification record
           </h2>
           <form method="dialog">
             <button
@@ -174,7 +180,7 @@ export function ClubRecordScreen() {
           </form>
         </div>
         <p className="mt-2 text-[14px] text-[var(--muted)]">
-          CIP-68 club track-record reference token on Cardano Preprod.
+          Example of a club track-record token for Cardano Preprod.
         </p>
         <dl className="mt-3 flex flex-col gap-3 rounded-[20px] bg-[var(--bg)] p-4 text-[13px]">
           <div>

@@ -26,8 +26,7 @@ export function ProfileScreen() {
         <section className="proven-surface mx-auto mt-8 max-w-[460px] rounded-[28px] p-6 text-center">
           <h1 className="text-[24px] font-extrabold">Not signed in</h1>
           <p className="mt-2 text-[14px] text-[var(--muted)]">
-            Sign in with your university email or connect a Cardano Preprod
-            wallet to view your profile.
+            Choose a demo account to view its profile and sample wallet.
           </p>
           <Link
             to="/signin"
@@ -93,7 +92,7 @@ export function ProfileScreen() {
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
-                Preprod Testnet
+                Demo wallet
               </span>
             </div>
 
@@ -145,9 +144,9 @@ export function ProfileScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Private voting active"
+            title="Demo voting activity"
           >
-            Your Midnight voting key is active. Private votes cast:{' '}
+            Sample votes cast:{' '}
             <b className="text-[var(--text)]">{currentUser.nullifiersUsed}</b>.
             Individual choices are never linked to your wallet.
           </CalloutCard>
@@ -171,7 +170,7 @@ export function ProfileScreen() {
                   {
                     key: 'trancheReleases',
                     label: 'Tranche releases',
-                    hint: 'Cardano payout confirmations',
+                    hint: 'Updates when milestone funds are released',
                   },
                   {
                     key: 'refundAlerts',

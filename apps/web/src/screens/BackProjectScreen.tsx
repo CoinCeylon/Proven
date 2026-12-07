@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { RouteMessage } from '@/components/RouteMessage';
 import { CalloutCard } from '@/components/CalloutCard';
 import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
-import type { WalletMethod } from '@/data/types';
+import type { Campaign, WalletMethod } from '@/data/types';
 import { formatNumber, formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
@@ -12,15 +13,21 @@ const PRESET_AMOUNTS = [1_000, 2_500, 5_000, 10_000];
 
 export function BackProjectScreen() {
   const { id } = useParams();
-  const { campaigns, currentUser, backCampaign } = useAppState();
-  const campaign = campaigns.find((c) => c.id === id) ?? campaigns[0];
+  const { campaigns } = useAppState();
+  const campaign = campaigns.find((item) => item.id === id);
 
+  return campaign
+    ? <BackingForm key={campaign.id} campaign={campaign} />
+    : <RouteMessage title="Campaign unavailable" message="This backing link does not match a campaign." />;
+}
+
+function BackingForm({ campaign }: { campaign: Campaign }) {
+  const { currentUser, backCampaign } = useAppState();
   const [amount, setAmount] = useState(5_000);
   const [customEditing, setCustomEditing] = useState(false);
   const [method, setMethod] = useState<WalletMethod>('lace');
   const [submitting, setSubmitting] = useState(false);
   const [lockedAmount, setLockedAmount] = useState<number | null>(null);
-  const qrDialogRef = useRef<HTMLDialogElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -30,7 +37,7 @@ export function BackProjectScreen() {
   }, []);
 
   function handleConfirm() {
-    if (amount <= 0 || submitting) return;
+    if (!Number.isSafeInteger(amount) || amount <= 0 || submitting) return;
     setSubmitting(true);
     timerRef.current = window.setTimeout(() => {
       backCampaign({
@@ -77,11 +84,11 @@ export function BackProjectScreen() {
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
-            {formatRs(lockedAmount)} locked in Cardano escrow
+            Demo backing recorded
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
-            Paid via {method === 'lace' ? 'Lace wallet' : 'Campus wallet'}. Your
-            anonymous voting commitment has been queued for Midnight.
+            {formatRs(lockedAmount)} was added to {campaign.title} using the
+            simulated {method === 'lace' ? 'Lace wallet' : 'Campus wallet'}.
           </p>
           <StickyActionBar>
             <Link
@@ -239,52 +246,43 @@ export function BackProjectScreen() {
           </div>
 
           <aside className="proven-surface rounded-[28px] p-5 lg:sticky lg:top-24 lg:p-6">
-            <div className="mb-4 hidden border-b border-[var(--border-subtle)] pb-4 lg:block">
+            <div className="mb-4 border-b border-[var(--border-subtle)] pb-4">
               <div className="text-[13px] font-semibold text-[var(--muted)]">
-                Escrow summary
+                Review your backing
               </div>
               <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">
                 {formatRs(amount)}
               </div>
               <div className="mt-0.5 text-[14px] text-[var(--muted)]">
-                {method === 'lace' ? 'Lace wallet' : 'Campus wallet'} · 1
-                backer, 1 vote
+                {campaign.title} via {method === 'lace' ? 'Lace wallet' : 'Campus wallet'}
               </div>
             </div>
 
             <CalloutCard
               variant="midnight"
               icon="shield"
-              title="Your vote stays private"
+              title="Demo transaction"
             >
-              Your deposit is recorded on Cardano. How you vote stays private on
-              Midnight. One backer, one vote.
+              This action updates the demo balance. No funds will move.
             </CalloutCard>
 
             <StickyActionBar>
               <button
                 type="button"
-                onClick={() => qrDialogRef.current?.showModal()}
-                className="mx-auto mb-2 flex min-h-[36px] cursor-pointer items-center justify-center px-3 text-[13px] font-medium text-[var(--muted)] underline decoration-[rgba(162,176,164,0.4)] underline-offset-4 hover:text-[var(--text)]"
-              >
-                or scan the QR code at the event
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
+                disabled={!Number.isSafeInteger(amount) || amount <= 0 || submitting}
                 onClick={handleConfirm}
                 className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:opacity-80"
               >
                 {submitting ? (
                   <>
                     <progress
-                      aria-label="Locking funds in Cardano escrow"
+                      aria-label="Recording demo backing"
                       className="loading-spinner"
                     />
-                    <span>Locking funds…</span>
+                    <span>Recording backing…</span>
                   </>
                 ) : (
-                  <span>Confirm and lock {formatRs(amount)}</span>
+                  <span>Simulate backing {formatRs(amount)}</span>
                 )}
               </button>
             </StickyActionBar>
@@ -292,38 +290,6 @@ export function BackProjectScreen() {
         </div>
       )}
 
-      <dialog ref={qrDialogRef} className="proven-dialog" aria-labelledby="qr-title">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="qr-title" className="text-[20px] font-extrabold">
-            Event QR payment
-          </h2>
-          <form method="dialog">
-            <button
-              type="submit"
-              className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full bg-[var(--surface-2)] px-3 text-[14px] font-bold text-[var(--text)]"
-            >
-              Close
-            </button>
-          </form>
-        </div>
-        <p className="mt-2 text-[14px] text-[var(--muted)]">
-          Scan at the venue to open Proven and lock {formatRs(amount)} for{' '}
-          {campaign.title}.
-        </p>
-        <div className="mt-4 flex justify-center rounded-[20px] bg-white p-5">
-          <svg
-            role="img"
-            aria-label={`QR code for ${campaign.title}`}
-            width="160"
-            height="160"
-            viewBox="0 0 21 21"
-            fill="#0E140F"
-          >
-            <rect width="21" height="21" fill="#ffffff" />
-            <path d="M1,1h7v7h-7z M2,2v5h5v-5z M3,3h3v3h-3z M13,1h7v7h-7z M14,2v5h5v-5z M15,3h3v3h-3z M1,13h7v7h-7z M2,14v5h5v-5z M3,15h3v3h-3z M9,2h2v2h-2z M9,6h2v4h-2z M2,9h4v2h-4z M8,10h4v2h-4z M13,10h3v2h-3z M18,10h2v3h-2z M10,13h2v3h-2z M14,14h3v3h-3z M18,16h2v4h-2z M11,18h5v2h-5z" />
-          </svg>
-        </div>
-      </dialog>
     </AppShell>
   );
 }

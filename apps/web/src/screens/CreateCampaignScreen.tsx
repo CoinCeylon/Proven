@@ -68,7 +68,7 @@ export function CreateCampaignScreen() {
       title: title.trim(),
       description:
         description.trim() ||
-        'Milestone-protected student campaign locked on Cardano Preprod.',
+        'A student campaign with milestone-based funding.',
       category,
       goalLkr,
       closesLabel,
@@ -104,7 +104,7 @@ export function CreateCampaignScreen() {
             Create campaign
           </h1>
           <p className="text-[14px] text-[var(--muted)]">
-            Lock rules into a Cardano escrow datum with advisor co-sign.
+            Set a funding goal and define when the club can receive each payment.
           </p>
         </div>
       </div>
@@ -320,8 +320,7 @@ export function CreateCampaignScreen() {
           />
 
           <CalloutCard variant="cardano" icon="lock" className="mt-4">
-            Staff advisor co-sign is required before the escrow script opens for
-            public backing.
+            The advisor reviews milestone evidence before voting opens.
           </CalloutCard>
 
           {error ? (
