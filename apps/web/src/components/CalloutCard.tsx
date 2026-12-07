@@ -18,8 +18,8 @@ export function CalloutCard({
 }: CalloutCardProps) {
   const isMidnight = variant === 'midnight';
   const containerClass = isMidnight
-    ? 'bg-[var(--periwinkle-tint)]'
-    : 'bg-[var(--surface)]';
+    ? 'proven-midnight-surface'
+    : 'proven-surface';
   const iconColor = isMidnight ? 'text-[var(--periwinkle)]' : 'text-[var(--lime)]';
 
   return (
@@ -33,10 +33,10 @@ export function CalloutCard({
           <LockIcon width={22} height={22} />
         )}
       </span>
-      <div className="text-[14px] leading-[1.4] text-[var(--text)]">
+      <div className="text-[14px] leading-[1.45] text-[var(--text)]">
         {title ? (
           <b
-            className={`block text-[15px] font-extrabold ${
+            className={`mb-0.5 block text-[15px] font-extrabold ${
               isMidnight ? 'text-[var(--periwinkle)]' : 'text-[var(--text)]'
             }`}
           >

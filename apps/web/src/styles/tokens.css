@@ -1,16 +1,19 @@
 :root {
   --bg: #0e140f;
-  --bg-desktop: #080c09;
   --surface: #17201a;
+  --surface-elevated: #1a251e;
   --surface-2: #1f2a22;
   --surface-3: #29372d;
   --text: #eef3ea;
   --muted: #a2b0a4;
-  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(201, 242, 107, 0.3);
+  --border-midnight: rgba(169, 180, 255, 0.25);
   --border-muted: #7f8f82;
   --lime: #c9f26b;
   --lime-ink: #0e140f;
   --lime-tint: rgba(201, 242, 107, 0.14);
+  --lime-glow: rgba(201, 242, 107, 0.16);
   --amber: #f4b942;
   --amber-tint: rgba(244, 185, 66, 0.16);
   --coral: #ff8a78;
@@ -44,17 +47,17 @@ body {
   margin: 0;
   min-block-size: 100dvh;
   background-color: var(--bg);
+  background-image: radial-gradient(
+    ellipse 70% 340px at 50% -60px,
+    rgba(201, 242, 107, 0.06),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
   color: var(--text);
   font-family: var(--font-sans);
   font-feature-settings: 'tnum' 1;
   overflow-wrap: break-word;
   -webkit-tap-highlight-color: transparent;
-}
-
-@media (min-width: 520px) {
-  body {
-    background-color: var(--bg);
-  }
 }
 
 h1,
@@ -99,7 +102,7 @@ li {
   }
 }
 
-/* Native <progress> styling per Modern Web Guidance */
+/* Native <progress> determinate bar per Modern Web Guidance */
 .proven-progress {
   appearance: none;
   border: 0 solid;
@@ -127,9 +130,78 @@ li {
   transition: inline-size 0.3s ease;
 }
 
+/* Native indeterminate <progress> spinner per Modern Web Guidance */
+@keyframes proven-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+progress.loading-spinner:indeterminate {
+  appearance: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: conic-gradient(from 90deg, var(--periwinkle) 140deg, transparent 0)
+    var(--surface-3);
+  mask-image: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 3px),
+    black calc(100% - 3px)
+  );
+  animation: proven-spin 1s linear infinite;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value,
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    animation-duration: 6s;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.loading-spinner:indeterminate {
+    forced-color-adjust: none;
+    background: conic-gradient(from 90deg, CanvasText 140deg, transparent 0)
+      Canvas;
+  }
+}
+
+/* Elevated card surface */
+.proven-surface {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.025) 0%,
+    rgba(255, 255, 255, 0) 48%
+  ),
+  var(--surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.proven-midnight-surface {
+  background: linear-gradient(
+    135deg,
+    rgba(169, 180, 255, 0.14) 0%,
+    rgba(169, 180, 255, 0.06) 100%
+  );
+  border: 1px solid var(--border-midnight);
+}
+
 /* Stretched-link card pattern per Modern Web Guidance */
 .proven-card-host {
   position: relative;
+  transition: border-color 0.16s ease, transform 0.14s ease, background-color 0.16s ease;
+}
+
+.proven-card-host:hover {
+  border-color: var(--border-hover);
 }
 
 .proven-card-host .proven-card-link:focus-visible {
@@ -155,12 +227,13 @@ li {
 
 /* Choice cards styled via :has(:checked) without layout shift */
 .proven-choice-card {
-  border: 2px solid transparent;
-  transition: border-color 0.15s ease, transform 0.12s ease;
+  border: 2px solid var(--border-subtle);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .proven-choice-card:has(> input:checked) {
   border-color: var(--lime);
+  background-color: rgba(201, 242, 107, 0.05);
 }
 
 .proven-choice-card:has(> input:focus-visible) {
@@ -175,18 +248,22 @@ dialog.proven-dialog {
   border: 1px solid var(--border-subtle);
   border-radius: 28px;
   padding: 24px;
-  max-inline-size: min(390px, calc(100dvw - 32px));
+  max-inline-size: min(440px, calc(100dvw - 32px));
   margin: auto;
+  overscroll-behavior: contain;
 }
 
 dialog.proven-dialog::backdrop {
   background: rgba(8, 12, 9, 0.78);
   backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 @media print {
   body {
     background: #ffffff;
+    background-image: none;
     color: #000000;
   }
   .no-print {

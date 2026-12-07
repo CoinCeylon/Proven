@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
+import { CopyButton } from '@/components/CopyButton';
 import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
 import { StickyActionBar } from '@/components/StickyActionBar';
@@ -9,7 +10,7 @@ import { useAppState } from '@/state/useAppState';
 
 export function CampaignScreen() {
   const { id } = useParams();
-  const { campaigns, clubs, role } = useAppState();
+  const { campaigns, clubs, role, toggleAdvisorApproval } = useAppState();
 
   const campaign = campaigns.find((c) => c.id === id) ?? campaigns[0];
   const club = clubs[campaign.clubId];
@@ -28,7 +29,7 @@ export function CampaignScreen() {
       hideMobileBrandHeader
       hasMobileActionBar
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <Link
           to="/"
           aria-label="Back"
@@ -50,7 +51,7 @@ export function CampaignScreen() {
         ) : null}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-y-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-8 lg:gap-y-6">
+      <div className="mt-4 grid grid-cols-1 gap-y-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start lg:gap-x-8 lg:gap-y-6">
         <div className="lg:col-start-1 lg:row-start-1">
           <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[38px]">
             {campaign.title}
@@ -73,25 +74,48 @@ export function CampaignScreen() {
               {campaign.closesLabel}
             </span>
           </div>
+
+          <p className="mt-3 text-[15px] leading-[1.5] text-[var(--muted)]">
+            {campaign.description}
+          </p>
         </div>
 
         <section
           aria-label="Funding progress"
-          className="lg:col-start-2 lg:row-start-1 lg:rounded-[28px] lg:bg-[var(--surface)] lg:p-6"
+          className="proven-surface rounded-[28px] p-5 lg:col-start-2 lg:row-start-1 lg:p-6"
         >
-          <div className="text-[40px] font-extrabold leading-none tracking-[-0.035em]">
-            {formatRs(campaign.raisedLkr)}
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="text-[38px] font-extrabold leading-none tracking-[-0.035em]">
+              {formatRs(campaign.raisedLkr)}
+            </div>
+            <span className="rounded-full bg-[var(--lime-tint)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--lime)]">
+              {fundedPercent}%
+            </span>
           </div>
           <div className="mt-1.5 text-[14px] text-[var(--muted)]">
             raised of {formatRs(campaign.goalLkr)} · {campaign.backersCount}{' '}
             backers
           </div>
           <progress
-            className="proven-progress mt-3"
+            className="proven-progress mt-3.5"
             value={fundedPercent}
             max={100}
             aria-label={`Funded ${fundedPercent} percent`}
           />
+
+          <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[12px]">
+            <span className="text-[var(--muted)]">Escrow script</span>
+            <span className="flex items-center gap-1.5">
+              <code className="font-mono-code text-[var(--text)]">
+                {campaign.escrowAddress.slice(0, 14)}…
+                {campaign.escrowAddress.slice(-4)}
+              </code>
+              <CopyButton
+                value={campaign.escrowAddress}
+                label="Copy escrow script address"
+              />
+            </span>
+          </div>
         </section>
 
         <section className="lg:col-start-1 lg:row-start-2">
@@ -121,7 +145,7 @@ export function CampaignScreen() {
               const rowContent = (
                 <>
                   <span
-                    className={`flex h-8 w-8 flex-none items-center justify-center rounded-full text-[15px] font-extrabold ${
+                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full text-[15px] font-extrabold ${
                       isVoting
                         ? 'bg-[var(--amber)] text-[var(--lime-ink)]'
                         : isReleased
@@ -137,6 +161,9 @@ export function CampaignScreen() {
                     </span>
                     <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
                       {milestone.sharePercent}% · {formatRs(milestone.amountLkr)}
+                      {milestone.deadlineLabel
+                        ? ` · ${milestone.deadlineLabel}`
+                        : ''}
                     </span>
                   </span>
                   {isVoting ? (
@@ -162,30 +189,54 @@ export function CampaignScreen() {
 
               return (
                 <li key={milestone.id}>
-                  {isVoting ? (
-                    <Link
-                      to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                      className="flex min-h-[68px] items-center gap-3 rounded-[24px] bg-[var(--surface)] px-4 py-2 transition-transform hover:bg-[#1b261e] active:scale-[0.98]"
-                    >
-                      {rowContent}
-                    </Link>
-                  ) : (
-                    <div className="flex min-h-[68px] items-center gap-3 rounded-[24px] bg-[var(--surface)] px-4 py-2">
-                      {rowContent}
-                    </div>
-                  )}
+                  <div className="proven-surface rounded-[24px]">
+                    {isVoting ? (
+                      <Link
+                        to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
+                        className="flex min-h-[70px] items-center gap-3 rounded-[24px] px-4 py-2.5 transition-colors hover:bg-[rgba(255,255,255,0.03)] active:scale-[0.99]"
+                      >
+                        {rowContent}
+                      </Link>
+                    ) : (
+                      <div className="flex min-h-[70px] items-center gap-3 px-4 py-2.5">
+                        {rowContent}
+                      </div>
+                    )}
+
+                    {role === 'advisor' && milestone.evidenceFiles.length > 0 ? (
+                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-[13px]">
+                        <span className="text-[var(--muted)]">
+                          {milestone.evidenceFiles.length} evidence files
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleAdvisorApproval(campaign.id, milestone.id)
+                          }
+                          className="min-h-[34px] cursor-pointer rounded-full bg-[var(--lime-tint)] px-3 font-bold text-[var(--lime)]"
+                        >
+                          {milestone.advisorSigned
+                            ? '✓ Advisor signed'
+                            : 'Co-sign evidence'}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </li>
               );
             })}
           </ul>
         </section>
 
-        <aside className="lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:bg-[var(--surface)] lg:p-6">
-          <CalloutCard
-            variant="cardano"
-            icon="lock"
-            className="lg:bg-[var(--surface-2)]"
-          >
+        <aside className="lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface)] lg:p-6">
+          <div className="mb-3 flex items-center justify-between text-[13px]">
+            <span className="text-[var(--muted)]">Staff advisor</span>
+            <span className="font-bold text-[var(--text)]">
+              {campaign.advisorName}
+            </span>
+          </div>
+
+          <CalloutCard variant="cardano" icon="lock">
             Money is locked on Cardano. If a milestone fails, backers are
             refunded automatically.
           </CalloutCard>
@@ -193,7 +244,7 @@ export function CampaignScreen() {
           <StickyActionBar>
             <Link
               to={`/campaigns/${campaign.id}/back`}
-              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
             >
               Back this project
             </Link>

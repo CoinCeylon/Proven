@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
@@ -12,23 +12,35 @@ const PRESET_AMOUNTS = [1_000, 2_500, 5_000, 10_000];
 
 export function BackProjectScreen() {
   const { id } = useParams();
-  const { campaigns, backCampaign } = useAppState();
+  const { campaigns, currentUser, backCampaign } = useAppState();
   const campaign = campaigns.find((c) => c.id === id) ?? campaigns[0];
 
   const [amount, setAmount] = useState(5_000);
   const [customEditing, setCustomEditing] = useState(false);
   const [method, setMethod] = useState<WalletMethod>('lace');
+  const [submitting, setSubmitting] = useState(false);
   const [lockedAmount, setLockedAmount] = useState<number | null>(null);
   const qrDialogRef = useRef<HTMLDialogElement>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   function handleConfirm() {
-    if (amount <= 0) return;
-    backCampaign({
-      campaignId: campaign.id,
-      amountLkr: amount,
-      method,
-    });
-    setLockedAmount(amount);
+    if (amount <= 0 || submitting) return;
+    setSubmitting(true);
+    timerRef.current = window.setTimeout(() => {
+      backCampaign({
+        campaignId: campaign.id,
+        amountLkr: amount,
+        method,
+      });
+      setSubmitting(false);
+      setLockedAmount(amount);
+    }, 250);
   }
 
   return (
@@ -59,9 +71,9 @@ export function BackProjectScreen() {
         <section
           role="status"
           aria-live="polite"
-          className="mt-7 max-w-[560px] rounded-[28px] bg-[var(--surface)] p-6"
+          className="proven-surface mt-7 max-w-[560px] rounded-[28px] p-6"
         >
-          <div className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--lime-tint)] text-[var(--lime)]">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--lime-tint)] text-[var(--lime)]">
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
@@ -115,7 +127,7 @@ export function BackProjectScreen() {
                     onChange={(e) =>
                       setAmount(Math.max(0, Number(e.target.value) || 0))
                     }
-                    className="w-full rounded-[16px] bg-[var(--surface)] px-3 py-1 text-[44px] font-extrabold leading-none tracking-[-0.04em] text-[var(--text)]"
+                    className="w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-1 text-[44px] font-extrabold leading-none tracking-[-0.04em] text-[var(--text)]"
                   />
                 </>
               ) : (
@@ -144,7 +156,7 @@ export function BackProjectScreen() {
                     className={`flex h-11 flex-1 cursor-pointer items-center justify-center rounded-full text-[15px] transition-transform active:scale-[0.97] ${
                       active
                         ? 'bg-[var(--text)] font-extrabold text-[var(--lime-ink)]'
-                        : 'bg-[var(--surface-2)] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]'
+                        : 'border border-[var(--border-subtle)] bg-[var(--surface-2)] font-bold text-[var(--text)] hover:border-[var(--border-hover)]'
                     }`}
                   >
                     {formatNumber(preset)}
@@ -159,7 +171,7 @@ export function BackProjectScreen() {
               </legend>
 
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-                <label className="proven-choice-card flex h-[68px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4">
+                <label className="proven-choice-card flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4 py-2">
                   <input
                     type="radio"
                     name="wallet-method"
@@ -180,17 +192,19 @@ export function BackProjectScreen() {
                       <i className="h-2 w-2 rounded-full bg-[var(--lime-ink)]" />
                     ) : null}
                   </span>
-                  <span className="flex-1">
+                  <span className="min-w-0 flex-1">
                     <span className="block text-[16px] font-extrabold">
                       Lace wallet
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
-                      Cardano testnet
+                    <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">
+                      {currentUser
+                        ? `${currentUser.balanceAda} tADA · Preprod`
+                        : 'Cardano testnet'}
                     </span>
                   </span>
                 </label>
 
-                <label className="proven-choice-card flex h-[68px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4">
+                <label className="proven-choice-card flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4 py-2">
                   <input
                     type="radio"
                     name="wallet-method"
@@ -211,7 +225,7 @@ export function BackProjectScreen() {
                       <i className="h-2 w-2 rounded-full bg-[var(--lime-ink)]" />
                     ) : null}
                   </span>
-                  <span className="flex-1">
+                  <span className="min-w-0 flex-1">
                     <span className="block text-[16px] font-extrabold">
                       Campus wallet
                     </span>
@@ -224,7 +238,7 @@ export function BackProjectScreen() {
             </fieldset>
           </div>
 
-          <aside className="lg:sticky lg:top-24 lg:rounded-[28px] lg:bg-[var(--surface)] lg:p-6">
+          <aside className="proven-surface rounded-[28px] p-5 lg:sticky lg:top-24 lg:p-6">
             <div className="mb-4 hidden border-b border-[var(--border-subtle)] pb-4 lg:block">
               <div className="text-[13px] font-semibold text-[var(--muted)]">
                 Escrow summary
@@ -257,10 +271,21 @@ export function BackProjectScreen() {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleConfirm}
-                className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+                className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97] disabled:opacity-80"
               >
-                Confirm and lock {formatRs(amount)}
+                {submitting ? (
+                  <>
+                    <progress
+                      aria-label="Locking funds in Cardano escrow"
+                      className="loading-spinner"
+                    />
+                    <span>Locking on Preprod…</span>
+                  </>
+                ) : (
+                  <span>Confirm and lock {formatRs(amount)}</span>
+                )}
               </button>
             </StickyActionBar>
           </aside>

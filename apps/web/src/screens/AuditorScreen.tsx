@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
-import { ChevronLeftIcon, DownloadIcon } from '@/components/Icons';
+import {
+  ChevronLeftIcon,
+  DownloadIcon,
+  SearchIcon,
+} from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
@@ -10,6 +14,13 @@ import { useAppState } from '@/state/useAppState';
 export function AuditorScreen() {
   const { audit } = useAppState();
   const [downloaded, setDownloaded] = useState(false);
+  const [backerQuery, setBackerQuery] = useState('');
+
+  const filteredBackers = useMemo(() => {
+    const q = backerQuery.trim().toLowerCase();
+    if (!q) return audit.backers;
+    return audit.backers.filter((b) => b.label.toLowerCase().includes(q));
+  }, [audit.backers, backerQuery]);
 
   const releasedRatio = Math.round(
     (audit.releasedLkr / Math.max(audit.raisedLkr, 1)) * 100,
@@ -23,6 +34,20 @@ export function AuditorScreen() {
     }
   }
 
+  function handleExportCsv() {
+    const lines = [
+      'Backer,Amount (LKR)',
+      ...audit.backers.map((b) => `"${b.label.replace(/"/g, '""')}",${b.amountLkr}`),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${audit.campaignId}-audit.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <AppShell
       title="Auditor access"
@@ -31,8 +56,8 @@ export function AuditorScreen() {
     >
       <div className="no-print mb-2 flex items-center justify-between md:hidden">
         <Link
-          to="/"
-          aria-label="Back to Discover"
+          to="/dashboard"
+          aria-label="Back to Dashboard"
           className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97]"
         >
           <ChevronLeftIcon />
@@ -53,6 +78,14 @@ export function AuditorScreen() {
             {audit.officeName}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="no-print inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:border-[var(--border-hover)]"
+        >
+          Export CSV
+        </button>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
@@ -62,15 +95,31 @@ export function AuditorScreen() {
             key.
           </CalloutCard>
 
-          <h2 className="mt-[18px] text-[20px] font-extrabold leading-[1.15] tracking-[-0.02em]">
-            {audit.campaignTitle}
-          </h2>
+          <div className="mt-[18px] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-[20px] font-extrabold leading-[1.15] tracking-[-0.02em]">
+              {audit.campaignTitle}
+            </h2>
+            <div className="no-print flex h-10 items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 text-[var(--muted)]">
+              <SearchIcon width={16} height={16} />
+              <label htmlFor="audit-backer-search" className="visually-hidden">
+                Filter backers
+              </label>
+              <input
+                id="audit-backer-search"
+                type="search"
+                value={backerQuery}
+                onChange={(e) => setBackerQuery(e.target.value)}
+                placeholder="Filter backers"
+                className="w-36 bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
+              />
+            </div>
+          </div>
 
           <div
             tabIndex={0}
             role="region"
             aria-labelledby="backers-table-caption"
-            className="mt-3 overflow-x-auto rounded-[24px] bg-[var(--surface)]"
+            className="proven-surface mt-3 overflow-x-auto rounded-[24px]"
           >
             <table className="w-full border-collapse text-left">
               <caption id="backers-table-caption" className="visually-hidden">
@@ -87,7 +136,7 @@ export function AuditorScreen() {
                 </tr>
               </thead>
               <tbody>
-                {audit.backers.map((row) => (
+                {filteredBackers.map((row) => (
                   <tr
                     key={row.id}
                     className="h-[46px] border-t border-[var(--border-subtle)] text-[15px]"
@@ -114,7 +163,7 @@ export function AuditorScreen() {
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:rounded-[28px] lg:bg-[var(--surface)] lg:p-6">
+        <aside className="proven-surface rounded-[28px] p-5 lg:sticky lg:top-24 lg:p-6">
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
             Money trail
           </h2>
@@ -134,7 +183,7 @@ export function AuditorScreen() {
             />
           </div>
 
-          <dl className="mt-3 overflow-hidden rounded-[24px] bg-[var(--surface)] lg:bg-[var(--surface-2)]">
+          <dl className="mt-3 overflow-hidden rounded-[22px] bg-[var(--surface-2)]">
             <div className="flex h-[44px] items-center justify-between px-[18px] text-[15px]">
               <dt className="text-[var(--muted)]">Raised</dt>
               <dd className="m-0 font-extrabold">{formatRs(audit.raisedLkr)}</dd>
@@ -167,7 +216,7 @@ export function AuditorScreen() {
             <button
               type="button"
               onClick={handleDownloadReport}
-              className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+              className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
             >
               <DownloadIcon />
               <span>

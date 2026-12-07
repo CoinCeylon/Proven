@@ -1,32 +1,94 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CheckIcon } from '@/components/Icons';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
+type UpdateFilter = 'All' | 'Unread' | 'Actions';
+
 export function UpdatesScreen() {
-  const { updates, unreadCount, claimRefund, markUpdateRead } = useAppState();
+  const {
+    updates,
+    unreadCount,
+    claimRefund,
+    markUpdateRead,
+    markAllUpdatesRead,
+  } = useAppState();
+  const [filter, setFilter] = useState<UpdateFilter>('All');
+
+  const visibleUpdates = useMemo(() => {
+    if (filter === 'Unread') return updates.filter((u) => u.unread);
+    if (filter === 'Actions') {
+      return updates.filter(
+        (u) => u.kind === 'Vote' || (u.kind === 'Refund' && !u.claimed),
+      );
+    }
+    return updates;
+  }, [filter, updates]);
 
   return (
     <AppShell title="Updates" showBottomNav>
-      <header className="flex h-12 items-center justify-between">
-        <h1 className="text-[32px] font-extrabold tracking-[-0.035em] lg:text-[40px]">
-          Updates
-        </h1>
-        <span
-          aria-live="polite"
-          className="text-[14px] font-bold text-[var(--muted)]"
-        >
-          {unreadCount > 0 ? `${unreadCount} new` : 'All caught up'}
-        </span>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[32px] font-extrabold tracking-[-0.035em] lg:text-[40px]">
+            Updates
+          </h1>
+          <span
+            aria-live="polite"
+            className="text-[14px] font-bold text-[var(--muted)]"
+          >
+            {unreadCount > 0 ? `${unreadCount} new` : 'All caught up'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Filter updates"
+            className="flex gap-1.5"
+          >
+            {(['All', 'Unread', 'Actions'] as const).map((tab) => {
+              const active = filter === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(tab)}
+                  className={`min-h-[38px] cursor-pointer rounded-full px-3.5 text-[13px] transition-colors ${
+                    active
+                      ? 'bg-[var(--text)] font-extrabold text-[var(--lime-ink)]'
+                      : 'border border-[var(--border-subtle)] bg-[var(--surface-2)] font-bold text-[var(--text)]'
+                  }`}
+                >
+                  {tab}
+                </button>
+              );
+            })}
+          </div>
+          {unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={markAllUpdatesRead}
+              className="min-h-[38px] cursor-pointer rounded-full px-3 text-[13px] font-bold text-[var(--lime)] hover:underline"
+            >
+              Mark all read
+            </button>
+          ) : null}
+        </div>
       </header>
 
-      <ul className="mt-4 grid grid-cols-1 gap-3 md:mt-6 md:grid-cols-2 md:gap-4">
-        {updates.map((item) => {
+      <ul className="mt-5 grid grid-cols-1 gap-3.5 md:mt-6 md:grid-cols-2 md:gap-4">
+        {visibleUpdates.map((item) => {
           const isRefund = item.kind === 'Refund';
           const badgeClass = isRefund
             ? 'bg-[var(--coral-tint)] text-[var(--coral)]'
-            : 'bg-[var(--surface-2)] text-[var(--muted)]';
+            : item.kind === 'Vote'
+              ? 'bg-[var(--amber-tint)] text-[var(--amber)]'
+              : item.kind === 'Released'
+                ? 'bg-[var(--lime-tint)] text-[var(--lime)]'
+                : 'bg-[var(--surface-2)] text-[var(--muted)]';
 
           const cardInner = (
             <div className="flex h-full flex-col justify-between">
@@ -48,7 +110,7 @@ export function UpdatesScreen() {
                   </span>
                 </div>
 
-                <div className="mt-2.5 text-[17px] font-extrabold tracking-[-0.01em]">
+                <div className="mt-2.5 text-[18px] font-extrabold tracking-[-0.01em]">
                   {item.href ? (
                     <Link
                       to={item.href}
@@ -62,7 +124,7 @@ export function UpdatesScreen() {
                   )}
                 </div>
 
-                <div className="mt-0.5 text-[14px] text-[var(--muted)]">
+                <div className="mt-1 text-[14px] text-[var(--muted)]">
                   {item.subtitle}
                 </div>
               </div>
@@ -94,15 +156,21 @@ export function UpdatesScreen() {
               <article
                 className={`${
                   item.href
-                    ? 'proven-card-host transition-transform hover:bg-[#1b261e] active:scale-[0.985]'
+                    ? 'proven-card-host active:scale-[0.985]'
                     : ''
-                } w-full rounded-[24px] bg-[var(--surface)] px-[18px] py-4`}
+                } proven-surface w-full rounded-[24px] px-5 py-4`}
               >
                 {cardInner}
               </article>
             </li>
           );
         })}
+
+        {visibleUpdates.length === 0 ? (
+          <li className="proven-surface col-span-full rounded-[24px] p-8 text-center text-[15px] text-[var(--muted)]">
+            No updates in this filter.
+          </li>
+        ) : null}
       </ul>
     </AppShell>
   );
