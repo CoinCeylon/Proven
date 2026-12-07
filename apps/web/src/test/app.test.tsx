@@ -15,7 +15,7 @@ function renderAt(initialEntry: string) {
   );
 }
 
-describe('Proven 8-screen web UI', () => {
+describe('Proven Web Application', () => {
   it('Screen 1: renders Discover with search and category filtering', async () => {
     const user = userEvent.setup();
     renderAt('/');
@@ -43,16 +43,15 @@ describe('Proven 8-screen web UI', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('Screen 2: renders Campaign progress, milestones, and navigates to Back', async () => {
+  it('Screen 2: renders Campaign progress, milestones, and navigates to Back', () => {
     renderAt('/campaigns/compsoc-hackathon-2027');
 
     expect(
       screen.getByRole('heading', { name: 'CompSoc Hackathon Night 2027' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: /funded 68 percent/i })).toHaveAttribute(
-      'value',
-      '68',
-    );
+    expect(
+      screen.getByRole('progressbar', { name: /funded 68 percent/i }),
+    ).toHaveAttribute('value', '68');
     expect(screen.getByText('Venue booked')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back this project' })).toHaveAttribute(
       'href',
@@ -71,22 +70,24 @@ describe('Proven 8-screen web UI', () => {
     );
 
     expect(
-      screen.getByText(/Rs 10,000 locked in Cardano escrow/i),
+      await screen.findByText(/Rs 10,000 locked in Cardano escrow/i),
     ).toBeInTheDocument();
   });
 
-  it('Screen 4: casts a private vote and updates the Midnight confirmation + live tally', async () => {
+  it('Screen 4: casts a private vote via Midnight ZK proof spinner and updates live tally', async () => {
     const user = userEvent.setup();
     renderAt('/campaigns/compsoc-hackathon-2027/milestones/m1/vote');
 
     expect(screen.getByText(/9f3a…7c21/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
 
-    expect(screen.getByText('Vote counted privately')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Vote counted privately'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Approve 66%')).toBeInTheDocument();
   });
 
-  it('Screen 5: displays Updates feed and lets the backer claim a refund', async () => {
+  it('Screen 5: displays Updates feed, supports filtering, and lets the backer claim a refund', async () => {
     const user = userEvent.setup();
     renderAt('/updates');
 
@@ -121,7 +122,9 @@ describe('Proven 8-screen web UI', () => {
     await user.upload(fileInput, mockFile);
 
     expect(screen.getByText('catering_receipt.pdf')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Open vote for backers' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open vote for backers' }),
+    );
 
     expect(
       screen.getByRole('heading', { name: 'Milestone 1 vote' }),
@@ -141,6 +144,76 @@ describe('Proven 8-screen web UI', () => {
     expect(screen.getByText('Still locked')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /download audit report/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('Screen 9: renders Sign in form and switches personas cleanly', async () => {
+    const user = userEvent.setup();
+    renderAt('/signin');
+
+    expect(
+      screen.getByRole('heading', { name: 'Sign in to Proven' }),
+    ).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText(/university or sponsor email/i),
+      'amali@uom.lk',
+    );
+    await user.type(screen.getByLabelText(/^password$/i), 'supersecret123');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /welcome back, amali/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('Screen 10: renders role-aware Dashboard and Advisor signature queue', async () => {
+    const user = userEvent.setup();
+    renderAt('/signin');
+
+    await user.click(
+      screen.getByRole('button', { name: /dr\. roshan fernando/i }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: /welcome back, dr\./i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /advisor signature queue/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('Screen 11: renders Profile & Wallet with notification toggles', async () => {
+    const user = userEvent.setup();
+    renderAt('/profile');
+
+    expect(
+      screen.getByRole('heading', { name: 'Kavindu Perera' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Preprod Testnet')).toBeInTheDocument();
+
+    const notifSwitch = screen.getByRole('switch', {
+      name: /milestone votes open/i,
+    });
+    expect(notifSwitch).toHaveAttribute('aria-checked', 'true');
+    await user.click(notifSwitch);
+    expect(notifSwitch).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('Screen 12: lets Club Officer create a new campaign with milestone tranches', async () => {
+    const user = userEvent.setup();
+    renderAt('/campaigns/new');
+
+    await user.type(
+      screen.getByLabelText(/project title/i),
+      'Robotics Lab Expansion',
+    );
+    await user.click(
+      screen.getByRole('button', { name: /launch campaign on preprod/i }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Robotics Lab Expansion' }),
     ).toBeInTheDocument();
   });
 });
