@@ -1,5 +1,33 @@
+# Local reference PDFs
 *.pdf
 
-build/
-node_modules/
+# Environment variables and Cardano signing keys
 .env
+.env.*
+!.env.example
+!.env.*.example
+*.skey
+
+# Node.js dependencies, build output, and caches
+node_modules/
+build/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Contract build output and Supabase CLI state
+/contracts/cardano/build/
+/supabase/.branches/
+/supabase/.temp/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
