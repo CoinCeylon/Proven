@@ -226,6 +226,35 @@ describe('Proven Web Application', () => {
       await screen.findByRole('heading', { name: 'Robotics Lab Expansion' }),
     ).toBeInTheDocument();
   });
+  it('balances milestone shares and reconciles displayed payments to the funding goal', async () => {
+    const user = userEvent.setup();
+    renderAt('/signin', '/campaigns/new');
+    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    await user.click(screen.getByRole('link', { name: 'Open test destination' }));
+
+    await user.type(screen.getByLabelText('Project title'), 'Campus workshop');
+    await user.click(screen.getByRole('button', { name: 'Add milestone' }));
+    expect(screen.getByRole('group', { name: 'Milestone 4' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove milestone 4' }));
+
+    const goal = screen.getByRole('spinbutton', { name: 'Funding goal (LKR)' });
+    await user.clear(goal);
+    await user.type(goal, '10001');
+    const share = within(screen.getByRole('group', { name: 'Milestone 1' })).getByRole('spinbutton', { name: 'Share (%)' });
+    await user.clear(share);
+    await user.type(share, '29');
+    await user.click(screen.getByRole('button', { name: 'Publish campaign' }));
+    expect(screen.getByRole('status')).toHaveTextContent('1% left to allocate');
+    expect(share).toHaveFocus();
+
+    await user.clear(share);
+    await user.type(share, '30');
+    await user.click(screen.getByRole('button', { name: 'Publish campaign' }));
+    expect(await screen.findByRole('heading', { name: 'Campus workshop' })).toBeInTheDocument();
+    expect(screen.getAllByText('Rs 3,000')).toHaveLength(2);
+    expect(screen.getByText('Rs 4,001')).toBeInTheDocument();
+  });
+
   it('shows the Votes queue and keeps the update and ballot on the same milestone', async () => {
     const user = userEvent.setup();
     renderAt('/votes');

@@ -16,7 +16,7 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
-import { formatRs, shortFingerprint } from '@/lib/format';
+import { allocateMilestoneFunds, formatRs, shortFingerprint } from '@/lib/format';
 import {
   AppStateContext,
   type AppStateContextValue,
@@ -275,6 +275,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const clubId = currentUser?.clubId ?? 'compsoc';
       const club = clubs[clubId] ?? clubs.compsoc;
 
+      const milestoneAmounts = allocateMilestoneFunds(payload.goalLkr, payload.milestones);
       const newCampaign: Campaign = {
         id,
         title: payload.title,
@@ -294,7 +295,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           number: idx + 1,
           title: m.title,
           sharePercent: m.sharePercent,
-          amountLkr: Math.round((payload.goalLkr * m.sharePercent) / 100),
+          amountLkr: milestoneAmounts[idx],
           status: 'locked',
           deadlineLabel: m.deadlineLabel,
           evidenceFiles: [],

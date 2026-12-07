@@ -1,342 +1,268 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
-import { CalloutCard } from '@/components/CalloutCard';
-import { ChevronLeftIcon, PlusIcon } from '@/components/Icons';
-import { MilestoneBar } from '@/components/MilestoneBar';
+import { ChevronLeftIcon } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { CampaignCategory } from '@/data/types';
-import { formatRs } from '@/lib/format';
+import { allocateMilestoneFunds, formatCampaignDate, formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
 interface DraftMilestone {
   id: string;
   title: string;
-  sharePercent: number;
-  deadlineLabel: string;
+  sharePercent: string;
+  date: string;
 }
+
+const initialMilestones: DraftMilestone[] = [
+  { id: 'd1', title: 'Venue & equipment deposit', sharePercent: '30', date: '2027-02-10' },
+  { id: 'd2', title: 'Event delivered', sharePercent: '40', date: '2027-02-24' },
+  { id: 'd3', title: 'Prizes & final wrap', sharePercent: '30', date: '2027-03-05' },
+];
+
+const fieldClass =
+  'mt-1.5 min-h-11 w-full min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] px-3 py-2 text-base text-[var(--text)] placeholder:text-[var(--muted)]';
+const labelClass = 'min-w-0 text-sm font-semibold text-[var(--muted)]';
 
 export function CreateCampaignScreen() {
   const navigate = useNavigate();
   const { createCampaign } = useAppState();
-
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<CampaignCategory>('Events');
-  const [goalLkr, setGoalLkr] = useState(250_000);
-  const [closesLabel, setClosesLabel] = useState('Closes 30 Jan');
-  const [advisorName, setAdvisorName] = useState('Dr. Roshan Fernando');
-  const [milestones, setMilestones] = useState<DraftMilestone[]>([
-    { id: 'd1', title: 'Venue & equipment deposit', sharePercent: 30, deadlineLabel: '10 Feb 2027' },
-    { id: 'd2', title: 'Event delivered', sharePercent: 40, deadlineLabel: '24 Feb 2027' },
-    { id: 'd3', title: 'Prizes & final wrap', sharePercent: 30, deadlineLabel: '05 Mar 2027' },
-  ]);
-  const [error, setError] = useState('');
-
-  const totalShare = milestones.reduce((sum, m) => sum + m.sharePercent, 0);
+  const nextMilestoneId = useRef(4);
+  const [goal, setGoal] = useState('250000');
+  const [closeDate, setCloseDate] = useState('2027-01-30');
+  const [milestones, setMilestones] = useState(initialMilestones);
+  const [showAllocationError, setShowAllocationError] = useState(false);
+  const goalLkr = Number(goal) || 0;
+  const totalShare = milestones.reduce((sum, item) => sum + Number(item.sharePercent), 0);
+  const difference = 100 - totalShare;
+  const allocationText = difference > 0
+    ? `${difference}% left to allocate`
+    : difference < 0
+      ? `${-difference}% over the goal`
+      : '100% allocated';
+  const amounts = allocateMilestoneFunds(
+    goalLkr,
+    milestones.map((item) => ({ sharePercent: Number(item.sharePercent) })),
+  );
 
   function updateMilestone(id: string, patch: Partial<DraftMilestone>) {
-    setMilestones((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-    );
+    setMilestones((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
 
   function addMilestone() {
     if (milestones.length >= 5) return;
-    setMilestones((prev) => [
-      ...prev,
-      {
-        id: `d-${Date.now()}`,
-        title: `Milestone ${prev.length + 1}`,
-        sharePercent: 0,
-        deadlineLabel: '15 Mar 2027',
-      },
-    ]);
+
+    const id = `d${nextMilestoneId.current++}`;
+    setMilestones((previous) => [...previous, {
+      id,
+      title: '',
+      sharePercent: difference > 0 ? String(difference) : '',
+      date: '',
+    }]);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) {
-      setError('Enter a campaign title.');
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const projectTitle = String(data.get('title')).trim();
+    const advisorName = String(data.get('advisor')).trim();
+
+    if (!projectTitle || !advisorName) {
+      const input = form.elements.namedItem(projectTitle ? 'advisor' : 'title') as HTMLInputElement;
+      input.value = '';
+      input.reportValidity();
       return;
     }
-    if (totalShare !== 100) {
-      setError('Milestone shares must total 100%.');
+
+    if (difference !== 0) {
+      setShowAllocationError(true);
+      form.querySelector<HTMLInputElement>('[name="milestone-share"]')?.focus();
       return;
     }
+
     const newId = createCampaign({
-      title: title.trim(),
-      description:
-        description.trim() ||
-        'A student campaign with milestone-based funding.',
-      category,
+      title: projectTitle,
+      description: String(data.get('description')).trim() || 'A student campaign with milestone-based funding.',
+      category: data.get('category') as CampaignCategory,
       goalLkr,
-      closesLabel,
+      closesLabel: `Closes ${formatCampaignDate(closeDate)}`,
       advisorName,
-      milestones: milestones.map((m) => ({
-        title: m.title.trim() || 'Milestone',
-        sharePercent: m.sharePercent,
-        deadlineLabel: m.deadlineLabel,
+      milestones: milestones.map((item) => ({
+        title: item.title.trim(),
+        sharePercent: Number(item.sharePercent),
+        deadlineLabel: formatCampaignDate(item.date),
       })),
     });
     navigate(`/campaigns/${newId}`);
   }
 
   return (
-    <AppShell
-      title="Create campaign"
-      hideMobileBrandHeader
-      hasMobileActionBar
-    >
-      <div className="flex items-center gap-3.5">
-        <Link
-          to="/dashboard"
-          aria-label="Back to Dashboard"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:w-auto md:gap-2 md:px-4"
-        >
-          <ChevronLeftIcon />
-          <span className="hidden text-[14px] font-bold md:inline">
-            Dashboard
-          </span>
-        </Link>
-        <div>
-          <h1 className="text-[24px] font-extrabold tracking-[-0.03em] lg:text-[32px]">
-            Create campaign
-          </h1>
-          <p className="text-[14px] text-[var(--muted)]">
-            Set a funding goal and define when the club can receive each payment.
-          </p>
-        </div>
-      </div>
+    <AppShell title="Create campaign" hideMobileBrandHeader hasMobileActionBar>
+      <Link
+        to="/dashboard"
+        className="inline-flex min-h-11 items-center gap-1 font-bold text-[var(--muted)] hover:text-[var(--text)]"
+      >
+        <ChevronLeftIcon /> Dashboard
+      </Link>
+      <header className="mt-2 border-b border-[var(--border-subtle)] pb-5">
+        <h1 className="text-4xl font-extrabold tracking-tight">Create campaign</h1>
+        <p className="mt-2 text-[var(--muted)]">Set a funding goal and define what the club will deliver at each milestone.</p>
+      </header>
 
       <form
         id="create-campaign-form"
         onSubmit={handleSubmit}
-        className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8"
+        className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8"
       >
-        <div className="flex flex-col gap-5">
-          <section className="proven-surface rounded-[28px] p-6">
-            <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Campaign details
-            </h2>
-            <div className="mt-4 flex flex-col gap-4">
-              <div>
-                <label
-                  htmlFor="campaign-title"
-                  className="block text-[13px] font-bold text-[var(--muted)]"
-                >
-                  Project title
-                </label>
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 sm:p-6">
+            <h2 className="text-xl font-extrabold tracking-tight">Project details</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className={`${labelClass} sm:col-span-2`}>
+                Project title
+                <input name="title" required pattern={'.*\\S.*'} placeholder="e.g. Robotics Lab Expansion" className={fieldClass} />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Summary for backers
+                <textarea name="description" rows={3} placeholder="Describe the project and what the funding will make possible." className={fieldClass} />
+              </label>
+              <label className={labelClass}>
+                Funding goal (LKR)
                 <input
-                  id="campaign-title"
-                  type="text"
+                  type="number"
                   required
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    setError('');
-                  }}
-                  placeholder="e.g. AI Workshop Series 2027"
-                  className="mt-1.5 min-h-[48px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] px-4 text-[16px] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--lime)] focus:outline-none"
+                  min={10000}
+                  step={1}
+                  max={Number.MAX_SAFE_INTEGER}
+                  value={goal}
+                  onChange={(event) => setGoal(event.target.value)}
+                  className={fieldClass}
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="campaign-desc"
-                  className="block text-[13px] font-bold text-[var(--muted)]"
-                >
-                  Summary for sponsors
-                </label>
-                <textarea
-                  id="campaign-desc"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What will your society deliver at each milestone?"
-                  className="mt-1.5 w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] p-3.5 text-[15px] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--lime)] focus:outline-none"
+              </label>
+              <label className={labelClass}>
+                Category
+                <select name="category" defaultValue="Events" className={fieldClass}>
+                  <option>Events</option>
+                  <option>Research</option>
+                  <option>Final-year</option>
+                </select>
+              </label>
+              <label className={labelClass}>
+                Staff advisor
+                <input name="advisor" defaultValue="Dr. Roshan Fernando" required pattern={'.*\\S.*'} className={fieldClass} />
+              </label>
+              <label className={labelClass}>
+                Funding closes
+                <input
+                  type="date"
+                  required
+                  value={closeDate}
+                  onChange={(event) => setCloseDate(event.target.value)}
+                  className={fieldClass}
                 />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="campaign-goal"
-                    className="block text-[13px] font-bold text-[var(--muted)]"
-                  >
-                    Funding goal (LKR)
-                  </label>
-                  <input
-                    id="campaign-goal"
-                    type="number"
-                    min={10_000}
-                    step={5_000}
-                    value={goalLkr}
-                    onChange={(e) => setGoalLkr(Number(e.target.value) || 0)}
-                    className="mt-1.5 min-h-[48px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] px-4 text-[16px] font-bold text-[var(--text)] focus:border-[var(--lime)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="campaign-category"
-                    className="block text-[13px] font-bold text-[var(--muted)]"
-                  >
-                    Category
-                  </label>
-                  <select
-                    id="campaign-category"
-                    value={category}
-                    onChange={(e) =>
-                      setCategory(e.target.value as CampaignCategory)
-                    }
-                    className="mt-1.5 min-h-[48px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] px-4 text-[16px] font-bold text-[var(--text)] focus:border-[var(--lime)] focus:outline-none"
-                  >
-                    <option value="Events">Events</option>
-                    <option value="Research">Research</option>
-                    <option value="Final-year">Final-year</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="campaign-advisor"
-                    className="block text-[13px] font-bold text-[var(--muted)]"
-                  >
-                    Staff advisor
-                  </label>
-                  <input
-                    id="campaign-advisor"
-                    type="text"
-                    value={advisorName}
-                    onChange={(e) => setAdvisorName(e.target.value)}
-                    className="mt-1.5 min-h-[48px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] px-4 text-[15px] text-[var(--text)] focus:border-[var(--lime)] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="campaign-close"
-                    className="block text-[13px] font-bold text-[var(--muted)]"
-                  >
-                    Funding close
-                  </label>
-                  <input
-                    id="campaign-close"
-                    type="text"
-                    value={closesLabel}
-                    onChange={(e) => setClosesLabel(e.target.value)}
-                    className="mt-1.5 min-h-[48px] w-full rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg)] px-4 text-[15px] text-[var(--text)] focus:border-[var(--lime)] focus:outline-none"
-                  />
-                </div>
-              </div>
+              </label>
             </div>
           </section>
 
-          <section className="proven-surface rounded-[28px] p-6">
-            <div className="flex items-center justify-between gap-2">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-                  Milestone tranches
-                </h2>
-                <p className="text-[13px] text-[var(--muted)]">
-                  Must total 100% ({totalShare}% allocated)
-                </p>
+                <h2 className="text-xl font-extrabold tracking-tight">Milestone payments</h2>
+                <p className="mt-1 text-sm text-[var(--muted)]">Divide the funding goal across up to five milestones.</p>
               </div>
-              {milestones.length < 5 ? (
-                <button
-                  type="button"
-                  onClick={addMilestone}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3.5 text-[13px] font-bold text-[var(--lime)]"
-                >
-                  <PlusIcon width={16} height={16} />
-                  <span>Add step</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={addMilestone}
+                disabled={milestones.length >= 5}
+                className="min-h-11 cursor-pointer rounded-xl bg-[var(--surface-2)] px-3 font-bold text-[var(--lime)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Add milestone
+              </button>
             </div>
 
-            <div className="mt-4 flex flex-col gap-3">
-              {milestones.map((m, idx) => (
-                <div
-                  key={m.id}
-                  className="grid grid-cols-1 gap-2.5 rounded-[20px] bg-[var(--surface-2)] p-3.5 sm:grid-cols-[1fr_92px_130px]"
-                >
-                  <input
-                    type="text"
-                    aria-label={`Milestone ${idx + 1} title`}
-                    value={m.title}
-                    onChange={(e) =>
-                      updateMilestone(m.id, { title: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-[12px] bg-[var(--bg)] px-3 text-[14px] font-bold text-[var(--text)]"
-                  />
-                  <input
-                    type="number"
-                    aria-label={`Milestone ${idx + 1} percent`}
-                    min={5}
-                    max={100}
-                    value={m.sharePercent}
-                    onChange={(e) =>
-                      updateMilestone(m.id, {
-                        sharePercent: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="min-h-[42px] rounded-[12px] bg-[var(--bg)] px-3 text-[14px] font-extrabold text-[var(--lime)]"
-                  />
-                  <input
-                    type="text"
-                    aria-label={`Milestone ${idx + 1} deadline`}
-                    value={m.deadlineLabel}
-                    onChange={(e) =>
-                      updateMilestone(m.id, { deadlineLabel: e.target.value })
-                    }
-                    className="min-h-[42px] rounded-[12px] bg-[var(--bg)] px-3 text-[13px] text-[var(--muted)]"
-                  />
-                </div>
+            <div className="mt-4 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
+              {milestones.map((item, index) => (
+                <fieldset key={item.id} aria-label={`Milestone ${index + 1}`} className="min-w-0 py-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3">
+                    <p className="font-bold">Milestone {index + 1}</p>
+                    <button
+                      type="button"
+                      aria-label={`Remove milestone ${index + 1}`}
+                      onClick={() => setMilestones((previous) => previous.filter((entry) => entry.id !== item.id))}
+                      disabled={milestones.length === 1}
+                      className="min-h-11 cursor-pointer px-2 text-sm font-bold text-[var(--coral)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_100px_155px]">
+                    <label className={`${labelClass} sm:col-span-2 xl:col-span-1`}>
+                      Deliverable
+                      <input
+                        required
+                        pattern={'.*\\S.*'}
+                        value={item.title}
+                        onChange={(event) => updateMilestone(item.id, { title: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Share (%)
+                      <input
+                        name="milestone-share"
+                        aria-describedby="allocation-status"
+                        aria-invalid={showAllocationError && difference !== 0}
+                        type="number"
+                        required
+                        min={5}
+                        max={100}
+                        value={item.sharePercent}
+                        onChange={(event) => updateMilestone(item.id, { sharePercent: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      Due date
+                      <input
+                        type="date"
+                        required
+                        min={milestones[index - 1]?.date || closeDate}
+                        value={item.date}
+                        onChange={(event) => updateMilestone(item.id, { date: event.target.value })}
+                        className={fieldClass}
+                      />
+                    </label>
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-[var(--muted)]">
+                    Scheduled payment <span className="ml-1 text-[var(--text)]">{formatRs(amounts[index])}</span>
+                  </p>
+                </fieldset>
               ))}
             </div>
+            <p id="allocation-status" role="status" className={`mt-2 text-sm font-bold ${showAllocationError && difference !== 0 ? 'text-[var(--coral)]' : 'text-[var(--muted)]'}`}>
+              {allocationText}. Milestone shares must total 100%.
+            </p>
           </section>
         </div>
 
-        <aside className="proven-surface rounded-[28px] p-6 lg:sticky lg:top-24">
-          <div className="text-[13px] font-bold text-[var(--muted)]">
-            Release schedule
-          </div>
-          <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">
-            {formatRs(goalLkr)}
-          </div>
-          <div className="mt-0.5 text-[13px] text-[var(--muted)]">
-            {milestones.length} milestones · Advisor {advisorName}
-          </div>
-
-          <MilestoneBar
-            milestones={milestones.map((m, idx) => ({
-              id: m.id,
-              sharePercent: Math.max(m.sharePercent, 1),
-              status: idx === 0 ? 'voting' : 'locked',
-            }))}
-            ariaLabel="Milestone allocation preview"
-            className="mt-4"
-          />
-
-          <CalloutCard variant="cardano" icon="lock" className="mt-4">
-            The advisor reviews milestone evidence before voting opens.
-          </CalloutCard>
-
-          {error ? (
-            <p
-              role="alert"
-              className="mt-3 text-[13px] font-bold text-[var(--coral)]"
-            >
-              {error}
-            </p>
-          ) : null}
-
+        <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 lg:sticky lg:top-24">
+          <h2 className="text-lg font-bold">Funding breakdown</h2>
+          <p className="mt-1 text-3xl font-extrabold tracking-tight">{formatRs(goalLkr)}</p>
+          <dl className="mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+            {milestones.map((item, index) => (
+              <div key={item.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+                <dt className="min-w-0 break-words text-[var(--muted)]">{item.title || `Milestone ${index + 1}`}</dt>
+                <dd className="shrink-0 font-bold">{formatRs(amounts[index])}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-sm text-[var(--muted)]">The advisor reviews evidence before a vote can open.</p>
           <StickyActionBar>
             <button
               type="submit"
               form="create-campaign-form"
-              className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+              className="flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[var(--lime)] px-4 font-extrabold text-[var(--lime-ink)]"
             >
               Publish campaign
             </button>
