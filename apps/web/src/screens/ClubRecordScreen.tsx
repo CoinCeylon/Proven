@@ -2,15 +2,15 @@ import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { RouteMessage } from '@/components/RouteMessage';
-import { CalloutCard } from '@/components/CalloutCard';
 import { CopyButton } from '@/components/CopyButton';
 import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
+import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
 export function ClubRecordScreen() {
   const { clubId } = useParams();
-  const { clubs, role } = useAppState();
+  const { audit, campaigns, clubs, role } = useAppState();
   const explorerDialogRef = useRef<HTMLDialogElement>(null);
 
   const club = clubId && Object.hasOwn(clubs, clubId) ? clubs[clubId] : undefined;
@@ -18,6 +18,9 @@ export function ClubRecordScreen() {
     return <RouteMessage title="Club unavailable" message="This link does not match a club record." />;
   }
 
+  const clubCampaigns = campaigns.filter((item) => item.clubId === club.id);
+  const canOpenAudit = (role === 'auditor' || role === 'advisor') &&
+    clubCampaigns.some((item) => item.id === audit.campaignId);
   const segments = Array.from(
     { length: Math.max(club.totalProjectsCount, 1) },
     (_, index) => ({
@@ -33,16 +36,12 @@ export function ClubRecordScreen() {
     <AppShell title={club.name} hideMobileBrandHeader>
       <div className="flex items-center justify-between">
         <Link
-          to="/campaigns/compsoc-hackathon-2027"
-          aria-label="Back"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:w-auto md:gap-2 md:px-4"
+          to="/"
+          className="inline-flex min-h-11 items-center gap-1 font-bold text-[var(--muted)] hover:text-[var(--text)]"
         >
-          <ChevronLeftIcon />
-          <span className="hidden text-[14px] font-bold md:inline">
-            Back to campaign
-          </span>
+          <ChevronLeftIcon /> All projects
         </Link>
-        {role === 'auditor' || role === 'advisor' ? (
+        {canOpenAudit ? (
           <Link
             to="/auditor"
             className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
@@ -74,7 +73,7 @@ export function ClubRecordScreen() {
             </div>
           </div>
 
-          <section className="proven-surface mt-6 rounded-[28px] p-5">
+          <section className="proven-surface mt-6 rounded-2xl border border-[var(--border-subtle)] p-5">
             <div className="text-[13px] font-semibold text-[var(--muted)]">
               Track record
             </div>
@@ -93,20 +92,14 @@ export function ClubRecordScreen() {
             />
           </section>
 
-          <div className="mt-2.5 flex gap-2">
-            <div className="proven-surface flex-1 rounded-[22px] px-3 py-3.5">
-              <b className="block text-[22px] font-extrabold tracking-[-0.02em]">
-                {club.totalProjectsCount}
-              </b>
-              <span className="text-[13px] text-[var(--muted)]">projects</span>
-            </div>
-            <div className="proven-surface flex-1 rounded-[22px] px-3 py-3.5">
+          <div className="mt-3 flex gap-2">
+            <div className="flex-1 border-b border-[var(--border-subtle)] px-3 py-3.5">
               <b className="block text-[22px] font-extrabold tracking-[-0.02em]">
                 {club.totalRaisedLabel}
               </b>
               <span className="text-[13px] text-[var(--muted)]">raised</span>
             </div>
-            <div className="proven-surface flex-1 rounded-[22px] px-3 py-3.5">
+            <div className="flex-1 border-b border-[var(--border-subtle)] px-3 py-3.5">
               <b className="block text-[22px] font-extrabold tracking-[-0.02em]">
                 {club.refundsCount}
               </b>
@@ -114,20 +107,38 @@ export function ClubRecordScreen() {
             </div>
           </div>
 
-          <CalloutCard variant="cardano" icon="lock" className="mt-2.5">
-            {club.committeeLine}
-          </CalloutCard>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">{club.committeeLine}</p>
         </div>
 
         <div>
+          <section className="mb-6">
+            <h2 className="text-xl font-extrabold tracking-tight">Current campaigns</h2>
+            {clubCampaigns.length ? (
+              <ul className="mt-2 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+                {clubCampaigns.map((campaign) => (
+                  <li key={campaign.id}>
+                    <Link
+                      to={`/campaigns/${campaign.id}`}
+                      className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 rounded-lg px-2 py-2 font-bold hover:bg-[var(--surface)]"
+                    >
+                      <span>{campaign.title}</span>
+                      <span className="text-sm font-semibold text-[var(--muted)]">{formatRs(campaign.raisedLkr)} raised</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-[var(--muted)]">There are no current campaigns for this club.</p>
+            )}
+          </section>
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
             Past projects
           </h2>
-          <ul className="mt-3 flex flex-col gap-2.5">
+          <ul className="mt-3 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
             {club.pastProjects.map((project) => (
               <li
                 key={project.id}
-                className="proven-surface flex min-h-[64px] items-center justify-between gap-3 rounded-[22px] px-[18px] py-3"
+                className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-2 py-3"
               >
                 <div>
                   <span className="block text-[16px] font-extrabold">

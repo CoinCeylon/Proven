@@ -114,6 +114,15 @@ describe('Proven Web Application', () => {
     expect(screen.getByText('Lab Server Fund')).toBeInTheDocument();
   });
 
+  it('shows campaign links belonging to the selected club', () => {
+    renderAt('/clubs/engsoc');
+    expect(screen.getByRole('heading', { name: 'Engineering Society' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /solar boat – inter-uni race/i })).toHaveAttribute(
+      'href', '/campaigns/solar-boat-race',
+    );
+    expect(screen.queryByRole('link', { name: /compsoc hackathon/i })).not.toBeInTheDocument();
+  });
+
   it('Screen 7: saves evidence, gets advisor approval, and opens the matching ballot', async () => {
     const user = userEvent.setup();
     renderAt('/signin', '/campaigns/compsoc-hackathon-2027/milestones/m2/submit');

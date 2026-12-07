@@ -63,7 +63,7 @@ export function ProfileScreen() {
 
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-4">
-          <section className="proven-surface rounded-[28px] p-6">
+          <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6">
             <div className="flex items-center gap-4">
               <div
                 aria-hidden="true"
@@ -85,10 +85,10 @@ export function ProfileScreen() {
             </div>
           </section>
 
-          <section className="proven-surface rounded-[28px] p-6">
+          <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-                Cardano wallet
+                Wallet
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
@@ -117,7 +117,8 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <p className="mt-4 text-sm text-[var(--muted)]">Choose a sample wallet provider.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
               {(['Lace', 'Eternl', 'Campus Wallet'] as const).map((provider) => {
                 const active = currentUser.walletProvider === provider;
                 return (
@@ -126,7 +127,7 @@ export function ProfileScreen() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => connectWallet(provider)}
-                    className={`min-h-[40px] cursor-pointer rounded-full px-3.5 text-[13px] font-bold transition-colors ${
+                    className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-[13px] font-bold transition-colors ${
                       active
                         ? 'bg-[var(--text)] text-[var(--lime-ink)]'
                         : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-3)]'
@@ -148,33 +149,32 @@ export function ProfileScreen() {
           >
             Sample votes cast:{' '}
             <b className="text-[var(--text)]">{currentUser.nullifiersUsed}</b>.
-            Individual choices are never linked to your wallet.
           </CalloutCard>
 
-          <section className="proven-surface rounded-[28px] p-6">
+          <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6">
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              PWA notifications
+              Notification preferences
             </h2>
             <p className="mt-1 text-[13px] text-[var(--muted)]">
-              Stay alerted when votes open, tranches release, or refunds unlock.
+              Set your preferences for this demo session.
             </p>
 
-            <div className="mt-4 flex flex-col gap-2.5">
+            <div className="mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
               {(
                 [
                   {
                     key: 'milestoneVotes',
                     label: 'Milestone votes open',
-                    hint: 'Alert when advisor signs evidence',
+                    hint: 'Updates when voting opens',
                   },
                   {
                     key: 'trancheReleases',
-                    label: 'Tranche releases',
+                    label: 'Milestone payments',
                     hint: 'Updates when milestone funds are released',
                   },
                   {
                     key: 'refundAlerts',
-                    label: 'Automatic refund ready',
+                    label: 'Refunds available',
                     hint: 'Missed deadlines or rejected votes',
                   },
                 ] as const
@@ -187,7 +187,7 @@ export function ProfileScreen() {
                     role="switch"
                     aria-checked={enabled}
                     onClick={() => toggleNotificationPref(pref.key)}
-                    className="flex min-h-[58px] w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] bg-[var(--surface-2)] px-4 py-2 text-left transition-colors hover:bg-[var(--surface-3)]"
+                    className="flex min-h-[58px] w-full cursor-pointer items-center justify-between gap-3 px-2 py-2 text-left transition-colors hover:bg-[var(--surface-hover)]"
                   >
                     <span>
                       <span className="block text-[14px] font-extrabold">

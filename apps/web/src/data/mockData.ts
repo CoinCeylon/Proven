@@ -75,7 +75,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 620k',
     refundsCount: 0,
     committeeLine:
-      'This record is kept on Cardano. The 2027/28 committee inherits it.',
+      'The 2027/28 committee inherits this record of delivered projects.',
     policyId: 'a8f4c19e02b74108c6f3e21191d4',
     pastProjects: [
       {
@@ -112,7 +112,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 480k',
     refundsCount: 1,
     committeeLine:
-      'This record is kept on Cardano. Every future committee inherits it.',
+      'This record follows the Engineering Society across committee terms.',
     policyId: 'c3d9b81420f51092a1e4b88022c7',
     pastProjects: [
       {
@@ -149,7 +149,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 95k',
     refundsCount: 0,
     committeeLine:
-      'This record is kept on Cardano as verifiable research delivery proof.',
+      'This record tracks what the research team has delivered.',
     policyId: 'e71a904f8b236619d0f2a33188b2',
     pastProjects: [
       {
