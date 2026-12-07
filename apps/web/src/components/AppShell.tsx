@@ -27,7 +27,7 @@ export function AppShell({
   }, [title]);
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col text-[var(--text)]">
+    <div className="proven-app relative flex min-h-dvh w-full flex-col text-[var(--text)]">
       <a
         href="#main-content"
         className="visually-hidden fixed left-4 top-3 z-50 rounded-full bg-[var(--lime)] px-4 py-2 text-[14px] font-extrabold text-[var(--lime-ink)]"
@@ -37,12 +37,12 @@ export function AppShell({
 
       <header
         className={[
-          'no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.88)] md:backdrop-blur-md',
+          'proven-app-header no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.88)] md:backdrop-blur-md',
           hideMobileBrandHeader ? 'max-md:hidden' : '',
         ].join(' ')}
       >
-        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
-          <Link to="/" className="flex items-center gap-2.5">
+        <div className="proven-header-content mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
+          <Link to="/" className="proven-brand flex items-center gap-2.5">
             <ProvenMark />
             <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
               Proven
@@ -51,7 +51,7 @@ export function AppShell({
 
           <BottomNav showOnMobile={showBottomNav} />
 
-          <div className="flex items-center gap-2">
+          <div className="proven-account flex items-center gap-2">
             <span className="text-xs font-semibold text-[var(--muted)]">Demo</span>
             <UserMenu />
             <Link
@@ -77,7 +77,7 @@ export function AppShell({
         id="main-content"
         tabIndex={-1}
         className={[
-          'mx-auto w-full max-w-[1160px] flex-1 px-5 outline-none md:scroll-mt-20 md:px-8 md:py-8',
+          'proven-main mx-auto w-full max-w-[1160px] flex-1 px-5 outline-none md:scroll-mt-20 md:px-8 md:py-8',
           hideMobileBrandHeader
             ? 'max-md:pt-[calc(var(--safe-top)+8px)]'
             : 'max-md:pt-3',

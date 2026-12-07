@@ -1,13 +1,16 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
-import { BellIcon, DashboardIcon, DiscoverIcon, VotesIcon } from './Icons';
+import { BellIcon, DashboardIcon, DiscoverIcon, VotesIcon, WalletIcon } from './Icons';
 
 interface BottomNavProps {
   showOnMobile?: boolean;
 }
 
 export function BottomNav({ showOnMobile = true }: BottomNavProps) {
-  const { unreadCount } = useAppState();
+  const { currentUser, unreadCount } = useAppState();
+  const { pathname } = useLocation();
+  const isBallot = pathname.endsWith('/vote');
+  const isProject = pathname.startsWith('/campaigns/') && !isBallot;
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     [
@@ -21,14 +24,14 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
     <nav
       aria-label="Main"
       className={[
-        'no-print z-30 flex gap-1 rounded-[30px] bg-[var(--surface-2)] p-1.5 shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+        'proven-main-nav no-print z-30 flex gap-1 rounded-[30px] bg-[var(--surface-2)] p-1.5 shadow-[inset_0_0_0_1px_var(--border-subtle)]',
         showOnMobile
           ? 'max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(var(--safe-bottom)+10px)] max-md:h-[68px]'
           : 'max-md:hidden',
         'md:static md:h-auto md:rounded-full md:bg-[var(--surface)] md:p-1',
       ].join(' ')}
     >
-      <NavLink to="/" end className={itemClass}>
+      <NavLink to="/" end className={itemClass} data-section-active={isProject || pathname.startsWith('/clubs/')}>
         {({ isActive }) => (
           <>
             <DiscoverIcon
@@ -52,7 +55,7 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         )}
       </NavLink>
 
-      <NavLink to="/votes" className={itemClass}>
+      <NavLink to="/votes" className={itemClass} data-section-active={isBallot}>
         {({ isActive }) => (
           <>
             <VotesIcon
@@ -83,6 +86,15 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
           </>
         )}
       </NavLink>
+      {currentUser?.role === 'backer' ? (
+        <NavLink
+          to="/backed"
+          className={({ isActive }) => `hidden lg:flex ${isActive ? 'font-extrabold text-[var(--text)]' : 'text-[var(--muted)]'}`}
+        >
+          <WalletIcon width={18} height={18} />
+          <span>Backed projects</span>
+        </NavLink>
+      ) : null}
     </nav>
   );
 }

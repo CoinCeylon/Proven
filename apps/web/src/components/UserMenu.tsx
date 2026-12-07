@@ -32,7 +32,11 @@ export function UserMenu() {
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      if (containerRef.current?.contains(document.activeElement)) {
+        containerRef.current.querySelector('button')?.focus();
+      }
     }
 
     document.addEventListener('pointerdown', handlePointerDown);
@@ -56,7 +60,7 @@ export function UserMenu() {
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="proven-account-menu relative">
       <button
         type="button"
         aria-expanded={open}
@@ -89,7 +93,7 @@ export function UserMenu() {
           id={menuId}
           role="region"
           aria-label="Account and role menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-40 w-72 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-2.5 shadow-[0_22px_48px_rgba(0,0,0,0.56)]"
+          className="proven-account-popover absolute right-0 top-[calc(100%+8px)] z-40 w-72 rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-2.5 shadow-[0_22px_48px_rgba(0,0,0,0.56)]"
         >
           <div className="rounded-[16px] bg-[var(--surface)] px-3 py-2.5">
             <div className="text-[14px] font-extrabold text-[var(--text)]">
