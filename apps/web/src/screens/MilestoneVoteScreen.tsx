@@ -203,12 +203,15 @@ export function MilestoneVoteScreen() {
               </p>
               {summary.proofId ? (
                 <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--muted)]">
-                  <span className="font-mono-code">
-                    Nullifier proof: {summary.proofId}
+                  <span>
+                    Privacy receipt:{' '}
+                    <code className="font-mono-code text-[var(--text)]">
+                      {summary.proofId}
+                    </code>
                   </span>
                   <CopyButton
                     value={summary.proofId}
-                    label="Copy Midnight proof ID"
+                    label="Copy privacy receipt ID"
                   />
                 </div>
               ) : null}
@@ -232,7 +235,7 @@ export function MilestoneVoteScreen() {
               <button
                 type="button"
                 onClick={() => handleVote('approve')}
-                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
+                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
               >
                 Approve
               </button>

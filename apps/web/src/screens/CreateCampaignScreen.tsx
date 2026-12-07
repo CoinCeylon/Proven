@@ -300,7 +300,7 @@ export function CreateCampaignScreen() {
 
         <aside className="proven-surface rounded-[28px] p-6 lg:sticky lg:top-24">
           <div className="text-[13px] font-bold text-[var(--muted)]">
-            Escrow datum preview
+            Release schedule
           </div>
           <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">
             {formatRs(goalLkr)}
@@ -339,7 +339,7 @@ export function CreateCampaignScreen() {
               form="create-campaign-form"
               className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
-              Launch campaign on Preprod
+              Publish campaign
             </button>
           </StickyActionBar>
         </aside>

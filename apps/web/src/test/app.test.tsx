@@ -209,7 +209,7 @@ describe('Proven Web Application', () => {
       'Robotics Lab Expansion',
     );
     await user.click(
-      screen.getByRole('button', { name: /launch campaign on preprod/i }),
+      screen.getByRole('button', { name: /publish campaign/i }),
     );
 
     expect(

@@ -244,26 +244,34 @@ export function CampaignScreen() {
           <StickyActionBar>
             <Link
               to={`/campaigns/${campaign.id}/back`}
-              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
+              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
               Back this project
             </Link>
           </StickyActionBar>
 
-          <div className="mt-3 flex items-center justify-between px-1">
-            <Link
-              to={`/campaigns/${campaign.id}/milestones/${nextSubmittableMilestone.id}/submit`}
-              className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-            >
-              Officer: submit milestone ›
-            </Link>
-            <Link
-              to="/auditor"
-              className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-            >
-              Auditor view ›
-            </Link>
-          </div>
+          {role === 'officer' || role === 'auditor' || role === 'advisor' ? (
+            <div className="mt-3 flex items-center justify-between px-1">
+              {role === 'officer' ? (
+                <Link
+                  to={`/campaigns/${campaign.id}/milestones/${nextSubmittableMilestone.id}/submit`}
+                  className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+                >
+                  Submit milestone proof ›
+                </Link>
+              ) : (
+                <span />
+              )}
+              {role === 'auditor' || role === 'advisor' ? (
+                <Link
+                  to="/auditor"
+                  className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+                >
+                  Audit ledger ›
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </aside>
       </div>
     </AppShell>

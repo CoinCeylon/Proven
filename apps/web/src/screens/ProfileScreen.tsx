@@ -79,7 +79,7 @@ export function ProfileScreen() {
                 <div className="mt-0.5 text-[14px] text-[var(--muted)]">
                   {currentUser.affiliation}
                 </div>
-                <div className="font-mono-code mt-1 text-[13px] text-[var(--muted)]">
+                <div className="mt-1 text-[13px] text-[var(--muted)]">
                   {currentUser.email}
                 </div>
               </div>
@@ -145,11 +145,11 @@ export function ProfileScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Midnight ZK voting identity"
+            title="Private voting active"
           >
-            Commitment registered on Midnight testnet. Nullifiers spent:{' '}
+            Your Midnight voting key is active. Private votes cast:{' '}
             <b className="text-[var(--text)]">{currentUser.nullifiersUsed}</b>.
-            Proof server ready for secret ballots.
+            Individual choices are never linked to your wallet.
           </CalloutCard>
 
           <section className="proven-surface rounded-[28px] p-6">

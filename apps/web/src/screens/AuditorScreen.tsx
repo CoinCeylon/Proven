@@ -216,7 +216,7 @@ export function AuditorScreen() {
             <button
               type="button"
               onClick={handleDownloadReport}
-              className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
+              className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
               <DownloadIcon />
               <span>

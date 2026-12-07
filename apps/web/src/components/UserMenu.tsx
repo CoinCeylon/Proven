@@ -100,9 +100,7 @@ export function UserMenu() {
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--lime)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
-              <span>
-                {currentUser.walletProvider} · Preprod
-              </span>
+              <span>{currentUser.walletProvider} connected</span>
             </div>
           </div>
 
@@ -146,8 +144,8 @@ export function UserMenu() {
           </div>
 
           <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
-            <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
-              Switch persona
+            <div className="px-3 pb-1 text-[12px] font-bold text-[var(--muted)]">
+              Switch account
             </div>
             <div className="grid grid-cols-2 gap-1">
               {availableUsers.map((user) => {

@@ -191,10 +191,10 @@ export function SignInScreen() {
 
           <section className="proven-surface rounded-[28px] p-6">
             <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">
-              Quick demo accounts
+              Try a role
             </h2>
             <p className="mt-1 text-[13px] text-[var(--muted)]">
-              Jump straight into any Proven role from the system architecture.
+              Explore Proven from each campus participant’s perspective.
             </p>
             <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {availableUsers.map((user) => {

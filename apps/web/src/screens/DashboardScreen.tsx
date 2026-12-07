@@ -6,6 +6,13 @@ import { MilestoneBar } from '@/components/MilestoneBar';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
+function formatGreetingName(name: string): string {
+  if (name.startsWith('Dr. ') || name.startsWith('Prof. ')) {
+    return name.split(' ').slice(0, 2).join(' ');
+  }
+  return name.split(' ')[0];
+}
+
 export function DashboardScreen() {
   const {
     campaigns,
@@ -29,8 +36,8 @@ export function DashboardScreen() {
             Sign in to open your dashboard
           </h1>
           <p className="mt-2 text-[15px] text-[var(--muted)]">
-            Track backed campaigns, cast private Midnight votes, manage society
-            milestones, or review advisor &amp; auditor records.
+            Track projects you backed, cast private votes, submit milestone
+            receipts, or review advisor and auditor records.
           </p>
           <Link
             to="/signin"
@@ -65,21 +72,103 @@ export function DashboardScreen() {
       .map((m) => ({ campaign: c, milestone: m })),
   );
 
+  const summaryRows: { label: string; value: string; tone?: string }[] =
+    role === 'backer'
+      ? [
+          {
+            label: 'Locked in escrow',
+            value: formatRs(totalBackedLkr),
+            tone: 'text-[var(--lime)]',
+          },
+          {
+            label: 'Open votes',
+            value: String(openVotes.length),
+            tone: 'text-[var(--amber)]',
+          },
+          {
+            label: 'Wallet balance',
+            value: `${currentUser.balanceAda} tADA`,
+          },
+          {
+            label: 'Private votes cast',
+            value: String(currentUser.nullifiersUsed),
+            tone: 'text-[var(--periwinkle)]',
+          },
+        ]
+      : role === 'officer'
+        ? [
+            {
+              label: 'Club track record',
+              value: `${societyClub.deliveredCount} of ${societyClub.totalProjectsCount}`,
+              tone: 'text-[var(--lime)]',
+            },
+            {
+              label: 'Active campaigns',
+              value: String(officerCampaigns.length),
+            },
+            {
+              label: 'Total raised',
+              value: societyClub.totalRaisedLabel,
+            },
+            {
+              label: 'Refunds',
+              value: String(societyClub.refundsCount),
+            },
+          ]
+        : role === 'advisor'
+          ? [
+              {
+                label: 'Evidence packages',
+                value: String(advisorQueue.length),
+              },
+              {
+                label: 'Signed by you',
+                value: String(
+                  advisorQueue.filter((q) => q.milestone.advisorSigned).length,
+                ),
+                tone: 'text-[var(--lime)]',
+              },
+              {
+                label: 'Supervised societies',
+                value: String(Object.keys(clubs).length),
+              },
+              {
+                label: 'Release guard',
+                value: 'Advisor + relayer',
+                tone: 'text-[var(--periwinkle)]',
+              },
+            ]
+          : [
+              {
+                label: 'Escrow raised',
+                value: formatRs(audit.raisedLkr),
+              },
+              {
+                label: 'Released tranches',
+                value: formatRs(audit.releasedLkr),
+                tone: 'text-[var(--lime)]',
+              },
+              {
+                label: 'Still locked',
+                value: formatRs(audit.lockedLkr),
+              },
+              {
+                label: 'Tracked societies',
+                value: String(Object.keys(clubs).length),
+                tone: 'text-[var(--periwinkle)]',
+              },
+            ];
+
   return (
     <AppShell title="Dashboard" showBottomNav>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-1 text-[12px] font-bold text-[var(--muted)]">
-            <span className="h-2 w-2 rounded-full bg-[var(--lime)]" />
-            <span>{currentUser.affiliation}</span>
-          </div>
-          <h1 className="mt-2.5 text-[32px] font-extrabold leading-[1.06] tracking-[-0.035em] lg:text-[38px]">
-            Welcome back,{' '}
-            {currentUser.name.startsWith('Dr. ') ||
-            currentUser.name.startsWith('Prof. ')
-              ? currentUser.name.split(' ').slice(0, 2).join(' ')
-              : currentUser.name.split(' ')[0]}
+          <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.035em] lg:text-[38px]">
+            Welcome back, {formatGreetingName(currentUser.name)}
           </h1>
+          <p className="mt-1 text-[15px] text-[var(--muted)]">
+            {currentUser.affiliation}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
@@ -102,214 +191,40 @@ export function DashboardScreen() {
           ) : null}
           <Link
             to="/profile"
-            className="inline-flex min-h-[46px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--text)] hover:border-[var(--border-hover)]"
+            className="inline-flex min-h-[46px] items-center rounded-full bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
           >
             Profile &amp; wallet
           </Link>
         </div>
       </div>
 
-      {/* Role KPI strip */}
-      <section
-        aria-label="Account metrics"
-        className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
-      >
-        {role === 'backer' ? (
-          <>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Locked in escrow
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {formatRs(totalBackedLkr)}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--lime)]">
-                {backedCampaigns.length} active campaigns
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Votes open
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {openVotes.length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--amber)]">
-                Secret on Midnight
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Wallet balance
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {currentUser.balanceAda} tADA
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                {currentUser.walletProvider} · Preprod
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                ZK Nullifiers
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {currentUser.nullifiersUsed}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--periwinkle)]">
-                1 backer = 1 vote
-              </div>
-            </div>
-          </>
-        ) : role === 'officer' ? (
-          <>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Club track record
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {societyClub.deliveredCount} / {societyClub.totalProjectsCount}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--lime)]">
-                Inherited on Cardano
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Live campaigns
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {officerCampaigns.length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                {societyClub.name}
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Total raised
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {societyClub.totalRaisedLabel}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                0 refunds
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Open votes
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {openVotes.length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--amber)]">
-                Awaiting 60% quorum
-              </div>
-            </div>
-          </>
-        ) : role === 'advisor' ? (
-          <>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Evidence reviews
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {advisorQueue.length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--amber)]">
-                Advisor co-sign
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Signed milestones
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {advisorQueue.filter((q) => q.milestone.advisorSigned).length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--lime)]">
-                Verified on-chain
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Active societies
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {Object.keys(clubs).length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                Faculty oversight
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Relayer guard
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                2-of-2
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--periwinkle)]">
-                Advisor + Relayer
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Escrow raised
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {formatRs(audit.raisedLkr)}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                Encrypted to auditor key
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Released tranches
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {formatRs(audit.releasedLkr)}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--lime)]">
-                Approved by vote
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Still locked
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {formatRs(audit.lockedLkr)}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--muted)]">
-                Cardano Preprod
-              </div>
-            </div>
-            <div className="proven-surface rounded-[24px] p-4">
-              <div className="text-[12px] font-bold text-[var(--muted)]">
-                Tracked clubs
-              </div>
-              <div className="mt-1 text-[26px] font-extrabold tracking-[-0.03em]">
-                {Object.keys(clubs).length}
-              </div>
-              <div className="mt-1 text-[12px] text-[var(--periwinkle)]">
-                Student Affairs
-              </div>
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* Role-specific workspace */}
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_380px] lg:items-start lg:gap-8">
-        <div className="flex flex-col gap-5">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_360px] lg:items-start lg:gap-8">
+        <div className="flex flex-col gap-6">
           {role === 'backer' ? (
             <>
+              {pendingRefund && pendingRefund.claimAmountLkr ? (
+                <section className="proven-surface rounded-[28px] p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[12px] font-bold text-[var(--coral)]">
+                      Refund ready
+                    </span>
+                    <span className="text-[13px] text-[var(--muted)]">
+                      Missed milestone deadline
+                    </span>
+                  </div>
+                  <h2 className="mt-3 text-[20px] font-extrabold">
+                    {pendingRefund.subtitle}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => claimRefund(pendingRefund.id)}
+                    className="mt-4 flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[15px] font-extrabold text-[var(--lime-ink)]"
+                  >
+                    Claim {formatRs(pendingRefund.claimAmountLkr)}
+                  </button>
+                </section>
+              ) : null}
+
               <section>
                 <div className="flex items-center justify-between">
                   <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
@@ -317,7 +232,7 @@ export function DashboardScreen() {
                   </h2>
                   <Link
                     to="/"
-                    className="text-[13px] font-bold text-[var(--lime)] hover:underline"
+                    className="text-[14px] font-bold text-[var(--lime)] hover:underline"
                   >
                     Browse all ›
                   </Link>
@@ -336,7 +251,7 @@ export function DashboardScreen() {
                                 {campaign.title}
                               </Link>
                             </h3>
-                            <p className="mt-0.5 text-[13px] text-[var(--muted)]">
+                            <p className="mt-0.5 text-[14px] text-[var(--muted)]">
                               {campaign.clubName} · Your deposit{' '}
                               <b className="text-[var(--text)]">
                                 {formatRs(campaign.userBackedLkr)}
@@ -357,32 +272,6 @@ export function DashboardScreen() {
                   ))}
                 </ul>
               </section>
-
-              {pendingRefund && pendingRefund.claimAmountLkr ? (
-                <section className="proven-surface rounded-[24px] p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[12px] font-bold text-[var(--coral)]">
-                      Refund available
-                    </span>
-                    <span className="text-[13px] text-[var(--muted)]">
-                      Automatic escrow rule
-                    </span>
-                  </div>
-                  <h3 className="mt-2.5 text-[18px] font-extrabold">
-                    {pendingRefund.title}
-                  </h3>
-                  <p className="mt-0.5 text-[14px] text-[var(--muted)]">
-                    {pendingRefund.subtitle}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => claimRefund(pendingRefund.id)}
-                    className="mt-3.5 flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[15px] font-extrabold text-[var(--lime-ink)]"
-                  >
-                    Claim {formatRs(pendingRefund.claimAmountLkr)}
-                  </button>
-                </section>
-              ) : null}
             </>
           ) : null}
 
@@ -394,7 +283,7 @@ export function DashboardScreen() {
                 </h2>
                 <Link
                   to={`/clubs/${societyClub.id}`}
-                  className="text-[13px] font-bold text-[var(--lime)] hover:underline"
+                  className="text-[14px] font-bold text-[var(--lime)] hover:underline"
                 >
                   Public record ›
                 </Link>
@@ -417,8 +306,8 @@ export function DashboardScreen() {
                           >
                             {campaign.title}
                           </Link>
-                          <div className="mt-1 text-[13px] text-[var(--muted)]">
-                            {formatRs(campaign.raisedLkr)} of{' '}
+                          <div className="mt-1 text-[14px] text-[var(--muted)]">
+                            {formatRs(campaign.raisedLkr)} raised of{' '}
                             {formatRs(campaign.goalLkr)} · {campaign.backersCount}{' '}
                             backers
                           </div>
@@ -448,8 +337,7 @@ export function DashboardScreen() {
                 Advisor signature queue
               </h2>
               <p className="mt-1 text-[14px] text-[var(--muted)]">
-                Verify milestone receipts before backers vote and before
-                relayers release funds on Cardano.
+                Co-sign verified receipts before backers vote on releasing funds.
               </p>
               <ul className="mt-3.5 flex flex-col gap-3">
                 {advisorQueue.map(({ campaign, milestone }) => (
@@ -459,17 +347,22 @@ export function DashboardScreen() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <div className="text-[12px] font-bold text-[var(--muted)]">
-                          {campaign.clubName} · {campaign.title}
+                        <div className="text-[13px] font-semibold text-[var(--muted)]">
+                          {campaign.title}
                         </div>
                         <div className="mt-1 text-[18px] font-extrabold">
                           Milestone {milestone.number}: {milestone.title}
                         </div>
-                        <div className="font-mono-code mt-1 text-[13px] text-[var(--muted)]">
-                          Fingerprint {milestone.evidenceFingerprint ?? '9f3a…7c21'} ·{' '}
-                          {milestone.evidenceFiles.length}{' '}
-                          {milestone.evidenceFiles.length === 1 ? 'file' : 'files'} ·{' '}
-                          {formatRs(milestone.amountLkr)}
+                        <div className="mt-1 text-[13px] text-[var(--muted)]">
+                          Fingerprint{' '}
+                          <code className="font-mono-code text-[var(--text)]">
+                            {milestone.evidenceFingerprint ?? '9f3a…7c21'}
+                          </code>{' '}
+                          · {milestone.evidenceFiles.length}{' '}
+                          {milestone.evidenceFiles.length === 1
+                            ? 'file'
+                            : 'files'}{' '}
+                          · {formatRs(milestone.amountLkr)}
                         </div>
                       </div>
                       <button
@@ -500,15 +393,14 @@ export function DashboardScreen() {
           ) : null}
 
           {role === 'auditor' ? (
-            <section className="proven-surface rounded-[24px] p-5">
+            <section className="proven-surface rounded-[28px] p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
                     University society ledger
                   </h2>
                   <p className="mt-1 text-[14px] text-[var(--muted)]">
-                    View decrypted backer totals and milestone releases across
-                    all registered societies.
+                    Encrypted backer totals and milestone payouts by society.
                   </p>
                 </div>
                 <Link
@@ -518,11 +410,13 @@ export function DashboardScreen() {
                   Open report ›
                 </Link>
               </div>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {Object.values(clubs).map((club) => (
+              <ul className="mt-4 overflow-hidden rounded-[20px] bg-[var(--surface-2)]">
+                {Object.values(clubs).map((club, index) => (
                   <li
                     key={club.id}
-                    className="flex min-h-[56px] items-center justify-between rounded-[18px] bg-[var(--surface-2)] px-4"
+                    className={`flex min-h-[56px] items-center justify-between px-4 ${
+                      index > 0 ? 'border-t border-[var(--border-subtle)]' : ''
+                    }`}
                   >
                     <div>
                       <div className="text-[15px] font-extrabold">
@@ -541,12 +435,9 @@ export function DashboardScreen() {
               </ul>
             </section>
           ) : null}
-        </div>
 
-        {/* Right summary rail */}
-        <aside className="flex flex-col gap-4">
-          <section className="proven-surface rounded-[24px] p-5">
-            <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">
+          <section>
+            <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
               Open milestone votes
             </h2>
             {openVotes.length === 0 ? (
@@ -559,17 +450,17 @@ export function DashboardScreen() {
                   <li key={`${campaign.id}-${milestone.id}`}>
                     <Link
                       to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                      className="flex items-center justify-between gap-3 rounded-[18px] bg-[var(--surface-2)] p-3.5 transition-colors hover:bg-[var(--surface-3)]"
+                      className="proven-surface flex items-center justify-between gap-3 rounded-[22px] p-4 transition-colors hover:bg-[var(--surface-hover)]"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-[14px] font-extrabold">
+                        <div className="truncate text-[16px] font-extrabold">
                           {milestone.title}
                         </div>
-                        <div className="truncate text-[12px] text-[var(--muted)]">
+                        <div className="truncate text-[13px] text-[var(--muted)]">
                           {campaign.title}
                         </div>
                       </div>
-                      <span className="flex-none rounded-full bg-[var(--amber-tint)] px-2.5 py-1 text-[12px] font-bold text-[var(--amber)]">
+                      <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
                         {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
                       </span>
                     </Link>
@@ -578,14 +469,41 @@ export function DashboardScreen() {
               </ul>
             )}
           </section>
+        </div>
+
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <section className="proven-surface rounded-[28px] p-5">
+            <h2 className="text-[18px] font-extrabold tracking-[-0.02em]">
+              Account summary
+            </h2>
+            <dl className="mt-3 overflow-hidden rounded-[20px] bg-[var(--surface-2)]">
+              {summaryRows.map((row, index) => (
+                <div
+                  key={row.label}
+                  className={`flex min-h-[46px] items-center justify-between px-4 text-[14px] ${
+                    index > 0 ? 'border-t border-[var(--border-subtle)]' : ''
+                  }`}
+                >
+                  <dt className="text-[var(--muted)]">{row.label}</dt>
+                  <dd
+                    className={`m-0 font-extrabold ${
+                      row.tone ?? 'text-[var(--text)]'
+                    }`}
+                  >
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Midnight privacy active"
+            title="Your votes stay private"
           >
-            Your voting commitment is isolated from your public Cardano
-            transactions. Only aggregate counts are revealed.
+            Your secret ballot on Midnight cannot be linked to your public
+            Cardano deposits.
           </CalloutCard>
         </aside>
       </div>

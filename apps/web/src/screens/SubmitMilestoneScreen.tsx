@@ -6,6 +6,7 @@ import { CopyButton } from '@/components/CopyButton';
 import {
   CheckIcon,
   ChevronLeftIcon,
+  CloseIcon,
   FileIcon,
   ImageIcon,
   PlusIcon,
@@ -177,17 +178,13 @@ export function SubmitMilestoneScreen() {
                   value={file.fingerprint}
                   label={`Copy SHA-256 for ${file.name}`}
                 />
-                <span className="inline-flex flex-none items-center gap-1 text-[12px] font-bold text-[var(--lime)]">
-                  <CheckIcon width={14} height={14} />
-                  <span className="hidden sm:inline">Fingerprinted</span>
-                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${file.name}`}
                   onClick={() => removeFile(file.id)}
-                  className="min-h-[32px] min-w-[32px] cursor-pointer rounded-full text-[13px] font-bold text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--coral)]"
+                  className="flex min-h-[34px] min-w-[34px] cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--coral)]"
                 >
-                  ×
+                  <CloseIcon />
                 </button>
               </li>
             ))}
@@ -264,7 +261,7 @@ export function SubmitMilestoneScreen() {
             <button
               type="button"
               onClick={handleOpenVote}
-              className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] shadow-[0_12px_28px_rgba(201,242,107,0.16)] transition-transform active:scale-[0.97]"
+              className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
               Open vote for backers
             </button>
