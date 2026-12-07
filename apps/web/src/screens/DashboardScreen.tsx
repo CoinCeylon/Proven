@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { EvidenceDownload } from '@/components/EvidenceDownload';
 import { CalloutCard } from '@/components/CalloutCard';
 import { CheckIcon, PlusIcon, WalletIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
@@ -387,6 +388,17 @@ export function DashboardScreen() {
                         )}
                       </button>
                     </div>
+                    <details className="mt-2 border-t border-[var(--border-subtle)]">
+                      <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-[var(--text)]">Review evidence files</summary>
+                      <ul className="divide-y divide-[var(--border-subtle)]">
+                        {milestone.evidenceFiles.map((file) => (
+                          <li key={file.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1 text-sm">
+                            <span className="min-w-0 break-words font-semibold">{file.name}</span>
+                            <EvidenceDownload evidence={file} />
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   </li>
                 ))}
               </ul>

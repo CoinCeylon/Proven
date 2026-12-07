@@ -66,6 +66,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
       const hashed = await Promise.all(incoming.map(async (file): Promise<EvidenceFile> => ({
         id: crypto.randomUUID(),
         name: file.name,
+        file,
         fingerprint: await computeFileFingerprint(file),
         sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
         kind: file.type.startsWith('image/') ? 'image' : 'pdf',
@@ -223,7 +224,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           </div>
 
           <CalloutCard variant="midnight" icon="lock" className="mt-3">
-            This demo keeps file names and fingerprints for this session. Use sample files.
+            Demo evidence is available to review and download during this session. Use sample files.
           </CalloutCard>
 
           <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em]">

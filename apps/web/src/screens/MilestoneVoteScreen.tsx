@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { RouteMessage } from '@/components/RouteMessage';
 import { CopyButton } from '@/components/CopyButton';
+import { EvidenceDownload } from '@/components/EvidenceDownload';
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -133,7 +134,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
                 {milestone.evidenceFiles.map((file) => (
                   <li
                     key={file.id}
-                    className="flex items-center justify-between gap-2 rounded-[16px] bg-[var(--bg)] px-3 py-2 text-[13px]"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="text-[var(--muted)]">
@@ -143,13 +144,14 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
                           <FileIcon width={16} height={16} />
                         )}
                       </span>
-                      <span className="font-mono-code truncate">
+                      <span className="min-w-0 break-words font-semibold">
                         {file.name}
                       </span>
                     </span>
-                    <span className="font-mono-code flex-none text-[11px] text-[var(--muted)]">
-                      {shortFingerprint(file.fingerprint)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <span className="font-mono-code text-xs text-[var(--muted)]">{shortFingerprint(file.fingerprint)}</span>
+                      <EvidenceDownload evidence={file} />
+                    </div>
                   </li>
                 ))}
               </ul>

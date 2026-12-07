@@ -132,6 +132,8 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Staff Advisor' }));
     const evidence = screen.getByText('Milestone 2: Event held').closest('li')!;
+    await user.click(within(evidence).getByText('Review evidence files'));
+    expect(within(evidence).getByRole('button', { name: 'Download catering_receipt.pdf' })).toBeInTheDocument();
     await user.click(within(evidence).getByRole('button', { name: 'Co-sign evidence' }));
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
@@ -141,6 +143,8 @@ describe('Proven Web Application', () => {
 
     expect(screen.getByRole('heading', { name: 'Milestone 2 vote' })).toBeInTheDocument();
     expect(screen.getByText('Approve 0%')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Inspect files' }));
+    expect(screen.getByRole('button', { name: 'Download catering_receipt.pdf' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Updates' }));
     expect(screen.getByRole('link', { name: 'Vote open: Milestone 2' })).toHaveAttribute(
       'href', '/campaigns/compsoc-hackathon-2027/milestones/m2/vote',

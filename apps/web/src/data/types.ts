@@ -36,6 +36,7 @@ export interface EvidenceFile {
   name: string;
   fingerprint: string;
   sizeLabel?: string;
+  file?: File;
   kind: 'pdf' | 'image';
 }
 
