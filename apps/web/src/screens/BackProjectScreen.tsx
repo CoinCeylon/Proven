@@ -56,7 +56,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
       hideMobileBrandHeader
       hasMobileActionBar
     >
-      <div className="flex items-center gap-3.5">
+      <div className="desktop-flow-header flex items-center gap-3.5">
         <Link
           to={`/campaigns/${campaign.id}`}
           aria-label="Back"
@@ -78,7 +78,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
         <section
           role="status"
           aria-live="polite"
-          className="proven-surface mt-7 max-w-[560px] rounded-[28px] p-6"
+          className="desktop-flow-receipt desktop-flow-panel proven-surface mt-7 max-w-[560px] rounded-[28px] p-6"
         >
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--lime-tint)] text-[var(--lime)]">
             <CheckIcon width={20} height={20} />
@@ -93,15 +93,15 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
           <StickyActionBar>
             <Link
               to={`/campaigns/${campaign.id}`}
-              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+              className="desktop-flow-action flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
             >
               View campaign
             </Link>
           </StickyActionBar>
         </section>
       ) : (
-        <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
-          <div>
+        <div className="desktop-flow-grid mt-7 grid grid-cols-1 gap-6">
+          <div className="desktop-flow-panel desktop-backing-options">
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-semibold text-[var(--muted)]">
                 Amount
@@ -245,7 +245,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
             </fieldset>
           </div>
 
-          <aside className="proven-surface rounded-[28px] p-5 lg:sticky lg:top-24 lg:p-6">
+          <aside className="desktop-flow-panel proven-surface rounded-[28px] p-5">
             <div className="mb-4 border-b border-[var(--border-subtle)] pb-4">
               <div className="text-[13px] font-semibold text-[var(--muted)]">
                 Review your backing
@@ -271,7 +271,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                 type="button"
                 disabled={!Number.isSafeInteger(amount) || amount <= 0 || submitting}
                 onClick={handleConfirm}
-                className="flex h-[58px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:opacity-80"
+                className="desktop-flow-action flex h-[58px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:opacity-80"
               >
                 {submitting ? (
                   <>

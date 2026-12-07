@@ -40,7 +40,7 @@ export function UpdatesScreen() {
 
   return (
     <AppShell title="Updates" showBottomNav>
-      <div className="max-w-4xl">
+      <div className="desktop-updates max-w-4xl">
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
           <div>
             <h1 className="text-4xl font-extrabold tracking-tight lg:text-5xl">Updates</h1>
@@ -78,7 +78,7 @@ export function UpdatesScreen() {
           <ul className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
             {visibleUpdates.map((item) => (
               <li key={item.id} className="py-4">
-                <article className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[1fr_auto]">
+                <article className="desktop-update-row grid items-center gap-x-4 gap-y-2 sm:grid-cols-[1fr_auto]">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-3 text-sm">
                       <span className={`font-bold ${statusColors[item.kind]}`}>{item.kind === 'Vote' ? 'Ballot' : item.kind}</span>
@@ -86,7 +86,7 @@ export function UpdatesScreen() {
                       {item.unread ? <span className="text-xs text-[var(--lime)]">Unread</span> : null}
                     </div>
                     <h2 className="mt-1 text-lg font-extrabold">{item.title}</h2>
-                    <p className="text-sm leading-relaxed text-[var(--muted)]">{item.subtitle}</p>
+                    <p className="max-w-2xl text-sm leading-relaxed text-[var(--muted)]">{item.subtitle}</p>
                   </div>
                   {item.href ? (
                     <Link

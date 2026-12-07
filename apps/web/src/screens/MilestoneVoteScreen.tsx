@@ -67,7 +67,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
       title={`Milestone ${milestone.number} vote`}
       hideMobileBrandHeader
     >
-      <div className="flex items-center gap-3.5">
+      <div className="desktop-flow-header flex items-center gap-3.5">
         <Link
           to={`/campaigns/${campaign.id}`}
           aria-label="Back to campaign"
@@ -85,8 +85,8 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <section className="proven-surface rounded-[28px] p-5 lg:p-6">
+      <div className="desktop-flow-grid mt-5 grid grid-cols-1 gap-6">
+        <section className="desktop-flow-panel proven-surface rounded-[28px] p-5">
           <MilestoneBar
             milestones={campaign.milestones}
             ariaLabel={`Milestone ${milestone.number} of ${campaign.milestones.length}, open for voting`}
@@ -170,7 +170,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
           </div>
         </section>
 
-        <div>
+        <div className="desktop-flow-panel desktop-ballot-choice">
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
             Your choice
           </h2>
@@ -250,7 +250,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
                 This records a demo vote.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => handleVote(choice)} className="min-h-11 rounded-xl bg-[var(--lime)] px-4 font-bold text-[var(--lime-ink)]">
+                <button type="button" onClick={() => handleVote(choice)} className="desktop-flow-action min-h-11 rounded-xl bg-[var(--lime)] px-4 font-bold text-[var(--lime-ink)]">
                   Cast demo vote
                 </button>
                 <button type="button" onClick={() => setChoice(null)} className="min-h-11 rounded-xl bg-[var(--surface-2)] px-4 font-bold">
@@ -263,14 +263,14 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
               <button
                 type="button"
                 onClick={() => setChoice('approve')}
-                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+                className="desktop-flow-action flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
               >
                 Approve
               </button>
               <button
                 type="button"
                 onClick={() => setChoice('reject')}
-                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-transparent text-[17px] font-extrabold text-[var(--coral)] shadow-[inset_0_0_0_2px_var(--coral)] transition-transform active:scale-[0.97]"
+                className="desktop-flow-action flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-transparent text-[17px] font-extrabold text-[var(--coral)] shadow-[inset_0_0_0_2px_var(--coral)] transition-transform active:scale-[0.97]"
               >
                 Reject
               </button>

@@ -211,6 +211,49 @@
     box-shadow: 0 0 0 1px var(--desktop-line);
   }
 
+  .desktop-updates,
+  .desktop-votes {
+    max-inline-size: none;
+  }
+
+  .desktop-vote-list,
+  .desktop-updates ul {
+    border: 1px solid var(--desktop-line);
+    border-radius: 0.85rem;
+    background: var(--desktop-panel);
+  }
+
+  .desktop-vote-list li,
+  .desktop-updates li {
+    border-color: var(--desktop-line);
+  }
+
+  .desktop-vote-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 25%) auto;
+    padding: 1rem 1.25rem;
+  }
+
+  .desktop-vote-status {
+    text-align: start;
+  }
+
+  .desktop-vote-amount {
+    margin-block-start: 0.15rem;
+  }
+
+  .desktop-updates li {
+    padding-inline: 1.25rem;
+  }
+
+  .desktop-update-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-block-size: 4rem;
+  }
+
+  .desktop-update-row > :last-child:not(:first-child) {
+    justify-self: end;
+  }
 }
 
 @media screen and (min-width: 64rem) and (max-width: 75rem) {
@@ -226,5 +269,88 @@
 
   .discovery-spotlight-photo {
     min-block-size: 9.5rem;
+  }
+}
+
+@media screen and (min-width: 64rem) {
+  .desktop-flow-header,
+  .desktop-flow-grid {
+    max-inline-size: 73rem;
+    margin-inline: auto;
+  }
+
+  .desktop-flow-receipt {
+    margin-inline-start: max(0rem, calc((100% - 73rem) / 2));
+  }
+
+  .desktop-flow-header,
+  .desktop-dashboard-heading {
+    padding-block-end: 1.25rem;
+    border-block-end: 1px solid var(--desktop-line);
+  }
+
+  .desktop-flow-header h1,
+  .desktop-dashboard-heading h1,
+  .desktop-account-picker h1 {
+    font-size: clamp(2rem, 3vw, 3rem);
+    line-height: 1.08;
+  }
+
+  .desktop-flow-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, 38%, 25rem);
+    align-items: start;
+    gap: clamp(1.15rem, 2.5vw, 2.5rem);
+  }
+
+  .desktop-flow-panel,
+  .desktop-refund {
+    padding: clamp(1rem, 2.3vw, 2rem);
+    border: 1px solid var(--desktop-line);
+    border-radius: 1rem;
+    background: var(--desktop-panel);
+  }
+
+  .desktop-flow-action {
+    border-radius: 0.7rem;
+  }
+
+  .desktop-backing-options label {
+    border-radius: 0.75rem;
+  }
+
+  .desktop-ballot-choice {
+    min-inline-size: 0;
+  }
+
+  .desktop-refund > button {
+    inline-size: auto;
+    border-radius: 0.65rem;
+    padding-inline: 1.25rem;
+  }
+
+  .desktop-account-picker {
+    max-inline-size: 74rem;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: clamp(1.25rem, 4vw, 4rem);
+    margin-block-start: clamp(0rem, 5vh, 4rem);
+  }
+
+  .desktop-account-picker ul {
+    margin-block-start: 2.75rem;
+  }
+
+  .desktop-account-picker li button {
+    min-block-size: 9rem;
+    height: 100%;
+    border-color: var(--desktop-line);
+    padding: 1.15rem;
+  }
+}
+
+@media screen and (min-width: 87.5rem) {
+  .desktop-backing-options fieldset > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

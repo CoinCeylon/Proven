@@ -28,14 +28,16 @@ export function SignInScreen() {
 
   return (
     <AppShell title="Choose a demo account" hideMobileBrandHeader>
-      <div className="mx-auto max-w-3xl pb-8">
-        <Link to="/" className="inline-flex min-h-11 items-center font-bold text-[var(--muted)] hover:text-[var(--text)]">
-          Back to Discover
-        </Link>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Choose a demo account</h1>
-        <p className="mt-3 max-w-lg text-[var(--muted)]">
-          Explore Proven as a backer, club treasurer, staff advisor, or auditor. Each role uses sample data.
-        </p>
+      <div className="desktop-account-picker mx-auto max-w-3xl pb-8">
+        <div>
+          <Link to="/" className="inline-flex min-h-11 items-center font-bold text-[var(--muted)] hover:text-[var(--text)]">
+            Back to Discover
+          </Link>
+          <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Choose a demo account</h1>
+          <p className="mt-3 max-w-lg text-[var(--muted)]">
+            Explore Proven as a backer, club treasurer, staff advisor, or auditor. Each role uses sample data.
+          </p>
+        </div>
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">
           {availableUsers.map((user) => {
             const badge = ROLE_BADGES[user.role];

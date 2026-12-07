@@ -15,31 +15,34 @@ export function VotesScreen() {
 
   return (
     <AppShell title="Votes" showBottomNav>
-      <div className="max-w-3xl">
+      <div className="desktop-votes max-w-3xl">
         <h1 className="text-4xl font-extrabold tracking-tight">Votes</h1>
-        <p className="mt-2 text-base text-[var(--muted)]">
+        <p className="mt-2 max-w-2xl text-base text-[var(--muted)]">
           Review milestone evidence and decide whether a project should receive its next payment.
         </p>
 
         <h2 className="mt-7 text-xl font-bold">Open ballots</h2>
         {ballots.length ? (
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+          <ul className="desktop-vote-list mt-3 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
             {ballots.map(({ campaign, milestone, summary }) => (
               <li key={milestone.id}>
                 <Link
                   to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                  className="flex min-h-20 flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-4 hover:bg-[var(--surface)]"
+                  className="desktop-vote-row flex min-h-20 flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-4 hover:bg-[var(--surface)]"
                 >
                   <div>
                     <div className="font-bold">{milestone.title}</div>
                     <div className="text-sm text-[var(--muted)]">{campaign.title}</div>
                   </div>
-                  <div className="text-sm sm:text-right">
+                  <div className="desktop-vote-status text-sm sm:text-right">
                     <div className="font-bold text-[var(--amber)]">
                       {summary.userVote ? 'Vote recorded' : summary.closesInLabel}
                     </div>
-                    <div className="text-[var(--muted)]">{formatRs(milestone.amountLkr)} at stake</div>
+                    <div className="desktop-vote-amount text-[var(--muted)]">{formatRs(milestone.amountLkr)} at stake</div>
                   </div>
+                  <span className="hidden rounded-lg border border-[var(--desktop-line)] px-3 py-2 text-sm font-bold text-[var(--lime)] lg:inline">
+                    Review ballot
+                  </span>
                 </Link>
               </li>
             ))}

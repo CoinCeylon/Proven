@@ -162,7 +162,7 @@ export function DashboardScreen() {
 
   return (
     <AppShell title="Dashboard" showBottomNav>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="desktop-dashboard-heading flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.035em] lg:text-[38px]">
             Welcome back, {formatGreetingName(currentUser.name)}
@@ -197,14 +197,14 @@ export function DashboardScreen() {
             Profile &amp; wallet
           </Link>
         </div>
-      </div>
+      </header>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_360px] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-6">
           {role === 'backer' ? (
             <>
               {pendingRefund && pendingRefund.claimAmountLkr ? (
-                <section className="proven-surface rounded-[28px] p-5">
+                <section className="desktop-refund proven-surface rounded-[28px] p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[12px] font-bold text-[var(--coral)]">
                       Refund ready
