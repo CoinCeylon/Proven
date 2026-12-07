@@ -10,6 +10,7 @@
 
 # Node.js dependencies, build output, and caches
 node_modules/
+build/
 dist/
 coverage/
 .vite/
@@ -29,3 +30,4 @@ pnpm-debug.log*
 # Operating system files
 .DS_Store
 Thumbs.db
+
