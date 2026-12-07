@@ -1,0 +1,230 @@
+@media screen and (min-width: 64rem) {
+  .discovery-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(13rem, 20%, 18rem);
+    align-items: start;
+    gap: clamp(1.25rem, 2.4vw, 2.5rem);
+  }
+
+  .discovery-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.35rem;
+    border-color: var(--desktop-line);
+    padding-block-end: 0.8rem;
+  }
+
+  .discovery-controls {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+  }
+
+  .discovery-controls search {
+    flex: 1 0 min(100%, 15rem);
+  }
+
+  .discovery-spotlight {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    overflow: clip;
+    border: 1px solid var(--desktop-line);
+    border-radius: 1rem;
+    background: var(--desktop-panel);
+  }
+
+  .discovery-spotlight-photo {
+    min-block-size: 11rem;
+    background-color: var(--surface-3);
+    background-image: url(../assets/hackathon-editorial.webp);
+    background-position: center 52%;
+    background-size: cover;
+  }
+
+  .discovery-spotlight-copy {
+    align-self: center;
+    padding: 1.15rem;
+  }
+
+  .discovery-context {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .desktop-context-panel {
+    min-inline-size: 0;
+    border: 1px solid var(--desktop-line);
+    border-radius: 0.85rem;
+    background: var(--desktop-panel);
+    padding: 1.15rem;
+  }
+
+  .discovery-projects {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-block: 1px solid var(--desktop-line);
+    container-type: inline-size;
+  }
+
+  .discovery-projects li + li {
+    border-block-start: 1px solid var(--desktop-line);
+  }
+
+  .discovery-project {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: clamp(1rem, 2vw, 1.75rem);
+    align-items: center;
+    padding: 1rem 0.65rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .discovery-project-intro h2 {
+    margin-block-start: 0.35rem;
+  }
+
+  .discovery-project-intro > p {
+    margin-block-end: 0;
+    -webkit-line-clamp: 2;
+  }
+
+  .discovery-project-data {
+    margin-block-start: 0;
+    min-inline-size: 0;
+  }
+
+  .discovery-project-milestone {
+    margin-block-start: 0.65rem;
+    padding-block-start: 0.55rem;
+  }
+
+  @container (min-width: 42rem) {
+    .discovery-project-data {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 0.85rem;
+      align-items: center;
+    }
+
+    .discovery-project {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+
+    .discovery-project-milestone {
+      margin: 0;
+      border: 0;
+      border-inline-start: 1px solid var(--desktop-line);
+      padding: 0 0 0 0.85rem;
+    }
+  }
+}
+
+@media screen and (min-width: 85rem) {
+  .discovery-spotlight {
+    min-block-size: 13.25rem;
+  }
+
+  .discovery-spotlight-copy {
+    padding: 1.5rem;
+  }
+}
+
+@media screen and (min-width: 64rem) {
+  .campaign-workspace {
+    --campaign-summary-width: clamp(16rem, 30%, 24rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--campaign-summary-width);
+    grid-template-areas:
+      "heading funding"
+      "timeline funding";
+    align-items: start;
+    column-gap: clamp(1.5rem, 3vw, 3rem);
+    row-gap: 1.75rem;
+    margin-block-start: 0.75rem;
+  }
+
+  .campaign-content {
+    display: contents;
+  }
+
+  .campaign-heading {
+    grid-area: heading;
+    margin: 0;
+    border-color: var(--desktop-line);
+  }
+
+  .campaign-funding {
+    grid-area: funding;
+    border-color: var(--desktop-line);
+    background: var(--desktop-panel);
+    inset-block-start: 2rem;
+  }
+
+  .campaign-payment-status {
+    margin-block-start: 1.25rem;
+    padding-block-start: 1.15rem;
+    border-block-start: 1px solid var(--desktop-line);
+  }
+
+  .campaign-timeline {
+    grid-area: timeline;
+    min-inline-size: 0;
+  }
+
+  .campaign-milestones {
+    border: 1px solid var(--desktop-line);
+    border-radius: 0.85rem;
+    background: var(--desktop-panel);
+  }
+
+  .campaign-milestones > li {
+    position: relative;
+    padding: 1.15rem;
+    border-color: var(--desktop-line);
+  }
+
+  .campaign-milestones > li[data-milestone-status='voting'] {
+    background: var(--amber-tint);
+  }
+
+  .campaign-milestones > li:first-child {
+    border-start-start-radius: 0.85rem;
+    border-start-end-radius: 0.85rem;
+  }
+
+  .campaign-milestones > li:last-child {
+    border-end-start-radius: 0.85rem;
+    border-end-end-radius: 0.85rem;
+  }
+
+  .campaign-milestones > li:not(:last-child)::before {
+    position: absolute;
+    inset: 3.9rem auto 0 2.25rem;
+    inline-size: 1px;
+    background: var(--desktop-line);
+    content: '';
+  }
+
+  .campaign-milestone-number {
+    box-shadow: 0 0 0 1px var(--desktop-line);
+  }
+
+}
+
+@media screen and (min-width: 64rem) and (max-width: 75rem) {
+  .discovery-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .discovery-context {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    align-items: start;
+  }
+
+  .discovery-spotlight-photo {
+    min-block-size: 9.5rem;
+  }
+}
