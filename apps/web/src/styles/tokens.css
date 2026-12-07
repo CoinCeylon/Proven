@@ -249,4 +249,23 @@ dialog.proven-dialog::backdrop {
   .no-print {
     display: none !important;
   }
+
+  .audit-ledger {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #f2f2f2;
+    --text: #111;
+    --muted: #333;
+    --border-subtle: #ccc;
+    color: var(--text);
+  }
+
+  .audit-ledger aside {
+    position: static;
+    break-inside: avoid;
+  }
+
+  .audit-ledger tr {
+    break-inside: avoid;
+  }
 }

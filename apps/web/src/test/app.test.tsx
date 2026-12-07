@@ -172,6 +172,12 @@ describe('Proven Web Application', () => {
     expect(
       screen.getByRole('button', { name: /print or save pdf/i }),
     ).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Filter backers' }), 'no matching record');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 5 ledger rows');
+    expect(within(table).getByText('No ledger rows match this filter.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(within(table).getByText('Alumni Assoc.')).toBeInTheDocument();
   });
 
   it('Screen 9: chooses a sample account without requesting credentials', async () => {
