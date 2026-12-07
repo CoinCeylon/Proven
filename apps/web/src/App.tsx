@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { RouteMessage } from '@/components/RouteMessage';
 import type { UserRole } from '@/data/types';
 import { AuditorScreen } from '@/screens/AuditorScreen';
@@ -34,6 +34,19 @@ function RoleRoute({ roles, children }: { roles: UserRole[]; children: ReactNode
 }
 
 export function AppRoutes() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  const previousPath = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+
+    const main = document.getElementById('main-content');
+    main?.focus({ preventScroll: true });
+    if (navigation !== 'POP') main?.scrollIntoView?.({ block: 'start' });
+  }, [navigation, pathname]);
+
   return (
     <Routes>
       <Route path="/" element={<DiscoverScreen />} />

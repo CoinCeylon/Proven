@@ -77,7 +77,7 @@ export function AppShell({
         id="main-content"
         tabIndex={-1}
         className={[
-          'mx-auto w-full max-w-[1160px] flex-1 px-5 outline-none md:px-8 md:py-8',
+          'mx-auto w-full max-w-[1160px] flex-1 px-5 outline-none md:scroll-mt-20 md:px-8 md:py-8',
           hideMobileBrandHeader
             ? 'max-md:pt-[calc(var(--safe-top)+8px)]'
             : 'max-md:pt-3',

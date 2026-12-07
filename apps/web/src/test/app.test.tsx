@@ -285,6 +285,7 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('link', { name: 'Updates' }));
     await user.click(screen.getByRole('link', { name: 'Review ballot for Vote open: Milestone 1' }));
     expect(screen.getByRole('heading', { name: 'Milestone 1 vote' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
     expect(screen.getByRole('heading', { name: 'Venue booked' })).toBeInTheDocument();
   });
 
