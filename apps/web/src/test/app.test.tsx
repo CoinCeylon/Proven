@@ -21,7 +21,7 @@ describe('Proven Web Application', () => {
     renderAt('/');
 
     expect(
-      screen.getByRole('heading', { name: /fund the progress/i }),
+      screen.getByRole('heading', { name: /discover student projects/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('CompSoc Hackathon Night 2027')).toBeInTheDocument();
     expect(screen.getByText('Solar Boat – Inter-Uni Race')).toBeInTheDocument();
