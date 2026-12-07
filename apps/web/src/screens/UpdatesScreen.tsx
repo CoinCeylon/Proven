@@ -1,177 +1,125 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
-import { CheckIcon } from '@/components/Icons';
+import type { UpdateKind } from '@/data/types';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
 type UpdateFilter = 'All' | 'Unread' | 'Actions';
 
-export function UpdatesScreen() {
-  const {
-    updates,
-    unreadCount,
-    claimRefund,
-    markUpdateRead,
-    markAllUpdatesRead,
-  } = useAppState();
-  const [filter, setFilter] = useState<UpdateFilter>('All');
+const statusColors: Record<UpdateKind, string> = {
+  Refund: 'text-[var(--coral)]',
+  Vote: 'text-[var(--amber)]',
+  Released: 'text-[var(--lime)]',
+  New: 'text-[var(--muted)]',
+};
 
-  const visibleUpdates = useMemo(() => {
-    if (filter === 'Unread') return updates.filter((u) => u.unread);
+export function UpdatesScreen() {
+  const { campaigns, currentUser, updates, unreadCount, claimRefund, markUpdateRead, markAllUpdatesRead } = useAppState();
+  const [filter, setFilter] = useState<UpdateFilter>('All');
+  const isBacker = currentUser?.role === 'backer';
+  const actionableVotes = new Set(campaigns.flatMap((campaign) =>
+    campaign.userBackedLkr > 0
+      ? campaign.milestones.flatMap((milestone) =>
+          milestone.status === 'voting' && milestone.voteSummary && !milestone.voteSummary.userVote
+            ? [`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`]
+            : [],
+        )
+      : [],
+  ));
+  const visibleUpdates = updates.filter((item) => {
+    if (filter === 'Unread') return item.unread;
     if (filter === 'Actions') {
-      return updates.filter(
-        (u) => u.kind === 'Vote' || (u.kind === 'Refund' && !u.claimed),
+      return isBacker && (
+        (item.kind === 'Refund' && !item.claimed && Boolean(item.claimAmountLkr)) ||
+        (item.kind === 'Vote' && Boolean(item.href && actionableVotes.has(item.href)))
       );
     }
-    return updates;
-  }, [filter, updates]);
+    return true;
+  });
 
   return (
     <AppShell title="Updates" showBottomNav>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-extrabold tracking-[-0.035em] lg:text-[40px]">
-            Updates
-          </h1>
-          <span
-            aria-live="polite"
-            className="text-[14px] font-bold text-[var(--muted)]"
-          >
-            {unreadCount > 0 ? `${unreadCount} new` : 'All caught up'}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Filter updates"
-            className="flex gap-1.5"
-          >
-            {(['All', 'Unread', 'Actions'] as const).map((tab) => {
-              const active = filter === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(tab)}
-                  className={`min-h-[38px] cursor-pointer rounded-full px-3.5 text-[13px] transition-colors ${
-                    active
-                      ? 'bg-[var(--text)] font-extrabold text-[var(--lime-ink)]'
-                      : 'border border-[var(--border-subtle)] bg-[var(--surface-2)] font-bold text-[var(--text)]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              );
-            })}
+      <div className="max-w-4xl">
+        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div>
+            <h1 className="text-4xl font-extrabold tracking-tight lg:text-5xl">Updates</h1>
+            <p role="status" className="mt-2 text-sm text-[var(--muted)]">
+              {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+            </p>
           </div>
-          {unreadCount > 0 ? (
+          <button
+            type="button"
+            onClick={markAllUpdatesRead}
+            disabled={unreadCount === 0}
+            className="min-h-11 cursor-pointer rounded-xl border border-[var(--border-subtle)] px-3 text-sm font-bold text-[var(--lime)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Mark all read
+          </button>
+        </header>
+
+        <div role="group" aria-label="Filter updates" className="my-3 flex flex-wrap gap-1">
+          {(['All', 'Unread', 'Actions'] as const).map((tab) => (
             <button
+              key={tab}
               type="button"
-              onClick={markAllUpdatesRead}
-              className="min-h-[38px] cursor-pointer rounded-full px-3 text-[13px] font-bold text-[var(--lime)] hover:underline"
-            >
-              Mark all read
-            </button>
-          ) : null}
-        </div>
-      </header>
-
-      <ul className="mt-5 grid grid-cols-1 gap-3.5 md:mt-6 md:grid-cols-2 md:gap-4">
-        {visibleUpdates.map((item) => {
-          const isRefund = item.kind === 'Refund';
-          const badgeClass = isRefund
-            ? 'bg-[var(--coral-tint)] text-[var(--coral)]'
-            : item.kind === 'Vote'
-              ? 'bg-[var(--amber-tint)] text-[var(--amber)]'
-              : item.kind === 'Released'
+              aria-pressed={filter === tab}
+              onClick={() => setFilter(tab)}
+              className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${filter === tab
                 ? 'bg-[var(--lime-tint)] text-[var(--lime)]'
-                : 'bg-[var(--surface-2)] text-[var(--muted)]';
+                : 'text-[var(--muted)] hover:bg-[var(--surface)]'}`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
 
-          const cardInner = (
-            <div className="flex h-full flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex h-6 items-center rounded-full px-2.5 text-[12px] font-bold ${badgeClass}`}
-                  >
-                    {item.kind}
-                  </span>
-                  <span className="flex items-center gap-2 text-[13px] text-[var(--muted)]">
-                    <span>{item.timeAgo}</span>
-                    {item.unread ? (
-                      <i
-                        aria-label="Unread"
-                        className="h-[9px] w-[9px] rounded-full bg-[var(--lime)]"
-                      />
-                    ) : null}
-                  </span>
-                </div>
-
-                <div className="mt-2.5 text-[18px] font-extrabold tracking-[-0.01em]">
+        {visibleUpdates.length ? (
+          <ul className="divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+            {visibleUpdates.map((item) => (
+              <li key={item.id} className="py-4">
+                <article className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[1fr_auto]">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 text-sm">
+                      <span className={`font-bold ${statusColors[item.kind]}`}>{item.kind === 'Vote' ? 'Ballot' : item.kind}</span>
+                      <span className="text-[var(--muted)]">{item.timeAgo}</span>
+                      {item.unread ? <span className="text-xs text-[var(--lime)]">Unread</span> : null}
+                    </div>
+                    <h2 className="mt-1 text-lg font-extrabold">{item.title}</h2>
+                    <p className="text-sm leading-relaxed text-[var(--muted)]">{item.subtitle}</p>
+                  </div>
                   {item.href ? (
                     <Link
                       to={item.href}
                       onClick={() => markUpdateRead(item.id)}
-                      className="proven-card-link"
+                      className="inline-flex min-h-11 w-fit items-center rounded-lg bg-[var(--surface-2)] px-3 text-sm font-bold text-[var(--lime)] hover:bg-[var(--surface-3)]"
                     >
-                      {item.title}
+                      {item.kind === 'Vote' ? 'Review ballot' : 'View project'}{' '}
+                      <span className="sr-only">for {item.title}</span>
                     </Link>
-                  ) : (
-                    item.title
-                  )}
-                </div>
-
-                <div className="mt-1 text-[14px] text-[var(--muted)]">
-                  {item.subtitle}
-                </div>
-              </div>
-
-              {isRefund && item.claimAmountLkr ? (
-                item.claimed ? (
-                  <div
-                    role="status"
-                    className="mt-3.5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--lime-tint)] text-[15px] font-extrabold text-[var(--lime)]"
-                  >
-                    <CheckIcon width={16} height={16} />
-                    <span>Claimed {formatRs(item.claimAmountLkr)}</span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => claimRefund(item.id)}
-                    className="mt-3.5 flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[16px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
-                  >
-                    Claim {formatRs(item.claimAmountLkr)}
-                  </button>
-                )
-              ) : null}
-            </div>
-          );
-
-          return (
-            <li key={item.id} className="flex">
-              <article
-                className={`${
-                  item.href
-                    ? 'proven-card-host active:scale-[0.985]'
-                    : ''
-                } proven-surface w-full rounded-[24px] px-5 py-4`}
-              >
-                {cardInner}
-              </article>
-            </li>
-          );
-        })}
-
-        {visibleUpdates.length === 0 ? (
-          <li className="proven-surface col-span-full rounded-[24px] p-8 text-center text-[15px] text-[var(--muted)]">
-            No updates in this filter.
-          </li>
-        ) : null}
-      </ul>
+                  ) : item.kind === 'Refund' && item.claimAmountLkr ? (
+                    item.claimed ? (
+                      <p role="status" className="text-sm font-bold text-[var(--lime)]">Claimed {formatRs(item.claimAmountLkr)}</p>
+                    ) : isBacker ? (
+                      <button
+                        type="button"
+                        onClick={() => claimRefund(item.id)}
+                        className="min-h-11 w-fit cursor-pointer rounded-lg bg-[var(--lime)] px-3 text-sm font-bold text-[var(--lime-ink)]"
+                      >
+                        Claim {formatRs(item.claimAmountLkr)}
+                      </button>
+                    ) : null
+                  ) : null}
+                </article>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-[var(--border-subtle)] p-4 text-[var(--muted)]">
+            {filter === 'Unread' ? 'No unread updates.' : filter === 'Actions' ? 'Nothing needs your attention right now.' : 'Project activity will appear here.'}
+          </p>
+        )}
+      </div>
     </AppShell>
   );
 }

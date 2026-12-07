@@ -88,6 +88,10 @@ describe('Proven Web Application', () => {
       await screen.findByText('Demo vote recorded'),
     ).toBeInTheDocument();
     expect(screen.getByText('Approve 66%')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Back to Updates' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('link', { name: /review ballot/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Claim Rs 2,500' })).toBeInTheDocument();
   });
 
   it('Screen 5: displays Updates feed, supports filtering, and lets the backer claim a refund', async () => {
@@ -146,7 +150,7 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: 'Inspect files' }));
     expect(screen.getByRole('button', { name: 'Download catering_receipt.pdf' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Updates' }));
-    expect(screen.getByRole('link', { name: 'Vote open: Milestone 2' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Review ballot for Vote open: Milestone 2' })).toHaveAttribute(
       'href', '/campaigns/compsoc-hackathon-2027/milestones/m2/vote',
     );
   });
@@ -264,7 +268,7 @@ describe('Proven Web Application', () => {
     renderAt('/votes');
     expect(screen.getByRole('heading', { name: 'Open ballots' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Updates' }));
-    await user.click(screen.getByRole('link', { name: 'Vote open: Milestone 1' }));
+    await user.click(screen.getByRole('link', { name: 'Review ballot for Vote open: Milestone 1' }));
     expect(screen.getByRole('heading', { name: 'Milestone 1 vote' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Venue booked' })).toBeInTheDocument();
   });

@@ -56,7 +56,7 @@ export function DashboardScreen() {
     (sum, c) => sum + c.userBackedLkr,
     0,
   );
-  const openVotes = campaigns.flatMap((c) =>
+  const openVotes = backedCampaigns.flatMap((c) =>
     c.milestones
       .filter((m) => m.status === 'voting' && m.voteSummary)
       .map((m) => ({ campaign: c, milestone: m })),
@@ -227,15 +227,49 @@ export function DashboardScreen() {
               ) : null}
 
               <section>
+                <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
+                  Your open votes
+                </h2>
+                {openVotes.length === 0 ? (
+                  <p className="mt-2 text-[14px] text-[var(--muted)]">
+                    None of your backed projects have an open vote.
+                  </p>
+                ) : (
+                  <ul className="mt-3 flex flex-col gap-2.5">
+                    {openVotes.map(({ campaign, milestone }) => (
+                      <li key={`${campaign.id}-${milestone.id}`}>
+                        <Link
+                          to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
+                          className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-3 hover:bg-[var(--surface-hover)]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-[16px] font-extrabold">
+                              {milestone.title}
+                            </div>
+                            <div className="truncate text-[13px] text-[var(--muted)]">
+                              {campaign.title}
+                            </div>
+                          </div>
+                          <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
+                            {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
                 <div className="flex items-center justify-between">
                   <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
                     Your backed projects
                   </h2>
                   <Link
-                    to="/"
-                    className="text-[14px] font-bold text-[var(--lime)] hover:underline"
+                    to="/backed"
+                    className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--lime)] hover:underline"
                   >
-                    Browse all ›
+                    View backed projects
                   </Link>
                 </div>
                 <ul className="mt-3 flex flex-col gap-3">
@@ -449,39 +483,7 @@ export function DashboardScreen() {
             </section>
           ) : null}
 
-          <section>
-            <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Open milestone votes
-            </h2>
-            {openVotes.length === 0 ? (
-              <p className="mt-2 text-[14px] text-[var(--muted)]">
-                No active votes right now.
-              </p>
-            ) : (
-              <ul className="mt-3 flex flex-col gap-2.5">
-                {openVotes.map(({ campaign, milestone }) => (
-                  <li key={`${campaign.id}-${milestone.id}`}>
-                    <Link
-                      to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                      className="proven-surface flex items-center justify-between gap-3 rounded-[22px] p-4 transition-colors hover:bg-[var(--surface-hover)]"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[16px] font-extrabold">
-                          {milestone.title}
-                        </div>
-                        <div className="truncate text-[13px] text-[var(--muted)]">
-                          {campaign.title}
-                        </div>
-                      </div>
-                      <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
-                        {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
