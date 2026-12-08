@@ -23,6 +23,20 @@ VITE_SUPABASE_ANON_KEY=<anon key>
 
 Without these the app runs on the mock data, as before.
 
+## Local database (no cloud project, no Docker)
+
+`local/dev.mjs` runs Postgres and PostgREST behind the same `/rest/v1` path the app uses, with the
+same tables, seed and security. It needs `brew install postgresql postgrest`.
+
+```sh
+node supabase/local/dev.mjs setup                         # once: database + apps/web/.env.local
+node supabase/local/dev.mjs start                         # run it (Ctrl+C stops)
+LOCAL_DB_HOST=0.0.0.0 node supabase/local/dev.mjs start   # phones on the same Wi-Fi
+node supabase/local/dev.mjs reset                         # back to clean demo data
+```
+
+There is no Realtime locally, so reload to see changes made on another phone.
+
 ## Security note
 
 Sign-in is still the demo persona picker, so there is no Supabase Auth yet. The browser key can
