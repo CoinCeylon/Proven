@@ -12,6 +12,7 @@ import type {
   VoteChoice,
   WalletMethod,
 } from '@/data/types';
+import type { LiveTally } from '@/lib/voteSummary';
 
 export interface BackPayload {
   campaignId: string;
@@ -59,7 +60,7 @@ export interface AppStateContextValue {
     campaignId: string,
     milestoneId: string,
     choice: VoteChoice,
-    live?: { approvePercent: number; rejectPercent: number; notVotedPercent: number; proofRef: string },
+    live?: LiveTally,
   ) => void;
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
