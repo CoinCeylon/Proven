@@ -1,0 +1,88 @@
+import { NavLink } from 'react-router-dom';
+import { useAppState } from '@/state/useAppState';
+import { BellIcon, DashboardIcon, DiscoverIcon, VotesIcon } from './Icons';
+
+interface BottomNavProps {
+  showOnMobile?: boolean;
+}
+
+export function BottomNav({ showOnMobile = true }: BottomNavProps) {
+  const { unreadCount } = useAppState();
+
+  const itemClass = ({ isActive }: { isActive: boolean }) =>
+    [
+      'flex flex-1 md:flex-initial flex-col md:flex-row items-center justify-center gap-[3px] md:gap-2 min-h-[44px] md:px-4 rounded-[22px] md:rounded-full text-[12px] md:text-[14px] transition-colors',
+      isActive
+        ? 'bg-[rgba(255,255,255,0.09)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]'
+        : 'font-semibold text-[var(--muted)] hover:text-[var(--text)]',
+    ].join(' ');
+
+  return (
+    <nav
+      aria-label="Main"
+      className={[
+        'no-print z-30 flex gap-1 rounded-[30px] bg-[var(--surface-2)] p-1.5 shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+        showOnMobile
+          ? 'max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(var(--safe-bottom)+10px)] max-md:h-[68px]'
+          : 'max-md:hidden',
+        'md:static md:h-auto md:rounded-full md:bg-[var(--surface)] md:p-1',
+      ].join(' ')}
+    >
+      <NavLink to="/" end className={itemClass}>
+        {({ isActive }) => (
+          <>
+            <DiscoverIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
+            <span>Discover</span>
+          </>
+        )}
+      </NavLink>
+
+      <NavLink to="/dashboard" className={itemClass}>
+        {({ isActive }) => (
+          <>
+            <DashboardIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
+            <span>Dashboard</span>
+          </>
+        )}
+      </NavLink>
+
+      <NavLink to="/votes" className={itemClass}>
+        {({ isActive }) => (
+          <>
+            <VotesIcon
+              strokeWidth={isActive ? 2.4 : 2}
+              className="md:h-[18px] md:w-[18px]"
+            />
+            <span>Votes</span>
+          </>
+        )}
+      </NavLink>
+
+      <NavLink to="/updates" className={itemClass}>
+        {({ isActive }) => (
+          <>
+            <span className="relative inline-flex">
+              <BellIcon
+                strokeWidth={isActive ? 2.4 : 2}
+                className="md:h-[18px] md:w-[18px]"
+              />
+              {unreadCount > 0 ? (
+                <i
+                  aria-hidden="true"
+                  className="absolute -right-0.5 top-0 h-2 w-2 rounded-full bg-[var(--lime)] ring-2 ring-[var(--surface-2)]"
+                />
+              ) : null}
+            </span>
+            <span>Updates</span>
+          </>
+        )}
+      </NavLink>
+    </nav>
+  );
+}

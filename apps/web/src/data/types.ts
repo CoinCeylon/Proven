@@ -1,0 +1,137 @@
+export type CampaignCategory = 'Events' | 'Research' | 'Final-year';
+
+export type MilestoneStatus = 'released' | 'voting' | 'locked' | 'failed';
+
+export type WalletMethod = 'lace' | 'campus';
+
+export type VoteChoice = 'approve' | 'reject';
+
+export type UpdateKind = 'Released' | 'Vote' | 'Refund' | 'New';
+
+export type UserRole = 'backer' | 'officer' | 'advisor' | 'auditor';
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  initials: string;
+  email: string;
+  role: UserRole;
+  affiliation: string;
+  clubId?: string;
+  walletProvider: 'Lace' | 'Eternl' | 'Campus Wallet';
+  walletAddress: string;
+  balanceAda: number;
+  midnightCommitmentReady: boolean;
+  nullifiersUsed: number;
+}
+
+export interface NotificationPrefs {
+  milestoneVotes: boolean;
+  trancheReleases: boolean;
+  refundAlerts: boolean;
+}
+
+export interface EvidenceFile {
+  id: string;
+  name: string;
+  fingerprint: string;
+  sizeLabel?: string;
+  kind: 'pdf' | 'image';
+}
+
+export interface VoteSummary {
+  approvePercent: number;
+  rejectPercent: number;
+  notVotedPercent: number;
+  thresholdPercent: number;
+  closesInLabel: string;
+  userVote: VoteChoice | null;
+  proofId?: string;
+}
+
+export interface Milestone {
+  id: string;
+  number: number;
+  title: string;
+  sharePercent: number;
+  amountLkr: number;
+  status: MilestoneStatus;
+  deadlineLabel?: string;
+  evidenceFingerprint?: string;
+  evidenceFiles: EvidenceFile[];
+  advisorSigned: boolean;
+  advisorSignedAt?: string;
+  votingDays: 3 | 5 | 7;
+  voteSummary?: VoteSummary;
+}
+
+export interface Campaign {
+  id: string;
+  title: string;
+  description: string;
+  clubId: string;
+  clubName: string;
+  category: CampaignCategory;
+  subtitle?: string;
+  closesLabel: string;
+  escrowAddress: string;
+  advisorName: string;
+  raisedLkr: number;
+  goalLkr: number;
+  backersCount: number;
+  userBackedLkr: number;
+  milestones: Milestone[];
+  statusBanner?: string;
+}
+
+export interface PastProject {
+  id: string;
+  title: string;
+  year: string;
+  raisedLabel: string;
+  status: 'Delivered' | 'Refunded';
+}
+
+export interface Club {
+  id: string;
+  initials: string;
+  name: string;
+  facultyLine: string;
+  committeeTerm: string;
+  deliveredCount: number;
+  totalProjectsCount: number;
+  totalRaisedLabel: string;
+  refundsCount: number;
+  committeeLine: string;
+  policyId: string;
+  pastProjects: PastProject[];
+}
+
+export interface UpdateItem {
+  id: string;
+  kind: UpdateKind;
+  timeAgo: string;
+  title: string;
+  subtitle: string;
+  unread: boolean;
+  href?: string;
+  claimAmountLkr?: number;
+  claimed?: boolean;
+}
+
+export interface BackerAuditRow {
+  id: string;
+  label: string;
+  isAddress: boolean;
+  amountLkr: number;
+}
+
+export interface AuditRecord {
+  campaignId: string;
+  campaignTitle: string;
+  officeName: string;
+  backers: BackerAuditRow[];
+  raisedLkr: number;
+  releasedLkr: number;
+  lockedLkr: number;
+}
