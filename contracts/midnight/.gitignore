@@ -2,3 +2,4 @@
 /midnight-level-db
 /logs
 deployment.json
+/vote-service.*.json
