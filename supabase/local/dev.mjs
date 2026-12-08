@@ -88,11 +88,11 @@ function setup() {
     // Roles and defaults like hosted Supabase, so row-level security is what protects the tables.
     psql([
       '-c',
-      `create role anon nologin; create role authenticated nologin;
+      `create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
        create role authenticator login noinherit password '${s.authenticatorPassword}';
-       grant anon, authenticated to authenticator;
-       grant usage on schema public to anon, authenticated;
-       alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+       grant anon, authenticated, service_role to authenticator;
+       grant usage on schema public to anon, authenticated, service_role;
+       alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;
        create publication supabase_realtime;`,
     ]);
     const migrations = readdirSync(path.join(SUPA, 'migrations')).filter((f) => f.endsWith('.sql')).sort();
