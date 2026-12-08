@@ -54,7 +54,13 @@ export interface AppStateContextValue {
   setRole: (role: UserRole) => void;
   toggleNotificationPref: (key: keyof NotificationPrefs) => void;
   backCampaign: (payload: BackPayload) => void;
-  castVote: (campaignId: string, milestoneId: string, choice: VoteChoice) => void;
+  /** `live` is the vote service's answer; when given, the tally and receipt are real. */
+  castVote: (
+    campaignId: string,
+    milestoneId: string,
+    choice: VoteChoice,
+    live?: { approvePercent: number; rejectPercent: number; notVotedPercent: number; proofRef: string },
+  ) => void;
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
   markAllUpdatesRead: () => void;

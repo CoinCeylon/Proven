@@ -174,8 +174,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const castVote = useCallback(
-    (campaignId: string, milestoneId: string, choice: VoteChoice) => {
-      const proofId = `zk_${Math.random().toString(16).slice(2, 10)}`;
+    (
+      campaignId: string,
+      milestoneId: string,
+      choice: VoteChoice,
+      live?: { approvePercent: number; rejectPercent: number; notVotedPercent: number; proofRef: string },
+    ) => {
+      const proofId = live ? live.proofRef : `zk_${Math.random().toString(16).slice(2, 10)}`;
 
       setCampaigns((prev) =>
         prev.map((c) => {
@@ -184,6 +189,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             ...c,
             milestones: c.milestones.map((m) => {
               if (m.id !== milestoneId || !m.voteSummary) return m;
+              if (live) {
+                return {
+                  ...m,
+                  voteSummary: {
+                    ...m.voteSummary,
+                    approvePercent: live.approvePercent,
+                    rejectPercent: live.rejectPercent,
+                    notVotedPercent: live.notVotedPercent,
+                    userVote: choice,
+                    proofId,
+                  },
+                };
+              }
               if (m.voteSummary.userVote === choice) return m;
 
               const current = m.voteSummary;
