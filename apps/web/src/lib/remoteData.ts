@@ -316,6 +316,8 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
 
 /** Calls `onChange` (debounced) when another phone changes shared data. Returns an unsubscribe. */
 export function subscribeToChanges(onChange: () => void): () => void {
+  // The light local database (supabase/local) has no Realtime server.
+  if (import.meta.env.VITE_SUPABASE_REALTIME === 'off') return () => {};
   const s = db();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const fire = () => {
