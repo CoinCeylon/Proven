@@ -6,6 +6,7 @@ import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { WalletMethod } from '@/data/types';
 import { formatNumber, formatRs } from '@/lib/format';
+import { liveVotingEnabled, registerAsBacker } from '@/lib/midnightVote';
 import { useAppState } from '@/state/useAppState';
 
 const PRESET_AMOUNTS = [1_000, 2_500, 5_000, 10_000];
@@ -20,6 +21,7 @@ export function BackProjectScreen() {
   const [method, setMethod] = useState<WalletMethod>('lace');
   const [submitting, setSubmitting] = useState(false);
   const [lockedAmount, setLockedAmount] = useState<number | null>(null);
+  const [backError, setBackError] = useState<string | null>(null);
   const qrDialogRef = useRef<HTMLDialogElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
 
@@ -29,9 +31,24 @@ export function BackProjectScreen() {
     };
   }, []);
 
-  function handleConfirm() {
+  async function handleConfirm() {
     if (amount <= 0 || submitting) return;
     setSubmitting(true);
+    setBackError(null);
+    if (liveVotingEnabled) {
+      // Until the relayer watches Cardano deposits, backing registers the voter directly.
+      try {
+        await registerAsBacker(campaign.id);
+      } catch (e) {
+        setBackError(e instanceof Error ? e.message : 'Could not register your private vote. Please try again.');
+        setSubmitting(false);
+        return;
+      }
+      backCampaign({ campaignId: campaign.id, amountLkr: amount, method });
+      setSubmitting(false);
+      setLockedAmount(amount);
+      return;
+    }
     timerRef.current = window.setTimeout(() => {
       backCampaign({
         campaignId: campaign.id,
@@ -262,6 +279,14 @@ export function BackProjectScreen() {
             </CalloutCard>
 
             <StickyActionBar>
+              {backError ? (
+                <p
+                  role="alert"
+                  className="mb-2 rounded-[20px] bg-[color-mix(in_srgb,var(--coral)_14%,transparent)] px-4 py-3 text-[14px] font-semibold text-[var(--coral)]"
+                >
+                  {backError}
+                </p>
+              ) : null}
               <button
                 type="button"
                 onClick={() => qrDialogRef.current?.showModal()}

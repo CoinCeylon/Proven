@@ -20,3 +20,30 @@ export function nextVoteSummary(current: VoteSummary, choice: VoteChoice): VoteS
 
   return { ...current, approvePercent: approve, rejectPercent: reject, notVotedPercent: notVoted, userVote: choice };
 }
+
+/** The real tally from the Midnight vote service, and the receipt for this ballot. */
+export interface LiveTally {
+  approvePercent: number;
+  rejectPercent: number;
+  notVotedPercent: number;
+  proofRef: string;
+}
+
+/**
+ * The summary to show and save after this user votes, or null when nothing changes.
+ * Live votes take Midnight's real tally. Mock votes use the simple step and ignore a repeat of the same choice.
+ */
+export function summaryAfterVote(current: VoteSummary, choice: VoteChoice, live?: LiveTally): VoteSummary | null {
+  if (live) {
+    return {
+      ...current,
+      approvePercent: live.approvePercent,
+      rejectPercent: live.rejectPercent,
+      notVotedPercent: live.notVotedPercent,
+      userVote: choice,
+      proofId: live.proofRef,
+    };
+  }
+  if (current.userVote === choice) return null;
+  return { ...nextVoteSummary(current, choice), proofId: `zk_${Math.random().toString(16).slice(2, 10)}` };
+}

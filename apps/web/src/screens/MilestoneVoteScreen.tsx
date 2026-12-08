@@ -12,6 +12,7 @@ import {
 import { MilestoneBar } from '@/components/MilestoneBar';
 import type { VoteChoice } from '@/data/types';
 import { formatRs, shortFingerprint } from '@/lib/format';
+import { castLiveVote, liveVotingEnabled, tallyPercents } from '@/lib/midnightVote';
 import { useAppState } from '@/state/useAppState';
 
 export function MilestoneVoteScreen() {
@@ -19,6 +20,7 @@ export function MilestoneVoteScreen() {
   const { campaigns, castVote } = useAppState();
   const [proving, setProving] = useState<VoteChoice | null>(null);
   const [showFiles, setShowFiles] = useState(false);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -46,9 +48,21 @@ export function MilestoneVoteScreen() {
     userVote: null,
   };
 
-  function handleVote(choice: VoteChoice) {
+  async function handleVote(choice: VoteChoice) {
     if (proving) return;
     setProving(choice);
+    setVoteError(null);
+    if (liveVotingEnabled) {
+      try {
+        const status = await castLiveVote(campaign.id, milestone.id, choice);
+        castVote(campaign.id, milestone.id, choice, { ...tallyPercents(status), proofRef: status.proofRef });
+      } catch (e) {
+        setVoteError(e instanceof Error ? e.message : 'The vote could not be submitted. Please try again.');
+      } finally {
+        setProving(null);
+      }
+      return;
+    }
     timerRef.current = window.setTimeout(() => {
       castVote(campaign.id, milestone.id, choice);
       setProving(null);
@@ -181,6 +195,7 @@ export function MilestoneVoteScreen() {
                 <div className="text-[13px] text-[var(--muted)]">
                   Creating private nullifier for your{' '}
                   {proving === 'approve' ? 'Approve' : 'Reject'} ballot
+                  {liveVotingEnabled ? ' · about 30 seconds' : ''}
                 </div>
               </div>
             </section>
@@ -231,6 +246,15 @@ export function MilestoneVoteScreen() {
               </div>
             </section>
           ) : (
+            <>
+            {voteError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-[20px] bg-[color-mix(in_srgb,var(--coral)_14%,transparent)] px-4 py-3 text-[14px] font-semibold text-[var(--coral)]"
+              >
+                {voteError}
+              </p>
+            ) : null}
             <div className="mt-3 flex gap-2.5">
               <button
                 type="button"
@@ -247,6 +271,7 @@ export function MilestoneVoteScreen() {
                 Reject
               </button>
             </div>
+            </>
           )}
 
           <CalloutCard

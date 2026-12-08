@@ -11,7 +11,7 @@ import {
   type BackingRow,
   type CampaignRow,
 } from '@/lib/remoteData';
-import { nextVoteSummary } from '@/lib/voteSummary';
+import { nextVoteSummary, summaryAfterVote } from '@/lib/voteSummary';
 
 // Rows shaped like supabase/seed.sql (see scripts/gen-seed.ts).
 function rowFor(c: Campaign): CampaignRow {
@@ -170,5 +170,19 @@ describe('remoteData mapping', () => {
     expect(nextVoteSummary(s, 'approve')).toMatchObject({ approvePercent: 66, notVotedPercent: 23, userVote: 'approve' });
     const switched = nextVoteSummary(nextVoteSummary(s, 'approve'), 'reject');
     expect(switched).toMatchObject({ approvePercent: 64, rejectPercent: 13, notVotedPercent: 23 });
+  });
+
+  it('saves the real Midnight tally for live votes, not the mock step', () => {
+    const s = INITIAL_CAMPAIGNS[0].milestones[0].voteSummary!;
+    const live = { approvePercent: 50, rejectPercent: 25, notVotedPercent: 25, proofRef: 'contract-addr' };
+    expect(summaryAfterVote(s, 'approve', live)).toMatchObject({
+      approvePercent: 50,
+      rejectPercent: 25,
+      notVotedPercent: 25,
+      proofId: 'contract-addr',
+      userVote: 'approve',
+    });
+    expect(summaryAfterVote({ ...s, userVote: 'approve' }, 'approve')).toBeNull();
+    expect(summaryAfterVote(s, 'reject')?.proofId).toMatch(/^zk_/);
   });
 });

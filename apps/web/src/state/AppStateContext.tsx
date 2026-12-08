@@ -25,7 +25,7 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
-import { nextVoteSummary } from '@/lib/voteSummary';
+import { summaryAfterVote, type LiveTally } from '@/lib/voteSummary';
 import { shortFingerprint } from '@/lib/format';
 import {
   AppStateContext,
@@ -265,34 +265,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const castVote = useCallback(
-    (campaignId: string, milestoneId: string, choice: VoteChoice) => {
-      const proofId = `zk_${Math.random().toString(16).slice(2, 10)}`;
-
+    (
+      campaignId: string,
+      milestoneId: string,
+      choice: VoteChoice,
+      live?: LiveTally,
+    ) => {
       const current = campaignsRef.current
         .find((c) => c.id === campaignId)
         ?.milestones.find((m) => m.id === milestoneId)?.voteSummary;
-      if (current && current.userVote !== choice) {
-        const next = nextVoteSummary(current, choice);
-        sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, proofId));
+
+      const next = current ? summaryAfterVote(current, choice, live) : null;
+      if (next) {
+        sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, next.proofId ?? ''));
+        setCampaigns((prev) =>
+          prev.map((c) =>
+            c.id !== campaignId
+              ? c
+              : {
+                  ...c,
+                  milestones: c.milestones.map((m) =>
+                    m.id === milestoneId ? { ...m, voteSummary: next } : m,
+                  ),
+                },
+          ),
+        );
       }
-
-      setCampaigns((prev) =>
-        prev.map((c) => {
-          if (c.id !== campaignId) return c;
-          return {
-            ...c,
-            milestones: c.milestones.map((m) => {
-              if (m.id !== milestoneId || !m.voteSummary) return m;
-              if (m.voteSummary.userVote === choice) return m;
-
-              return {
-                ...m,
-                voteSummary: { ...nextVoteSummary(m.voteSummary, choice), proofId },
-              };
-            }),
-          };
-        }),
-      );
 
       setCurrentUser((prev) =>
         prev ? { ...prev, nullifiersUsed: prev.nullifiersUsed + 1 } : prev,
