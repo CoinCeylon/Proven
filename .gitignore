@@ -26,6 +26,7 @@ pnpm-debug.log*
 /contracts/cardano/build/
 /supabase/.branches/
 /supabase/.temp/
+/supabase/.local/
 
 # Operating system files
 .DS_Store

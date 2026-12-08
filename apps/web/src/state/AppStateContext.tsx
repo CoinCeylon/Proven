@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
 import {
   DEMO_USERS,
   INITIAL_AUDIT,
@@ -16,6 +25,7 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
+import { nextVoteSummary } from '@/lib/voteSummary';
 import { shortFingerprint } from '@/lib/format';
 import {
   AppStateContext,
@@ -25,14 +35,69 @@ import {
   type SubmitMilestonePayload,
 } from './useAppState';
 
+const USER_KEY = 'proven.userId';
+
+function initialUser(): UserAccount | null {
+  if (!remoteEnabled) return DEMO_USERS[0];
+  const saved = window.localStorage.getItem(USER_KEY);
+  if (saved === '') return null;
+  return DEMO_USERS.find((u) => u.id === saved) ?? DEMO_USERS[0];
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [campaigns, setCampaigns] = useState<Campaign[]>(INITIAL_CAMPAIGNS);
-  const [clubs] = useState<Record<string, Club>>(INITIAL_CLUBS);
+  const [clubs, setClubs] = useState<Record<string, Club>>(INITIAL_CLUBS);
   const [updates, setUpdates] = useState<UpdateItem[]>(INITIAL_UPDATES);
   const [audit, setAudit] = useState<AuditRecord>(INITIAL_AUDIT);
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(
-    DEMO_USERS[0],
+  const [users, setUsers] = useState<UserAccount[]>(DEMO_USERS);
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(initialUser);
+
+  // Supabase: load for the signed-in user, and reload when another phone changes data.
+  const userId = currentUser?.id ?? null;
+  const userIdRef = useRef(userId);
+  const campaignsRef = useRef(campaigns);
+  // Declared before the effects below, so they see the new user id.
+  useLayoutEffect(() => {
+    userIdRef.current = userId;
+    campaignsRef.current = campaigns;
+  }, [userId, campaigns]);
+
+  const refresh = useCallback(async () => {
+    if (!remoteEnabled) return;
+    const id = userIdRef.current;
+    try {
+      const snap = await loadSnapshot(id);
+      if (userIdRef.current !== id) return; // signed in as someone else meanwhile
+      setCampaigns(snap.campaigns);
+      setClubs(snap.clubs);
+      setUpdates(snap.updates);
+      if (snap.audit) setAudit(snap.audit);
+      if (snap.users.length) setUsers(snap.users);
+      if (snap.me) setCurrentUser(snap.me);
+    } catch (e) {
+      console.error('[proven] could not load data', e);
+    }
+  }, []);
+
+  /** Save to Supabase, then reload so counts match what the database decided. */
+  const sync = useCallback(
+    (write: (uid: string) => Promise<unknown>) => {
+      const uid = userIdRef.current;
+      if (!remoteEnabled || !uid) return;
+      write(uid)
+        .catch((e) => console.error('[proven] could not save', e))
+        .finally(() => void refresh());
+    },
+    [refresh],
   );
+
+  useEffect(() => {
+    if (!remoteEnabled) return;
+    window.localStorage.setItem(USER_KEY, userId ?? '');
+    void refresh();
+  }, [userId, refresh]);
+
+  useEffect(() => (remoteEnabled ? subscribeToChanges(() => void refresh()) : undefined), [refresh]);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>({
     milestoneVotes: true,
     trancheReleases: true,
@@ -46,13 +111,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [updates],
   );
 
-  const signInAsPersona = useCallback((userId: string) => {
-    const match = DEMO_USERS.find((u) => u.id === userId) ?? DEMO_USERS[0];
-    setCurrentUser(match);
-  }, []);
+  const signInAsPersona = useCallback(
+    (id: string) => {
+      const match = users.find((u) => u.id === id) ?? users[0];
+      setCurrentUser(match);
+    },
+    [users],
+  );
 
   const signInWithEmail = useCallback((email: string, nextRole: UserRole = 'backer') => {
-    const existing = DEMO_USERS.find(
+    const existing = users.find(
       (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
     );
     if (existing) {
@@ -72,7 +140,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
 
-    setCurrentUser({
+    const newUser: UserAccount = {
       id: `user-${Date.now()}`,
       name: displayName || 'Campus Member',
       initials: initials || 'CM',
@@ -85,8 +153,19 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       balanceAda: 500,
       midnightCommitmentReady: true,
       nullifiersUsed: 0,
-    });
-  }, []);
+    };
+    setCurrentUser(newUser);
+
+    if (remoteEnabled) {
+      remote
+        .upsertProfile(newUser)
+        .then((savedId) => {
+          if (savedId !== newUser.id) setCurrentUser({ ...newUser, id: savedId });
+          else void refresh();
+        })
+        .catch((e) => console.error('[proven] could not save profile', e));
+    }
+  }, [users, refresh]);
 
   const connectWallet = useCallback(
     (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
@@ -104,22 +183,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           };
         }
         return {
-          ...DEMO_USERS[0],
+          ...users[0],
           walletProvider: provider,
         };
       });
+      const address =
+        provider === 'Eternl'
+          ? 'addr_test1qeternl84f9a2c7k1m3p5v9x2w6q'
+          : provider === 'Campus Wallet'
+            ? 'addr_test1qcampus8wallet9proven3demo5k'
+            : 'addr_test1qzkv83m9x7u4f0n2w8c5p3t9a1f';
+      sync((uid) => remote.setWallet(uid, provider, address));
     },
-    [],
+    [users, sync],
   );
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
   }, []);
 
-  const setRole = useCallback((nextRole: UserRole) => {
-    const match = DEMO_USERS.find((u) => u.role === nextRole) ?? DEMO_USERS[0];
-    setCurrentUser(match);
-  }, []);
+  const setRole = useCallback(
+    (nextRole: UserRole) => {
+      const match = users.find((u) => u.role === nextRole) ?? users[0];
+      setCurrentUser(match);
+    },
+    [users],
+  );
 
   const toggleNotificationPref = useCallback((key: keyof NotificationPrefs) => {
     setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -169,13 +258,23 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         },
         ...prev,
       ]);
+
+      sync((uid) => remote.backCampaign(campaignId, uid, amountLkr, method));
     },
-    [audit.campaignId],
+    [audit.campaignId, sync],
   );
 
   const castVote = useCallback(
     (campaignId: string, milestoneId: string, choice: VoteChoice) => {
       const proofId = `zk_${Math.random().toString(16).slice(2, 10)}`;
+
+      const current = campaignsRef.current
+        .find((c) => c.id === campaignId)
+        ?.milestones.find((m) => m.id === milestoneId)?.voteSummary;
+      if (current && current.userVote !== choice) {
+        const next = nextVoteSummary(current, choice);
+        sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, proofId));
+      }
 
       setCampaigns((prev) =>
         prev.map((c) => {
@@ -186,33 +285,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               if (m.id !== milestoneId || !m.voteSummary) return m;
               if (m.voteSummary.userVote === choice) return m;
 
-              const current = m.voteSummary;
-              const delta = 2;
-              let approve = current.approvePercent;
-              let reject = current.rejectPercent;
-              let notVoted = current.notVotedPercent;
-
-              if (current.userVote === null) {
-                notVoted = Math.max(0, notVoted - delta);
-              } else if (current.userVote === 'approve') {
-                approve = Math.max(0, approve - delta);
-              } else {
-                reject = Math.max(0, reject - delta);
-              }
-
-              if (choice === 'approve') approve += delta;
-              else reject += delta;
-
               return {
                 ...m,
-                voteSummary: {
-                  ...current,
-                  approvePercent: approve,
-                  rejectPercent: reject,
-                  notVotedPercent: notVoted,
-                  userVote: choice,
-                  proofId,
-                },
+                voteSummary: { ...nextVoteSummary(m.voteSummary, choice), proofId },
               };
             }),
           };
@@ -223,26 +298,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         prev ? { ...prev, nullifiersUsed: prev.nullifiersUsed + 1 } : prev,
       );
     },
-    [],
+    [sync],
   );
 
-  const claimRefund = useCallback((updateId: string) => {
-    setUpdates((prev) =>
-      prev.map((u) =>
-        u.id === updateId ? { ...u, claimed: true, unread: false } : u,
-      ),
-    );
-  }, []);
+  const claimRefund = useCallback(
+    (updateId: string) => {
+      setUpdates((prev) =>
+        prev.map((u) =>
+          u.id === updateId ? { ...u, claimed: true, unread: false } : u,
+        ),
+      );
+      sync((uid) => remote.setUpdateState(updateId, uid, true, true));
+    },
+    [sync],
+  );
 
-  const markUpdateRead = useCallback((updateId: string) => {
-    setUpdates((prev) =>
-      prev.map((u) => (u.id === updateId ? { ...u, unread: false } : u)),
-    );
-  }, []);
+  const markUpdateRead = useCallback(
+    (updateId: string) => {
+      setUpdates((prev) =>
+        prev.map((u) => (u.id === updateId ? { ...u, unread: false } : u)),
+      );
+      sync((uid) => remote.setUpdateState(updateId, uid, true, false));
+    },
+    [sync],
+  );
 
   const markAllUpdatesRead = useCallback(() => {
     setUpdates((prev) => prev.map((u) => ({ ...u, unread: false })));
-  }, []);
+    sync((uid) => remote.markAllRead(uid));
+  }, [sync]);
 
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
@@ -266,8 +350,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               },
         ),
       );
+      sync(() => remote.toggleAdvisor(campaignId, milestoneId));
     },
-    [],
+    [sync],
   );
 
   const submitMilestoneProof = useCallback(
@@ -315,8 +400,18 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               },
         ),
       );
+      sync(() =>
+        remote.submitMilestoneProof(
+          campaignId,
+          milestoneId,
+          files,
+          combinedFingerprint,
+          advisorSigned,
+          votingDays,
+        ),
+      );
     },
-    [],
+    [sync],
   );
 
   const createCampaign = useCallback(
@@ -370,9 +465,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         },
         ...prev,
       ]);
+      sync(() => remote.createCampaign({ ...payload, id, clubId: club.id }));
       return id;
     },
-    [clubs, currentUser?.clubId],
+    [clubs, currentUser?.clubId, sync],
   );
 
   const value = useMemo<AppStateContextValue>(
@@ -382,7 +478,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updates,
       audit,
       currentUser,
-      availableUsers: DEMO_USERS,
+      availableUsers: users,
       notificationPrefs,
       role,
       unreadCount,
@@ -407,6 +503,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updates,
       audit,
       currentUser,
+      users,
       notificationPrefs,
       role,
       unreadCount,
