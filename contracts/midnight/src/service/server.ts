@@ -27,6 +27,8 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type ServiceOptions = {
   port: number;
+  /** 127.0.0.1 by default; set VOTE_HOST=0.0.0.0 so phones on the same Wi-Fi can reach it. */
+  host?: string;
   adminToken: string;
   openRegistration: boolean;
   corsOrigin: string;
@@ -37,6 +39,7 @@ export function optionsFromEnv(): ServiceOptions {
   const network = process.env['MIDNIGHT_NETWORK'] ?? 'local';
   return {
     port: Number(process.env['VOTE_PORT'] ?? 8787),
+    host: process.env['VOTE_HOST'] ?? '127.0.0.1',
     adminToken: process.env['VOTE_ADMIN_TOKEN'] ?? randomBytes(16).toString('hex'),
     openRegistration: process.env['VOTE_OPEN_REGISTRATION'] === '1' || network === 'local',
     corsOrigin: process.env['VOTE_CORS_ORIGIN'] ?? '*',
@@ -118,8 +121,9 @@ export async function startServer(opts: ServiceOptions) {
     }
   });
 
-  await new Promise<void>((resolve) => server.listen(opts.port, '127.0.0.1', resolve));
-  logger.info(`Vote service on http://127.0.0.1:${opts.port} (${network})`);
+  const host = opts.host ?? '127.0.0.1';
+  await new Promise<void>((resolve) => server.listen(opts.port, host, resolve));
+  logger.info(`Vote service on http://${host}:${opts.port} (${network})`);
   if (!process.env['VOTE_ADMIN_TOKEN']) logger.info(`Admin token for this run: ${opts.adminToken}`);
 
   return {
