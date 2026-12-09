@@ -2,9 +2,18 @@
   "name": "proven-cardano-escrow",
   "version": "0.0.1",
   "private": true,
+  "description": "Proven escrow: Aiken validator and Mesh transaction builders",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "escrow:demo": "tsx scripts/escrow.ts"
+    "build:aiken": "aiken build",
+    "test:aiken": "aiken check",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "e2e": "tsx scripts/e2e.ts",
+    "escrow:demo": "tsx scripts/e2e.ts"
   },
   "dependencies": {
     "@meshsdk/core": "^1.9.0-beta.55",
