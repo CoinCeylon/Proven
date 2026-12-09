@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
@@ -8,6 +9,7 @@ import {
   LogOutIcon,
   WalletIcon,
 } from '@/components/Icons';
+import { cardanoEnabled } from '@/lib/cardano/config';
 import { useAppState } from '@/state/useAppState';
 
 export function ProfileScreen() {
@@ -19,6 +21,20 @@ export function ProfileScreen() {
     connectWallet,
     signOut,
   } = useAppState();
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
+
+  async function handleConnect(provider: 'Lace' | 'Eternl' | 'Campus Wallet') {
+    setWalletError(null);
+    setConnecting(provider);
+    try {
+      await connectWallet(provider);
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : 'Could not connect the wallet.');
+    } finally {
+      setConnecting(null);
+    }
+  }
 
   if (!currentUser) {
     return (
@@ -92,7 +108,7 @@ export function ProfileScreen() {
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
-                Demo wallet
+                {cardanoEnabled ? 'Preprod wallet' : 'Demo wallet'}
               </span>
             </div>
 
@@ -117,7 +133,7 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <p className="mt-4 text-sm text-[var(--muted)]">Choose a sample wallet provider.</p>
+            <p className="mt-4 text-sm text-[var(--muted)]">{cardanoEnabled ? 'Connect Lace or Eternl on the Preprod test network.' : 'Choose a sample wallet provider.'}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['Lace', 'Eternl', 'Campus Wallet'] as const).map((provider) => {
                 const active = currentUser.walletProvider === provider;
@@ -126,18 +142,24 @@ export function ProfileScreen() {
                     key={provider}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => connectWallet(provider)}
+                    disabled={connecting !== null}
+                    onClick={() => void handleConnect(provider)}
                     className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-[13px] font-bold transition-colors ${
                       active
                         ? 'bg-[var(--text)] text-[var(--lime-ink)]'
                         : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-3)]'
                     }`}
                   >
-                    {provider}
+                    {connecting === provider ? 'Connecting…' : provider}
                   </button>
                 );
               })}
             </div>
+            {walletError ? (
+              <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--coral)]">
+                {walletError}
+              </p>
+            ) : null}
           </section>
         </div>
 

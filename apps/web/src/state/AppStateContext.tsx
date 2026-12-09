@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
+import { cardanoEnabled } from '@/lib/cardano/config';
 import {
   DEMO_USERS,
   INITIAL_AUDIT,
@@ -168,31 +169,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [users, refresh]);
 
   const connectWallet = useCallback(
-    (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
-      setCurrentUser((prev) => {
-        if (prev) {
-          return {
-            ...prev,
-            walletProvider: provider,
-            walletAddress:
-              provider === 'Eternl'
-                ? 'addr_test1qeternl84f9a2c7k1m3p5v9x2w6q'
-                : provider === 'Campus Wallet'
-                  ? 'addr_test1qcampus8wallet9proven3demo5k'
-                  : 'addr_test1qzkv83m9x7u4f0n2w8c5p3t9a1f',
-          };
-        }
-        return {
-          ...users[0],
+    async (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
+      // With a Blockfrost key, Lace and Eternl are real CIP-30 wallets on Preprod.
+      if (cardanoEnabled && provider !== 'Campus Wallet') {
+        const { connectCardanoWallet } = await import('@/lib/cardano/wallet');
+        const wallet = await connectCardanoWallet(provider === 'Lace' ? 'lace' : 'eternl');
+        setCurrentUser((prev) => ({
+          ...(prev ?? users[0]),
           walletProvider: provider,
-        };
-      });
+          walletAddress: wallet.address,
+          balanceAda: wallet.balanceAda,
+        }));
+        sync((uid) => remote.setWallet(uid, provider, wallet.address));
+        return;
+      }
+
       const address =
         provider === 'Eternl'
           ? 'addr_test1qeternl84f9a2c7k1m3p5v9x2w6q'
           : provider === 'Campus Wallet'
             ? 'addr_test1qcampus8wallet9proven3demo5k'
             : 'addr_test1qzkv83m9x7u4f0n2w8c5p3t9a1f';
+      setCurrentUser((prev) => ({
+        ...(prev ?? users[0]),
+        walletProvider: provider,
+        ...(prev ? { walletAddress: address } : {}),
+      }));
       sync((uid) => remote.setWallet(uid, provider, address));
     },
     [users, sync],
@@ -215,7 +217,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const backCampaign = useCallback(
-    ({ campaignId, amountLkr, method }: BackPayload) => {
+    ({ campaignId, amountLkr, method, txHash }: BackPayload) => {
       setCampaigns((prev) =>
         prev.map((c) =>
           c.id !== campaignId
@@ -240,6 +242,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               label: method === 'lace' ? 'addr…you' : 'Campus wallet',
               isAddress: method === 'lace',
               amountLkr,
+              txHash,
             },
             ...prev.backers,
           ],
@@ -252,14 +255,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           kind: 'New',
           timeAgo: 'Just now',
           title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
-          subtitle: `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
+          subtitle: txHash
+            ? 'Paid on Cardano Preprod from your Lace wallet'
+            : `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
         ...prev,
       ]);
 
-      sync((uid) => remote.backCampaign(campaignId, uid, amountLkr, method));
+      sync((uid) => remote.backCampaign(campaignId, uid, amountLkr, method, txHash));
     },
     [audit.campaignId, sync],
   );

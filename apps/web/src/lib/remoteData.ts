@@ -112,6 +112,7 @@ export interface BackingRow {
   label: string;
   is_address: boolean;
   amount_lkr: number;
+  tx_hash?: string | null;
 }
 
 export interface VoteRow {
@@ -259,7 +260,13 @@ export function toAudit(c: CampaignRow, backers: BackingRow[]): AuditRecord {
     campaignId: c.id,
     campaignTitle: c.title,
     officeName: c.audit_office,
-    backers: backers.map((b) => ({ id: b.id, label: b.label, isAddress: b.is_address, amountLkr: Number(b.amount_lkr) })),
+    backers: backers.map((b) => ({
+      id: b.id,
+      label: b.label,
+      isAddress: b.is_address,
+      amountLkr: Number(b.amount_lkr),
+      txHash: b.tx_hash ?? undefined,
+    })),
     raisedLkr: raised,
     releasedLkr: released,
     lockedLkr: Math.max(0, raised - released),
@@ -343,8 +350,14 @@ async function call(fn: string, args: Record<string, unknown>): Promise<void> {
 }
 
 export const remote = {
-  backCampaign: (campaignId: string, userId: string, amountLkr: number, method: string) =>
-    call('back_campaign', { p_campaign: campaignId, p_user: userId, p_amount: amountLkr, p_method: method }),
+  backCampaign: (campaignId: string, userId: string, amountLkr: number, method: string, txHash?: string) =>
+    call('back_campaign', {
+      p_campaign: campaignId,
+      p_user: userId,
+      p_amount: amountLkr,
+      p_method: method,
+      p_tx_hash: txHash ?? null,
+    }),
   castVote: (
     campaignId: string,
     milestoneId: string,

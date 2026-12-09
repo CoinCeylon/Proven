@@ -18,6 +18,8 @@ export interface BackPayload {
   campaignId: string;
   amountLkr: number;
   method: WalletMethod;
+  /** Preprod transaction hash, when the backing was paid from a real wallet. */
+  txHash?: string;
 }
 
 export interface SubmitMilestonePayload {
@@ -50,7 +52,8 @@ export interface AppStateContextValue {
   unreadCount: number;
   signInAsPersona: (userId: string) => void;
   signInWithEmail: (email: string, role?: UserRole) => void;
-  connectWallet: (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => void;
+  /** With a Blockfrost key, Lace and Eternl connect for real and reject with a readable message. */
+  connectWallet: (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => Promise<void>;
   signOut: () => void;
   setRole: (role: UserRole) => void;
   toggleNotificationPref: (key: keyof NotificationPrefs) => void;

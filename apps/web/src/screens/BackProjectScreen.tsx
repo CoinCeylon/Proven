@@ -7,6 +7,9 @@ import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { Campaign, WalletMethod } from '@/data/types';
 import { formatNumber, formatRs } from '@/lib/format';
+import { cardanoEnabled, MIN_CONTRIBUTION_ADA } from '@/lib/cardano/config';
+import { getAdaRate, lkrToLovelace, minimumLkr, type AdaRate } from '@/lib/cardano/price';
+import { explorerTxUrl } from '@/lib/cardano/escrow';
 import { liveVotingEnabled, registerAsBacker } from '@/lib/midnightVote';
 import { useAppState } from '@/state/useAppState';
 
@@ -23,13 +26,16 @@ export function BackProjectScreen() {
 }
 
 function BackingForm({ campaign }: { campaign: Campaign }) {
-  const { currentUser, backCampaign } = useAppState();
+  const { currentUser, backCampaign, connectWallet } = useAppState();
   const [amount, setAmount] = useState(5_000);
   const [customEditing, setCustomEditing] = useState(false);
   const [method, setMethod] = useState<WalletMethod>('lace');
   const [submitting, setSubmitting] = useState(false);
   const [lockedAmount, setLockedAmount] = useState<number | null>(null);
   const [backError, setBackError] = useState<string | null>(null);
+  const [rate, setRate] = useState<AdaRate | null>(null);
+  const [txHash, setTxHash] = useState<string | null>(null);
+  const [registerWarning, setRegisterWarning] = useState<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -38,8 +44,50 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
     };
   }, []);
 
+  // A real Lace payment converts rupees to tADA at the live price.
+  const payOnChain = cardanoEnabled && method === 'lace';
+  useEffect(() => {
+    if (cardanoEnabled) void getAdaRate().then(setRate);
+  }, []);
+  const lovelace = rate ? lkrToLovelace(amount, rate.lkrPerAda) : null;
+  const adaToPay = lovelace === null ? null : Number(lovelace) / 1_000_000;
+  const belowMinimum = payOnChain && adaToPay !== null && adaToPay < MIN_CONTRIBUTION_ADA;
+  const needsRate = payOnChain && rate === null;
+
+  async function handlePayOnChain() {
+    if (lovelace === null) return;
+    setSubmitting(true);
+    setBackError(null);
+    try {
+      const [{ isWalletConnected }, { contributeToCampaign }] = await Promise.all([
+        import('@/lib/cardano/wallet'),
+        import('@/lib/cardano/escrow'),
+      ]);
+      if (!isWalletConnected('lace')) await connectWallet('Lace');
+      const hash = await contributeToCampaign(campaign.id, lovelace);
+      backCampaign({ campaignId: campaign.id, amountLkr: amount, method, txHash: hash });
+      setTxHash(hash);
+      setLockedAmount(amount);
+      if (liveVotingEnabled) {
+        try {
+          await registerAsBacker(campaign.id);
+        } catch (e) {
+          setRegisterWarning(e instanceof Error ? e.message : 'Could not register your private vote.');
+        }
+      }
+    } catch (e) {
+      setBackError(e instanceof Error ? e.message : 'The payment could not be sent. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleConfirm() {
     if (!Number.isSafeInteger(amount) || amount <= 0 || submitting) return;
+    if (payOnChain) {
+      await handlePayOnChain();
+      return;
+    }
     setSubmitting(true);
     setBackError(null);
     if (liveVotingEnabled) {
@@ -101,12 +149,28 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
-            Demo backing recorded
+            {txHash ? 'Payment submitted' : 'Demo backing recorded'}
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
-            {formatRs(lockedAmount)} was added to {campaign.title} using the
-            simulated {method === 'lace' ? 'Lace wallet' : 'Campus wallet'}.
+            {txHash
+              ? `${formatRs(lockedAmount)} in test ADA is on its way to the ${campaign.title} escrow on Cardano Preprod.`
+              : `${formatRs(lockedAmount)} was added to ${campaign.title} using the simulated ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}.`}
           </p>
+          {txHash ? (
+            <a
+              href={explorerTxUrl(txHash)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 inline-block break-all text-[14px] font-bold text-[var(--lime)] underline"
+            >
+              View transaction on Cardanoscan
+            </a>
+          ) : null}
+          {registerWarning ? (
+            <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--coral)]">
+              Your payment went through, but your private vote could not be registered: {registerWarning}
+            </p>
+          ) : null}
           <StickyActionBar>
             <Link
               to={`/campaigns/${campaign.id}`}
@@ -275,13 +339,26 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
               </div>
             </div>
 
-            <CalloutCard
-              variant="midnight"
-              icon="shield"
-              title="Demo transaction"
-            >
-              This action updates the demo balance. No funds will move.
-            </CalloutCard>
+            {payOnChain ? (
+              <CalloutCard variant="midnight" icon="shield" title="Real Preprod payment">
+                {adaToPay === null
+                  ? 'Getting the current ADA price…'
+                  : `You pay about ${formatNumber(Math.round(adaToPay * 100) / 100)} tADA at Rs ${formatNumber(Math.round(rate!.lkrPerAda * 100) / 100)} per ADA${rate!.live ? '' : ' (fixed demo rate)'}. Confirm it in Lace. This is test ADA only.`}
+              </CalloutCard>
+            ) : (
+              <CalloutCard
+                variant="midnight"
+                icon="shield"
+                title="Demo transaction"
+              >
+                This action updates the demo balance. No funds will move.
+              </CalloutCard>
+            )}
+            {belowMinimum ? (
+              <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--amber)]">
+                The escrow takes at least {MIN_CONTRIBUTION_ADA} tADA. Back at least {formatRs(minimumLkr(rate!.lkrPerAda))}.
+              </p>
+            ) : null}
 
             <StickyActionBar>
               {backError ? (
@@ -294,7 +371,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
               ) : null}
               <button
                 type="button"
-                disabled={!Number.isSafeInteger(amount) || amount <= 0 || submitting}
+                disabled={!Number.isSafeInteger(amount) || amount <= 0 || submitting || belowMinimum || needsRate}
                 onClick={handleConfirm}
                 className="desktop-flow-action flex h-[58px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:opacity-80"
               >
@@ -304,8 +381,10 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                       aria-label="Recording demo backing"
                       className="loading-spinner"
                     />
-                    <span>Recording backing…</span>
+                    <span>{payOnChain ? 'Waiting for Lace…' : 'Recording backing…'}</span>
                   </>
+                ) : payOnChain ? (
+                  <span>Pay {formatRs(amount)} with Lace</span>
                 ) : (
                   <span>Simulate backing {formatRs(amount)}</span>
                 )}
