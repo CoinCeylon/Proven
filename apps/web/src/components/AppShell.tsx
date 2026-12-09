@@ -37,7 +37,7 @@ export function AppShell({
 
       <header
         className={[
-          'proven-app-header no-print sticky top-0 z-30 w-full bg-[rgba(14,20,15,0.96)] md:border-b md:border-[var(--border-subtle)] md:bg-[rgba(14,20,15,0.88)] md:backdrop-blur-md',
+          'proven-app-header no-print sticky top-0 z-30 w-full bg-[color-mix(in_srgb,var(--bg)_96%,transparent)] md:border-b md:border-[var(--border-subtle)] md:bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] md:backdrop-blur-md',
           hideMobileBrandHeader ? 'max-md:hidden' : '',
         ].join(' ')}
       >
@@ -92,7 +92,7 @@ export function AppShell({
       {showBottomNav ? (
         <div
           aria-hidden="true"
-          className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[104px] bg-gradient-to-t from-[var(--bg)] via-[rgba(14,20,15,0.88)] via-50% to-transparent md:hidden"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-10 h-[104px] bg-gradient-to-t from-[var(--bg)] via-[color-mix(in_srgb,var(--bg)_88%,transparent)] via-50% to-transparent md:hidden"
         />
       ) : null}
     </div>

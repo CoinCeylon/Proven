@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: 'Proven',
         description:
           'Milestone crowdfunding for campus clubs and student projects with Cardano escrow and private Midnight voting.',
-        theme_color: '#0E140F',
-        background_color: '#0E140F',
+        theme_color: '#0B0C0C',
+        background_color: '#0B0C0C',
         display: 'standalone',
         start_url: '/',
         scope: '/',

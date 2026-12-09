@@ -1,23 +1,28 @@
 :root {
-  --bg: #0e140f;
-  --surface: #17201a;
-  --surface-hover: #1b261f;
-  --surface-2: #1f2a22;
-  --surface-3: #29372d;
-  --text: #eef3ea;
-  --muted: #a2b0a4;
+  --bg: #0b0c0c;
+  --surface: #141615;
+  --surface-hover: #191c1a;
+  --surface-2: #1c1f1d;
+  --surface-3: #272b28;
+  --text: #e6e8e4;
+  --muted: #a1a7a1;
   --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-midnight: rgba(169, 180, 255, 0.2);
-  --border-muted: #7f8f82;
-  --lime: #c9f26b;
-  --lime-ink: #0e140f;
-  --lime-tint: rgba(201, 242, 107, 0.14);
-  --amber: #f4b942;
-  --amber-tint: rgba(244, 185, 66, 0.16);
-  --coral: #ff8a78;
-  --coral-tint: rgba(255, 138, 120, 0.14);
-  --periwinkle: #a9b4ff;
-  --periwinkle-tint: rgba(169, 180, 255, 0.12);
+  --border-midnight: color-mix(in srgb, var(--periwinkle) 20%, transparent);
+  --border-muted: #7b827c;
+  --lime: #b4d17a;
+  --lime-ink: #0b0c0c;
+  --lime-tint: color-mix(in srgb, var(--lime) 14%, transparent);
+  --amber: #e8b84a;
+  --amber-tint: color-mix(in srgb, var(--amber) 16%, transparent);
+  --coral: #f28b7b;
+  --coral-tint: color-mix(in srgb, var(--coral) 14%, transparent);
+  --periwinkle: #a3adf0;
+  --periwinkle-tint: color-mix(in srgb, var(--periwinkle) 12%, transparent);
+
+  /* Desktop chrome follows the palette. */
+  --desktop-rail: color-mix(in srgb, var(--bg) 72%, var(--surface));
+  --desktop-line: color-mix(in srgb, var(--text) 14%, var(--bg));
+  --desktop-panel: var(--surface);
 
   --font-sans: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -225,7 +230,7 @@ dialog.proven-dialog {
 }
 
 dialog.proven-dialog::backdrop {
-  background: rgba(8, 12, 9, 0.78);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
