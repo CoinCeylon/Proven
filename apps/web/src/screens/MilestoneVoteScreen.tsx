@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
-import { CalloutCard } from '@/components/CalloutCard';
+import { RouteMessage } from '@/components/RouteMessage';
 import { CopyButton } from '@/components/CopyButton';
+import { EvidenceDownload } from '@/components/EvidenceDownload';
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -10,14 +11,39 @@ import {
   ImageIcon,
 } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
-import type { VoteChoice } from '@/data/types';
+import type { Campaign, Milestone, VoteChoice, VoteSummary } from '@/data/types';
 import { formatRs, shortFingerprint } from '@/lib/format';
 import { castLiveVote, liveVotingEnabled, tallyPercents } from '@/lib/midnightVote';
 import { useAppState } from '@/state/useAppState';
 
 export function MilestoneVoteScreen() {
   const { id, milestoneId } = useParams();
-  const { campaigns, castVote } = useAppState();
+  const { campaigns } = useAppState();
+  const campaign = campaigns.find((item) => item.id === id);
+  const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
+
+  if (!campaign || !milestone) {
+    return <RouteMessage title="Milestone unavailable" message="This vote link does not match a milestone." returnTo="/votes" returnLabel="Browse votes" />;
+  }
+
+  if (milestone.status !== 'voting' || !milestone.voteSummary) {
+    return (
+      <RouteMessage
+        title="Voting is unavailable"
+        message={`${milestone.title} has no open ballot.`}
+        returnTo={`/campaigns/${campaign.id}`}
+        returnLabel="View campaign"
+      />
+    );
+  }
+
+  return <Ballot key={milestone.id} campaign={campaign} milestone={milestone} summary={milestone.voteSummary} />;
+}
+
+function Ballot({ campaign, milestone, summary }: { campaign: Campaign; milestone: Milestone; summary: VoteSummary }) {
+  const { castVote, currentUser } = useAppState();
+  const eligible = currentUser?.role === 'backer' && campaign.userBackedLkr > 0;
+  const [choice, setChoice] = useState<VoteChoice | null>(null);
   const [proving, setProving] = useState<VoteChoice | null>(null);
   const [showFiles, setShowFiles] = useState(false);
   const [voteError, setVoteError] = useState<string | null>(null);
@@ -29,27 +55,8 @@ export function MilestoneVoteScreen() {
     };
   }, []);
 
-  const campaign =
-    campaigns.find((c) => c.id === id) ??
-    campaigns.find((c) => c.milestones.some((m) => m.status === 'voting')) ??
-    campaigns[0];
-
-  const milestone =
-    campaign.milestones.find((m) => m.id === milestoneId) ??
-    campaign.milestones.find((m) => m.status === 'voting') ??
-    campaign.milestones[0];
-
-  const summary = milestone.voteSummary ?? {
-    approvePercent: 64,
-    rejectPercent: 11,
-    notVotedPercent: 25,
-    thresholdPercent: 60,
-    closesInLabel: 'Closes in 2 days',
-    userVote: null,
-  };
-
   async function handleVote(choice: VoteChoice) {
-    if (proving) return;
+    if (!eligible || proving) return;
     setProving(choice);
     setVoteError(null);
     if (liveVotingEnabled) {
@@ -74,10 +81,10 @@ export function MilestoneVoteScreen() {
       title={`Milestone ${milestone.number} vote`}
       hideMobileBrandHeader
     >
-      <div className="flex items-center gap-3.5">
+      <div className="desktop-flow-header flex items-center gap-3.5">
         <Link
           to={`/campaigns/${campaign.id}`}
-          aria-label="Back"
+          aria-label="Back to campaign"
           className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97]"
         >
           <ChevronLeftIcon />
@@ -92,20 +99,23 @@ export function MilestoneVoteScreen() {
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <section className="proven-surface rounded-[28px] p-5 lg:p-6">
+      <div className="desktop-flow-grid mt-5 grid grid-cols-1 gap-6">
+        <section className="desktop-flow-panel proven-surface rounded-[28px] p-5">
           <MilestoneBar
             milestones={campaign.milestones}
             ariaLabel={`Milestone ${milestone.number} of ${campaign.milestones.length}, open for voting`}
           />
-          <div className="mt-4 text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[34px]">
+          <h2 className="mt-4 text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[34px]">
             {milestone.title}
-          </div>
+          </h2>
           <div className="mt-1.5 text-[15px] text-[var(--muted)]">
             Releases {milestone.sharePercent}% ·{' '}
             <b className="text-[var(--text)]">{formatRs(milestone.amountLkr)}</b>
           </div>
 
+          <p className="mt-1.5 text-sm text-[var(--muted)]">
+            {summary.closesInLabel}. Approval requires {summary.thresholdPercent}%.
+          </p>
           <div className="mt-4 border-t border-[var(--border-subtle)] pt-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[13px] font-semibold text-[var(--muted)]">
@@ -115,22 +125,22 @@ export function MilestoneVoteScreen() {
                 type="button"
                 aria-expanded={showFiles}
                 onClick={() => setShowFiles((v) => !v)}
-                className="cursor-pointer text-[12px] font-bold text-[var(--lime)] hover:underline"
+                disabled={milestone.evidenceFiles.length === 0}
+                className="min-h-11 cursor-pointer text-[13px] font-bold text-[var(--lime)] hover:underline"
               >
                 {showFiles ? 'Hide files' : 'Inspect files'}
               </button>
             </div>
             <div className="mt-1 flex items-center gap-2">
               <span className="font-mono-code text-[15px]">
-                {milestone.evidenceFingerprint ?? '9f3a…7c21'}{' '}
+                {milestone.evidenceFingerprint ?? 'No fingerprint'}{' '}
                 <span className="font-sans font-medium text-[var(--muted)]">
-                  · {milestone.evidenceFiles.length || 2} files
+                  · {milestone.evidenceFiles.length} files
                 </span>
               </span>
-              <CopyButton
-                value={milestone.evidenceFingerprint ?? '9f3a…7c21'}
-                label="Copy evidence fingerprint"
-              />
+              {milestone.evidenceFingerprint ? (
+                <CopyButton value={milestone.evidenceFingerprint} label="Copy evidence fingerprint" />
+              ) : null}
             </div>
 
             {showFiles && milestone.evidenceFiles.length > 0 ? (
@@ -138,7 +148,7 @@ export function MilestoneVoteScreen() {
                 {milestone.evidenceFiles.map((file) => (
                   <li
                     key={file.id}
-                    className="flex items-center justify-between gap-2 rounded-[16px] bg-[var(--bg)] px-3 py-2 text-[13px]"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="text-[var(--muted)]">
@@ -148,13 +158,14 @@ export function MilestoneVoteScreen() {
                           <FileIcon width={16} height={16} />
                         )}
                       </span>
-                      <span className="font-mono-code truncate">
+                      <span className="min-w-0 break-words font-semibold">
                         {file.name}
                       </span>
                     </span>
-                    <span className="font-mono-code flex-none text-[11px] text-[var(--muted)]">
-                      {shortFingerprint(file.fingerprint)}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <span className="font-mono-code text-xs text-[var(--muted)]">{shortFingerprint(file.fingerprint)}</span>
+                      <EvidenceDownload evidence={file} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -173,7 +184,7 @@ export function MilestoneVoteScreen() {
           </div>
         </section>
 
-        <div>
+        <div className="desktop-flow-panel desktop-ballot-choice">
           <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
             Your choice
           </h2>
@@ -185,15 +196,15 @@ export function MilestoneVoteScreen() {
               className="proven-midnight-surface mt-3 flex items-center gap-3.5 rounded-[24px] p-5"
             >
               <progress
-                aria-label="Generating Midnight zero-knowledge proof"
+                aria-label="Recording demo vote"
                 className="loading-spinner flex-none"
               />
               <div>
                 <div className="text-[15px] font-extrabold text-[var(--periwinkle)]">
-                  Generating Midnight proof…
+                  Recording demo vote…
                 </div>
                 <div className="text-[13px] text-[var(--muted)]">
-                  Creating private nullifier for your{' '}
+                  Saving your{' '}
                   {proving === 'approve' ? 'Approve' : 'Reject'} ballot
                   {liveVotingEnabled ? ' · about 30 seconds' : ''}
                 </div>
@@ -207,26 +218,26 @@ export function MilestoneVoteScreen() {
             >
               <div className="flex items-center gap-2 text-[16px] font-extrabold text-[var(--periwinkle)]">
                 <CheckIcon width={18} height={18} />
-                <span>Vote counted privately</span>
+                <span>Demo vote recorded</span>
               </div>
               <p className="mt-1.5 text-[14px] leading-[1.4] text-[var(--muted)]">
                 Your{' '}
                 <b className="text-[var(--text)]">
                   {summary.userVote === 'approve' ? 'Approve' : 'Reject'}
                 </b>{' '}
-                ballot was verified with a zero-knowledge proof on Midnight.
+                ballot was added to the demo tally.
               </p>
               {summary.proofId ? (
                 <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--muted)]">
                   <span>
-                    Privacy receipt:{' '}
+                    Demo receipt{' '}
                     <code className="font-mono-code text-[var(--text)]">
                       {summary.proofId}
                     </code>
                   </span>
                   <CopyButton
                     value={summary.proofId}
-                    label="Copy privacy receipt ID"
+                    label="Copy demo receipt ID"
                   />
                 </div>
               ) : null}
@@ -245,6 +256,23 @@ export function MilestoneVoteScreen() {
                 </Link>
               </div>
             </section>
+          ) : !eligible ? (
+            <p className="mt-3 text-[var(--muted)]">Only backers of this project can cast a demo vote.</p>
+          ) : choice ? (
+            <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
+              <p className="text-sm text-[var(--muted)]">
+                You selected <strong className="text-[var(--text)]">{choice}</strong> for {milestone.title}.
+                This records a demo vote.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => handleVote(choice)} className="desktop-flow-action min-h-11 rounded-xl bg-[var(--lime)] px-4 font-bold text-[var(--lime-ink)]">
+                  Cast demo vote
+                </button>
+                <button type="button" onClick={() => setChoice(null)} className="min-h-11 rounded-xl bg-[var(--surface-2)] px-4 font-bold">
+                  Change choice
+                </button>
+              </div>
+            </div>
           ) : (
             <>
             {voteError ? (
@@ -258,15 +286,15 @@ export function MilestoneVoteScreen() {
             <div className="mt-3 flex gap-2.5">
               <button
                 type="button"
-                onClick={() => handleVote('approve')}
-                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+                onClick={() => setChoice('approve')}
+                className="desktop-flow-action flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
               >
                 Approve
               </button>
               <button
                 type="button"
-                onClick={() => handleVote('reject')}
-                className="flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-transparent text-[17px] font-extrabold text-[var(--coral)] shadow-[inset_0_0_0_2px_var(--coral)] transition-transform active:scale-[0.97]"
+                onClick={() => setChoice('reject')}
+                className="desktop-flow-action flex h-[58px] flex-1 cursor-pointer items-center justify-center rounded-full bg-transparent text-[17px] font-extrabold text-[var(--coral)] shadow-[inset_0_0_0_2px_var(--coral)] transition-transform active:scale-[0.97]"
               >
                 Reject
               </button>
@@ -274,21 +302,12 @@ export function MilestoneVoteScreen() {
             </>
           )}
 
-          <CalloutCard
-            variant="midnight"
-            icon="shield"
-            title="Your vote is private"
-            className="mt-3.5"
-          >
-            A proof is made on Midnight. No one can see how you voted.
-          </CalloutCard>
-
           <div className="mt-[22px] flex items-baseline justify-between">
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Live result
+              Demo tally
             </h2>
             <span className="text-[13px] font-semibold text-[var(--muted)]">
-              Public
+              Simulated
             </span>
           </div>
 

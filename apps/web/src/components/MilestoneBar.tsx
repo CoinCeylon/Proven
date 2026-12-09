@@ -8,7 +8,7 @@ interface MilestoneBarProps {
 
 const SEGMENT_STYLES: Record<MilestoneStatus, string> = {
   released: 'bg-[var(--lime)]',
-  voting: 'bg-[var(--amber)] pulse-vote',
+  voting: 'bg-[var(--amber)]',
   locked: 'bg-[var(--surface-3)]',
   failed: 'bg-[var(--coral)]',
 };

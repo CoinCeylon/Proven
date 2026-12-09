@@ -1,0 +1,121 @@
+@media screen and (min-width: 64rem) {
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  .proven-app {
+    --desktop-rail: #111a14;
+    --desktop-line: #303d33;
+    --desktop-panel: #151f17;
+    display: grid;
+    grid-template-columns: clamp(10.75rem, 15.5vw, 14rem) minmax(0, 1fr);
+    max-inline-size: 115rem;
+    margin-inline: auto;
+    border-inline: 1px solid var(--desktop-line);
+  }
+
+  .proven-app-header {
+    align-self: start;
+    block-size: 100dvh;
+    border: 0;
+    border-inline-end: 1px solid var(--desktop-line);
+    background: var(--desktop-rail);
+    backdrop-filter: none;
+  }
+
+  .proven-header-content {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: clamp(1rem, 5vh, 3rem);
+    block-size: 100%;
+    padding: clamp(1rem, 3vh, 1.75rem) clamp(0.75rem, 1.35vw, 1.4rem);
+  }
+
+  .proven-brand {
+    width: fit-content;
+    min-block-size: 2.75rem;
+    padding-inline: 0.5rem;
+  }
+
+  .proven-main-nav {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .proven-main-nav a {
+    min-block-size: 2.75rem;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.65rem;
+    padding-inline: 0.65rem;
+    border-radius: 0.55rem;
+    border: 1px solid transparent;
+    text-align: start;
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  .proven-main-nav a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .proven-main-nav a[aria-current='page'],
+  .proven-main-nav a[data-section-active='true'] {
+    border-color: var(--desktop-line);
+    background: var(--lime-tint);
+    color: var(--lime);
+    box-shadow: none;
+  }
+
+  .proven-main-nav svg {
+    flex: none;
+  }
+
+  .proven-account {
+    margin-block-start: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--desktop-line);
+  }
+
+  .proven-account-menu > button {
+    inline-size: 100%;
+    border-radius: 0.65rem;
+  }
+
+  .proven-account-popover {
+    inset: auto auto 0 calc(100% + 1rem);
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
+  .proven-main {
+    min-inline-size: 0;
+    max-inline-size: none;
+    padding: clamp(1.75rem, 3vw, 3.25rem);
+    padding-block-end: 3rem;
+    scroll-margin-block-start: 0;
+  }
+}
+
+@media screen and (min-width: 64rem) and (max-height: 31rem) {
+  .proven-app-header {
+    position: relative;
+    block-size: 100%;
+    min-block-size: 100dvh;
+  }
+
+  .proven-account-popover {
+    inset-block-end: 0;
+  }
+}

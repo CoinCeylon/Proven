@@ -75,7 +75,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 620k',
     refundsCount: 0,
     committeeLine:
-      'This record is kept on Cardano. The 2027/28 committee inherits it.',
+      'The 2027/28 committee inherits this record of delivered projects.',
     policyId: 'a8f4c19e02b74108c6f3e21191d4',
     pastProjects: [
       {
@@ -112,7 +112,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 480k',
     refundsCount: 1,
     committeeLine:
-      'This record is kept on Cardano. Every future committee inherits it.',
+      'This record follows the Engineering Society across committee terms.',
     policyId: 'c3d9b81420f51092a1e4b88022c7',
     pastProjects: [
       {
@@ -149,7 +149,7 @@ export const INITIAL_CLUBS: Record<string, Club> = {
     totalRaisedLabel: 'Rs 95k',
     refundsCount: 0,
     committeeLine:
-      'This record is kept on Cardano as verifiable research delivery proof.',
+      'This record tracks what the research team has delivered.',
     policyId: 'e71a904f8b236619d0f2a33188b2',
     pastProjects: [
       {
@@ -392,16 +392,16 @@ export const INITIAL_UPDATES: UpdateItem[] = [
     kind: 'Released',
     timeAgo: '2 min ago',
     title: 'Milestone 1 approved',
-    subtitle: 'Rs 90,000 released to CompSoc',
+    subtitle: 'Rs 36,000 released for the Sinhala Speech Dataset',
     unread: true,
-    href: '/campaigns/compsoc-hackathon-2027',
+    href: '/campaigns/sinhala-speech-dataset',
   },
   {
     id: 'u2',
     kind: 'Vote',
     timeAgo: '1 h ago',
-    title: 'Vote open: Milestone 2',
-    subtitle: 'Event held · closes in 3 days',
+    title: 'Vote open: Milestone 1',
+    subtitle: 'Venue booked · closes in 2 days',
     unread: true,
     href: '/campaigns/compsoc-hackathon-2027/milestones/m1/vote',
   },
@@ -410,7 +410,7 @@ export const INITIAL_UPDATES: UpdateItem[] = [
     kind: 'Refund',
     timeAgo: 'Yesterday',
     title: 'Refund ready',
-    subtitle: 'Solar Boat missed its deadline',
+    subtitle: 'The previous Solar Boat Prototype missed its deadline',
     unread: false,
     claimAmountLkr: 2_500,
     claimed: false,
@@ -419,10 +419,10 @@ export const INITIAL_UPDATES: UpdateItem[] = [
     id: 'u4',
     kind: 'New',
     timeAgo: '2 days ago',
-    title: 'New CompSoc project',
-    subtitle: 'AI Workshop Series · Rs 150,000',
+    title: 'New Engineering Society project',
+    subtitle: 'Solar Boat – Inter-Uni Race · Rs 300,000 goal',
     unread: false,
-    href: '/',
+    href: '/campaigns/solar-boat-race',
   },
 ];
 
@@ -438,6 +438,6 @@ export const INITIAL_AUDIT: AuditRecord = {
     { id: 'b5', label: '+ 37 more', isAddress: false, amountLkr: 14_000 },
   ],
   raisedLkr: 204_000,
-  releasedLkr: 90_000,
-  lockedLkr: 114_000,
+  releasedLkr: 0,
+  lockedLkr: 204_000,
 };

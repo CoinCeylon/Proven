@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
+import { RouteMessage } from '@/components/RouteMessage';
 import { CopyButton } from '@/components/CopyButton';
 import {
   CheckIcon,
@@ -12,7 +13,7 @@ import {
   PlusIcon,
 } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
-import type { EvidenceFile } from '@/data/types';
+import type { Campaign, EvidenceFile, Milestone } from '@/data/types';
 import { formatRs, shortFingerprint } from '@/lib/format';
 import { computeFileFingerprint } from '@/lib/hash';
 import { useAppState } from '@/state/useAppState';
@@ -21,62 +22,68 @@ const VOTING_PERIODS: (3 | 5 | 7)[] = [3, 5, 7];
 
 export function SubmitMilestoneScreen() {
   const { id, milestoneId } = useParams();
+  const { campaigns, currentUser } = useAppState();
+  const campaign = campaigns.find((item) => item.id === id);
+  const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
+
+  if (!campaign || !milestone || campaign.clubId !== currentUser?.clubId || milestone.status !== 'locked') {
+    return (
+      <RouteMessage
+        title="Milestone editing unavailable"
+        message="Club treasurers can edit evidence for upcoming milestones on their own campaigns."
+        returnTo="/dashboard"
+        returnLabel="Go to Dashboard"
+      />
+    );
+  }
+
+  return <EvidenceForm key={milestone.id} campaign={campaign} milestone={milestone} />;
+}
+
+function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: Milestone }) {
   const navigate = useNavigate();
-  const { campaigns, submitMilestoneProof, toggleAdvisorApproval } =
-    useAppState();
-
-  const campaign = campaigns.find((c) => c.id === id) ?? campaigns[0];
-  const milestone =
-    campaign.milestones.find((m) => m.id === milestoneId) ??
-    campaign.milestones[0];
-
-  const [files, setFiles] = useState<EvidenceFile[]>(
-    milestone.evidenceFiles.length > 0
-      ? milestone.evidenceFiles
-      : [
-          {
-            id: 'f1',
-            name: 'venue_invoice.pdf',
-            fingerprint: '9f3a81e2c4097c21',
-            sizeLabel: '412 KB',
-            kind: 'pdf',
-          },
-          {
-            id: 'f2',
-            name: 'deposit_receipt.jpg',
-            fingerprint: '4b12d0a81e7f93a0',
-            sizeLabel: '1.1 MB',
-            kind: 'image',
-          },
-        ],
-  );
+  const { submitMilestoneProof } = useAppState();
+  const [files, setFiles] = useState(milestone.evidenceFiles);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const canOpenVote = files === milestone.evidenceFiles && milestone.advisorSigned;
   const [votingDays, setVotingDays] = useState<3 | 5 | 7>(milestone.votingDays);
   const [dragging, setDragging] = useState(false);
 
   async function ingestFiles(incoming: File[]) {
-    if (incoming.length === 0) return;
-    const hashed = await Promise.all(
-      incoming.map(async (file, idx) => {
-        const fingerprint = await computeFileFingerprint(file);
-        const kind: EvidenceFile['kind'] = file.type.startsWith('image/')
-          ? 'image'
-          : 'pdf';
-        const kb = Math.max(1, Math.round(file.size / 1024));
-        return {
-          id: `upload-${Date.now()}-${idx}`,
-          name: file.name,
-          fingerprint,
-          sizeLabel: `${kb} KB`,
-          kind,
-        };
-      }),
-    );
-    setFiles((prev) => [...prev, ...hashed]);
+    if (incoming.length === 0 || uploading) return;
+    setError('');
+    setNotice('');
+    if (incoming.some((file) => !file.type.startsWith('image/') &&
+      file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
+      setError('Choose PDF receipts or image files.');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const hashed = await Promise.all(incoming.map(async (file): Promise<EvidenceFile> => ({
+        id: crypto.randomUUID(),
+        name: file.name,
+        file,
+        fingerprint: await computeFileFingerprint(file),
+        sizeLabel: `${Math.max(1, Math.round(file.size / 1024))} KB`,
+        kind: file.type.startsWith('image/') ? 'image' : 'pdf',
+      })));
+      setFiles((previous) => [...previous, ...hashed]);
+    } catch {
+      setError('The files could not be processed. Try adding them again.');
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
-    await ingestFiles(Array.from(event.target.files ?? []));
-    event.target.value = '';
+    const input = event.currentTarget;
+    const incoming = Array.from(input.files ?? []);
+    input.value = '';
+    await ingestFiles(incoming);
   }
 
   async function handleDrop(event: DragEvent<HTMLLabelElement>) {
@@ -86,18 +93,21 @@ export function SubmitMilestoneScreen() {
   }
 
   function removeFile(fileId: string) {
+    setNotice('');
     setFiles((prev) => prev.filter((f) => f.id !== fileId));
   }
 
-  function handleOpenVote() {
-    submitMilestoneProof({
-      campaignId: campaign.id,
-      milestoneId: milestone.id,
-      files,
-      advisorSigned: milestone.advisorSigned,
-      votingDays,
-    });
-    navigate(`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`);
+  function handleSubmit() {
+    if (!submitMilestoneProof({ campaignId: campaign.id, milestoneId: milestone.id, files, openVote: canOpenVote, votingDays })) {
+      setError('This milestone has changed. Return to the campaign and try again.');
+      return;
+    }
+
+    if (canOpenVote) {
+      navigate(`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`);
+    } else {
+      setNotice('Evidence saved for advisor review.');
+    }
   }
 
   return (
@@ -150,12 +160,16 @@ export function SubmitMilestoneScreen() {
               multiple
               accept="image/*,.pdf"
               onChange={handleFileSelect}
-              className="visually-hidden"
+              className="sr-only"
+              disabled={uploading}
             />
             <PlusIcon />
             <span>Add receipts and photos</span>
           </label>
 
+          {uploading ? <p className="mt-3 text-sm" role="status">Processing files…</p> : null}
+          {error ? <p className="mt-3 text-sm text-[var(--coral)]" role="alert">{error}</p> : null}
+          {notice ? <p className="mt-3 text-sm text-[var(--lime)]" role="status">{notice}</p> : null}
           <ul className="mt-3 flex flex-col gap-2">
             {files.map((file) => (
               <li
@@ -204,29 +218,13 @@ export function SubmitMilestoneScreen() {
                 {campaign.advisorName}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => toggleAdvisorApproval(campaign.id, milestone.id)}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-bold ${
-                milestone.advisorSigned
-                  ? 'bg-[var(--lime-tint)] text-[var(--lime)]'
-                  : 'bg-[var(--amber-tint)] text-[var(--amber)]'
-              }`}
-            >
-              {milestone.advisorSigned ? (
-                <>
-                  <CheckIcon />
-                  <span>Signed</span>
-                </>
-              ) : (
-                <span>Pending signature</span>
-              )}
-            </button>
+            <span className={`text-sm font-bold ${canOpenVote ? 'text-[var(--lime)]' : 'text-[var(--amber)]'}`}>
+              {canOpenVote ? <span className="inline-flex items-center gap-1"><CheckIcon /> Signed</span> : 'Pending signature'}
+            </span>
           </div>
 
           <CalloutCard variant="midnight" icon="lock" className="mt-3">
-            Files stay private (encrypted). Only their fingerprint goes
-            on-chain.
+            Demo evidence is available to review and download during this session. Use sample files.
           </CalloutCard>
 
           <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em]">
@@ -260,10 +258,11 @@ export function SubmitMilestoneScreen() {
           <StickyActionBar>
             <button
               type="button"
-              onClick={handleOpenVote}
-              className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+              onClick={handleSubmit}
+              disabled={uploading || files.length === 0 || (!canOpenVote && files === milestone.evidenceFiles && votingDays === milestone.votingDays)}
+              className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Open vote for backers
+              {canOpenVote ? 'Open vote for backers' : 'Save evidence for advisor'}
             </button>
           </StickyActionBar>
         </aside>

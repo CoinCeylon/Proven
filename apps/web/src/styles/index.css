@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import './desktop.css';
+@import './desktop-screens.css';
 
 @layer utilities {
   .font-mono-code {

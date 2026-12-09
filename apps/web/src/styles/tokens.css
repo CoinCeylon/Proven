@@ -78,22 +78,6 @@ li {
   }
 }
 
-@keyframes pulse-vote {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.pulse-vote {
-  animation: pulse-vote 1.6s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse-vote {
-    animation: none;
-  }
-}
-
 /* Native <progress> determinate bar per Modern Web Guidance */
 .proven-progress {
   appearance: none;
@@ -153,8 +137,14 @@ progress.loading-spinner:indeterminate::-moz-progress-bar {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  progress.loading-spinner:indeterminate {
-    animation-duration: 6s;
+  progress.loading-spinner:indeterminate,
+  .proven-progress::-webkit-progress-value {
+    animation: none;
+    transition: none;
+  }
+
+  .proven-progress::-moz-progress-bar {
+    transition: none;
   }
 }
 
@@ -248,5 +238,24 @@ dialog.proven-dialog::backdrop {
   }
   .no-print {
     display: none !important;
+  }
+
+  .audit-ledger {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #f2f2f2;
+    --text: #111;
+    --muted: #333;
+    --border-subtle: #ccc;
+    color: var(--text);
+  }
+
+  .audit-ledger aside {
+    position: static;
+    break-inside: avoid;
+  }
+
+  .audit-ledger tr {
+    break-inside: avoid;
   }
 }

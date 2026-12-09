@@ -24,7 +24,7 @@ export interface SubmitMilestonePayload {
   campaignId: string;
   milestoneId: string;
   files: EvidenceFile[];
-  advisorSigned: boolean;
+  openVote: boolean;
   votingDays: 3 | 5 | 7;
 }
 
@@ -65,7 +65,7 @@ export interface AppStateContextValue {
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
   markAllUpdatesRead: () => void;
-  submitMilestoneProof: (payload: SubmitMilestonePayload) => void;
+  submitMilestoneProof: (payload: SubmitMilestonePayload) => boolean;
   toggleAdvisorApproval: (campaignId: string, milestoneId: string) => void;
   createCampaign: (payload: CreateCampaignPayload) => string;
 }

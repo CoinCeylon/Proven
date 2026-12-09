@@ -25,8 +25,8 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
+import { allocateMilestoneFunds, formatRs, shortFingerprint } from '@/lib/format';
 import { summaryAfterVote, type LiveTally } from '@/lib/voteSummary';
-import { shortFingerprint } from '@/lib/format';
 import {
   AppStateContext,
   type AppStateContextValue,
@@ -252,7 +252,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           kind: 'New',
           timeAgo: 'Just now',
           title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
-          subtitle: `Locked via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'} · commitment registered`,
+          subtitle: `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
@@ -271,32 +271,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       choice: VoteChoice,
       live?: LiveTally,
     ) => {
-      const current = campaignsRef.current
-        .find((c) => c.id === campaignId)
-        ?.milestones.find((m) => m.id === milestoneId)?.voteSummary;
+      if (role !== 'backer' || !currentUser) return;
+      const campaign = campaignsRef.current.find((item) => item.id === campaignId);
+      const ballot = campaign?.milestones.find((item) => item.id === milestoneId);
+      if (!campaign || campaign.userBackedLkr <= 0 || ballot?.status !== 'voting' ||
+        !ballot.voteSummary || ballot.voteSummary.userVote) return;
 
-      const next = current ? summaryAfterVote(current, choice, live) : null;
-      if (next) {
-        sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, next.proofId ?? ''));
-        setCampaigns((prev) =>
-          prev.map((c) =>
-            c.id !== campaignId
-              ? c
-              : {
-                  ...c,
-                  milestones: c.milestones.map((m) =>
-                    m.id === milestoneId ? { ...m, voteSummary: next } : m,
-                  ),
-                },
-          ),
-        );
-      }
+      const next = summaryAfterVote(ballot.voteSummary, choice, live);
+      if (!next) return;
 
-      setCurrentUser((prev) =>
-        prev ? { ...prev, nullifiersUsed: prev.nullifiersUsed + 1 } : prev,
-      );
+      sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, next.proofId ?? ''));
+      setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
+        ...item,
+        milestones: item.milestones.map((milestone) =>
+          milestone.id === milestoneId ? { ...milestone, voteSummary: next } : milestone),
+      } : item));
+
+
+      setCurrentUser((previous) => previous ? { ...previous, nullifiersUsed: previous.nullifiersUsed + 1 } : previous);
     },
-    [sync],
+    [currentUser, role, sync],
   );
 
   const claimRefund = useCallback(
@@ -328,6 +322,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
+      if (role !== 'advisor') return;
       setCampaigns((prev) =>
         prev.map((c) =>
           c.id !== campaignId
@@ -335,7 +330,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             : {
                 ...c,
                 milestones: c.milestones.map((m) =>
-                  m.id === milestoneId
+                  m.id === milestoneId && m.status === 'locked' && m.evidenceFiles.length > 0
                     ? {
                         ...m,
                         advisorSigned: !m.advisorSigned,
@@ -350,66 +345,68 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       );
       sync(() => remote.toggleAdvisor(campaignId, milestoneId));
     },
-    [sync],
+    [role, sync],
   );
 
   const submitMilestoneProof = useCallback(
-    ({
-      campaignId,
-      milestoneId,
-      files,
-      advisorSigned,
-      votingDays,
-    }: SubmitMilestonePayload) => {
-      const combinedFingerprint =
-        files.length > 0
-          ? shortFingerprint(files[0].fingerprint)
-          : '9f3a…7c21';
+    ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
+      const campaign = campaigns.find((item) => item.id === campaignId);
+      const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
+      if (!campaign || !milestone || role !== 'officer' || campaign.clubId !== currentUser?.clubId ||
+        milestone.status !== 'locked' || files.length === 0) return false;
 
-      setCampaigns((prev) =>
-        prev.map((c) =>
-          c.id !== campaignId
-            ? c
-            : {
-                ...c,
-                milestones: c.milestones.map((m) =>
-                  m.id !== milestoneId
-                    ? m
-                    : {
-                        ...m,
-                        status: 'voting',
-                        evidenceFiles: files,
-                        evidenceFingerprint: combinedFingerprint,
-                        advisorSigned,
-                        advisorSignedAt: advisorSigned
-                          ? m.advisorSignedAt ?? 'Signed just now'
-                          : undefined,
-                        votingDays,
-                        voteSummary: m.voteSummary ?? {
-                          approvePercent: 0,
-                          rejectPercent: 0,
-                          notVotedPercent: 100,
-                          thresholdPercent: 60,
-                          closesInLabel: `Closes in ${votingDays} days`,
-                          userVote: null,
-                        },
-                      },
-                ),
-              },
-        ),
-      );
-      sync(() =>
-        remote.submitMilestoneProof(
+      const signed = files === milestone.evidenceFiles && milestone.advisorSigned;
+      if (openVote && !signed) return false;
+
+      setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
+        ...item,
+        milestones: item.milestones.map((entry) => entry.id === milestoneId ? {
+          ...entry,
+          status: openVote ? 'voting' : 'locked',
+          evidenceFiles: files,
+          evidenceFingerprint: shortFingerprint(files[0].fingerprint),
+          advisorSigned: signed,
+          advisorSignedAt: signed ? entry.advisorSignedAt : undefined,
+          votingDays,
+          voteSummary: openVote ? {
+            approvePercent: 0,
+            rejectPercent: 0,
+            notVotedPercent: 100,
+            thresholdPercent: 60,
+            closesInLabel: `Closes in ${votingDays} days`,
+            userVote: null,
+          } : undefined,
+        } : entry),
+      } : item));
+
+      if (openVote) {
+        const updateId = `vote-${campaignId}-${milestoneId}`;
+        setUpdates((previous) => previous.some((item) => item.id === updateId) ? previous : [{
+          id: updateId,
+          kind: 'Vote',
+          timeAgo: 'Just now',
+          title: `Vote open: Milestone ${milestone.number}`,
+          subtitle: `${milestone.title} · ${formatRs(milestone.amountLkr)} at stake`,
+          unread: true,
+          href: `/campaigns/${campaignId}/milestones/${milestoneId}/vote`,
+        }, ...previous]);
+      }
+
+      // Supabase only knows "vote open". Saving evidence as a draft stays on this device.
+      if (openVote) {
+        sync(() => remote.submitMilestoneProof(
           campaignId,
           milestoneId,
           files,
-          combinedFingerprint,
-          advisorSigned,
+          shortFingerprint(files[0].fingerprint),
+          true,
           votingDays,
-        ),
-      );
+        ));
+      }
+
+      return true;
     },
-    [sync],
+    [campaigns, currentUser?.clubId, role, sync],
   );
 
   const createCampaign = useCallback(
@@ -422,6 +419,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const clubId = currentUser?.clubId ?? 'compsoc';
       const club = clubs[clubId] ?? clubs.compsoc;
 
+      const milestoneAmounts = allocateMilestoneFunds(payload.goalLkr, payload.milestones);
       const newCampaign: Campaign = {
         id,
         title: payload.title,
@@ -441,7 +439,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           number: idx + 1,
           title: m.title,
           sharePercent: m.sharePercent,
-          amountLkr: Math.round((payload.goalLkr * m.sharePercent) / 100),
+          amountLkr: milestoneAmounts[idx],
           status: 'locked',
           deadlineLabel: m.deadlineLabel,
           evidenceFiles: [],

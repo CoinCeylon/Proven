@@ -1,278 +1,169 @@
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
-import { CalloutCard } from '@/components/CalloutCard';
 import { CopyButton } from '@/components/CopyButton';
-import { CheckIcon, ChevronLeftIcon } from '@/components/Icons';
+import { FundingProgress } from '@/components/FundingProgress';
+import { ChevronLeftIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
+import { RouteMessage } from '@/components/RouteMessage';
 import { StickyActionBar } from '@/components/StickyActionBar';
+import type { MilestoneStatus } from '@/data/types';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
+const milestoneLabels: Record<MilestoneStatus, { label: string; color: string }> = {
+  voting: { label: 'Vote open', color: 'text-[var(--amber)]' },
+  released: { label: 'Funds released', color: 'text-[var(--lime)]' },
+  locked: { label: 'Funds locked', color: 'text-[var(--muted)]' },
+  failed: { label: 'Milestone failed', color: 'text-[var(--coral)]' },
+};
+
 export function CampaignScreen() {
   const { id } = useParams();
-  const { campaigns, clubs, role, toggleAdvisorApproval } = useAppState();
+  const { campaigns, clubs, currentUser, role, toggleAdvisorApproval } = useAppState();
+  const campaign = campaigns.find((item) => item.id === id);
 
-  const campaign = campaigns.find((c) => c.id === id) ?? campaigns[0];
+  if (!campaign) {
+    return <RouteMessage title="Campaign unavailable" message="This link does not match a campaign." />;
+  }
+
   const club = clubs[campaign.clubId];
-  const fundedPercent = Math.min(
-    100,
-    Math.round((campaign.raisedLkr / campaign.goalLkr) * 100),
-  );
-  const votingMilestone = campaign.milestones.find((m) => m.status === 'voting');
-  const nextSubmittableMilestone =
-    campaign.milestones.find((m) => m.status === 'locked') ??
-    campaign.milestones[0];
+  const canEdit = role === 'officer' && currentUser?.clubId === campaign.clubId;
+  const releasedCount = campaign.milestones.filter((milestone) => milestone.status === 'released').length;
+  const votingCount = campaign.milestones.filter((milestone) => milestone.status === 'voting').length;
 
   return (
-    <AppShell
-      title={campaign.title}
-      hideMobileBrandHeader
-      hasMobileActionBar
-    >
-      <div className="flex items-center justify-between gap-2">
-        <Link
-          to="/"
-          aria-label="Back"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:w-auto md:gap-2 md:px-4"
-        >
-          <ChevronLeftIcon />
-          <span className="hidden text-[14px] font-bold md:inline">
-            All campaigns
-          </span>
-        </Link>
+    <AppShell title={campaign.title} hideMobileBrandHeader hasMobileActionBar>
+      <Link to="/" className="inline-flex min-h-11 items-center gap-1 font-bold text-[var(--muted)] hover:text-[var(--text)]">
+        <ChevronLeftIcon /> All projects
+      </Link>
 
-        {role === 'officer' ? (
-          <Link
-            to={`/campaigns/${campaign.id}/milestones/${nextSubmittableMilestone.id}/submit`}
-            className="inline-flex min-h-[44px] items-center rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--lime)]"
-          >
-            Submit milestone ›
-          </Link>
-        ) : null}
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-y-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start lg:gap-x-8 lg:gap-y-6">
-        <div className="lg:col-start-1 lg:row-start-1">
-          <h1 className="text-[30px] font-extrabold leading-[1.05] tracking-[-0.035em] lg:text-[38px]">
+      <div className="campaign-workspace">
+        <header className="campaign-heading mt-2 border-b border-[var(--border-subtle)] pb-4 md:mt-3 md:pb-6">
+          <h1 className="max-w-4xl text-4xl font-extrabold leading-[1.03] tracking-tight lg:text-5xl">
             {campaign.title}
           </h1>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-            <Link
-              to={`/clubs/${campaign.clubId}`}
-              className="-my-2 inline-flex min-h-[44px] items-center text-[15px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-            >
-              by {club ? club.name : campaign.clubName} ›
+          <div className="mt-2 flex flex-wrap items-center gap-x-4">
+            <Link to={`/clubs/${campaign.clubId}`} className="inline-flex min-h-11 items-center font-bold text-[var(--lime)] hover:underline">
+              {club?.name ?? campaign.clubName}
             </Link>
-            {club && club.deliveredCount > 0 ? (
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-[14px] bg-[var(--lime-tint)] px-3 text-[13px] font-bold text-[var(--lime)]">
-                <CheckIcon />
-                {club.deliveredCount} of {club.totalProjectsCount} delivered
+            {club?.totalProjectsCount ? (
+              <span className="text-sm text-[var(--muted)]">
+                {club.deliveredCount} of {club.totalProjectsCount} past projects delivered
               </span>
             ) : null}
-            <span className="inline-flex h-7 items-center rounded-[14px] bg-[var(--surface-2)] px-3 text-[13px] font-bold text-[var(--muted)]">
-              {campaign.closesLabel}
-            </span>
           </div>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-[var(--muted)]">{campaign.description}</p>
+        </header>
 
-          <p className="mt-3 text-[15px] leading-[1.5] text-[var(--muted)]">
-            {campaign.description}
-          </p>
-        </div>
-
-        <section
-          aria-label="Funding progress"
-          className="proven-surface rounded-[28px] p-5 lg:col-start-2 lg:row-start-1 lg:p-6"
-        >
-          <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[38px] font-extrabold leading-none tracking-[-0.035em]">
-              {formatRs(campaign.raisedLkr)}
+        <div className="campaign-content mt-4 grid items-start gap-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_minmax(255px,1fr)]">
+          <aside className="campaign-funding rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 md:sticky md:top-24 md:col-start-2 md:row-start-1">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
+              <h2 className="text-lg font-bold">Funding</h2>
+              <span className="text-sm text-[var(--muted)]">{campaign.closesLabel}</span>
             </div>
-            <span className="rounded-full bg-[var(--lime-tint)] px-2.5 py-1 text-[12px] font-extrabold text-[var(--lime)]">
-              {fundedPercent}%
-            </span>
-          </div>
-          <div className="mt-1.5 text-[14px] text-[var(--muted)]">
-            raised of {formatRs(campaign.goalLkr)} · {campaign.backersCount}{' '}
-            backers
-          </div>
-          <progress
-            className="proven-progress mt-3.5"
-            value={fundedPercent}
-            max={100}
-            aria-label={`Funded ${fundedPercent} percent`}
-          />
+            <FundingProgress campaign={campaign} prominent />
+            {campaign.userBackedLkr > 0 ? (
+              <p className="mt-3 text-sm font-bold text-[var(--periwinkle)]">You backed {formatRs(campaign.userBackedLkr)}</p>
+            ) : null}
+            <StickyActionBar>
+              <Link
+                to={`/campaigns/${campaign.id}/back`}
+                className="flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--lime)] px-4 text-center font-extrabold text-[var(--lime-ink)]"
+              >
+                Back this project
+              </Link>
+            </StickyActionBar>
 
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[12px]">
-            <span className="text-[var(--muted)]">Escrow script</span>
-            <span className="flex items-center gap-1.5">
-              <code className="font-mono-code text-[var(--text)]">
-                {campaign.escrowAddress.slice(0, 14)}…
-                {campaign.escrowAddress.slice(-4)}
-              </code>
-              <CopyButton
-                value={campaign.escrowAddress}
-                label="Copy escrow script address"
+            <section className="campaign-payment-status hidden lg:block" aria-labelledby="campaign-payment-heading">
+              <h3 id="campaign-payment-heading" className="text-base font-extrabold">Milestone payments</h3>
+              <MilestoneBar
+                milestones={campaign.milestones}
+                ariaLabel="Milestone payment allocation"
+                className="mt-3"
               />
-            </span>
-          </div>
-        </section>
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-[var(--muted)]">Released</dt>
+                  <dd className="font-bold">{releasedCount} of {campaign.milestones.length}</dd>
+                </div>
+                <div>
+                  <dt className="text-[var(--muted)]">In voting</dt>
+                  <dd className="font-bold">{votingCount}</dd>
+                </div>
+              </dl>
+            </section>
+          </aside>
 
-        <section className="lg:col-start-1 lg:row-start-2">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Milestones
-            </h2>
-            <span className="text-[13px] font-semibold text-[var(--muted)]">
-              Released only after a vote
-            </span>
-          </div>
+          <section className="campaign-timeline md:col-start-1 md:row-start-1">
+            <h2 className="text-2xl font-extrabold tracking-tight">Milestone timeline</h2>
+            <p className="mt-1 text-sm text-[var(--muted)]">Backers vote before each milestone payment is released.</p>
+            <ol className="campaign-milestones mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+              {campaign.milestones.map((milestone) => {
+                const { label, color } = milestoneLabels[milestone.status];
+                const awaitingVote = milestone.status === 'locked' && milestone.advisorSigned;
 
-          <MilestoneBar
-            milestones={campaign.milestones}
-            ariaLabel={
-              votingMilestone
-                ? `Milestones: ${campaign.milestones.map((m) => `${m.sharePercent}%`).join(', ')}. Milestone ${votingMilestone.number} is open for voting.`
-                : `Milestones: ${campaign.milestones.map((m) => `${m.sharePercent}%`).join(', ')}.`
-            }
-            className="mt-3"
-          />
-
-          <ul className="mt-3 flex flex-col gap-2.5">
-            {campaign.milestones.map((milestone) => {
-              const isVoting = milestone.status === 'voting';
-              const isReleased = milestone.status === 'released';
-              const rowContent = (
-                <>
-                  <span
-                    className={`flex h-9 w-9 flex-none items-center justify-center rounded-full text-[15px] font-extrabold ${
-                      isVoting
-                        ? 'bg-[var(--amber)] text-[var(--lime-ink)]'
-                        : isReleased
-                          ? 'bg-[var(--lime)] text-[var(--lime-ink)]'
-                          : 'bg-[var(--surface-3)] text-[var(--muted)]'
-                    }`}
-                  >
-                    {milestone.number}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-extrabold">
-                      {milestone.title}
+                return (
+                  <li key={milestone.id} data-milestone-status={milestone.status} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-4">
+                    <span aria-hidden="true" className={`campaign-milestone-number flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--surface-2)] font-bold ${color}`}>
+                      {milestone.number}
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
-                      {milestone.sharePercent}% · {formatRs(milestone.amountLkr)}
-                      {milestone.deadlineLabel
-                        ? ` · ${milestone.deadlineLabel}`
-                        : ''}
-                    </span>
-                  </span>
-                  {isVoting ? (
-                    <span className="inline-flex h-7 items-center gap-1.5 rounded-[14px] bg-[var(--amber-tint)] px-3 text-[13px] font-bold text-[var(--amber)]">
-                      <i
-                        aria-hidden="true"
-                        className="pulse-vote h-[7px] w-[7px] rounded-full bg-[var(--amber)]"
-                      />
-                      Voting
-                    </span>
-                  ) : isReleased ? (
-                    <span className="inline-flex h-7 items-center gap-1.5 rounded-[14px] bg-[var(--lime-tint)] px-3 text-[13px] font-bold text-[var(--lime)]">
-                      <CheckIcon />
-                      Released
-                    </span>
-                  ) : (
-                    <span className="inline-flex h-7 items-center rounded-[14px] bg-[var(--surface-2)] px-3 text-[13px] font-bold text-[var(--muted)]">
-                      Locked
-                    </span>
-                  )}
-                </>
-              );
-
-              return (
-                <li key={milestone.id}>
-                  <div className="proven-surface rounded-[24px]">
-                    {isVoting ? (
-                      <Link
-                        to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                        className="flex min-h-[70px] items-center gap-3 rounded-[24px] px-4 py-2.5 transition-colors hover:bg-[rgba(255,255,255,0.03)] active:scale-[0.99]"
-                      >
-                        {rowContent}
-                      </Link>
-                    ) : (
-                      <div className="flex min-h-[70px] items-center gap-3 px-4 py-2.5">
-                        {rowContent}
+                    <div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <h3 className="text-lg font-extrabold">{milestone.title}</h3>
+                        <span className={`text-sm font-bold ${color}`}>{label}</span>
                       </div>
-                    )}
-
-                    {role === 'advisor' && milestone.evidenceFiles.length > 0 ? (
-                      <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-2.5 text-[13px]">
-                        <span className="text-[var(--muted)]">
-                          {milestone.evidenceFiles.length} evidence files
-                        </span>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[var(--muted)]">
+                        <span className="font-bold text-[var(--text)]">{formatRs(milestone.amountLkr)}</span>
+                        <span>{milestone.sharePercent}% of goal</span>
+                        {milestone.deadlineLabel ? <span>Due {milestone.deadlineLabel}</span> : null}
+                      </div>
+                      {milestone.status === 'voting' ? (
+                        <Link
+                          to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
+                          className="mt-1 inline-flex min-h-11 items-center font-bold text-[var(--lime)] hover:underline"
+                        >
+                          Review evidence and vote
+                        </Link>
+                      ) : null}
+                      {milestone.status === 'locked' && canEdit ? (
+                        <Link
+                          to={`/campaigns/${campaign.id}/milestones/${milestone.id}/submit`}
+                          className="mt-1 inline-flex min-h-11 items-center font-bold text-[var(--lime)] hover:underline"
+                        >
+                          {awaitingVote ? 'Prepare vote' : milestone.evidenceFiles.length ? 'Manage evidence' : 'Add evidence'}
+                        </Link>
+                      ) : null}
+                      {role === 'advisor' && milestone.status === 'locked' && milestone.evidenceFiles.length > 0 ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            toggleAdvisorApproval(campaign.id, milestone.id)
-                          }
-                          className="min-h-[34px] cursor-pointer rounded-full bg-[var(--lime-tint)] px-3 font-bold text-[var(--lime)]"
+                          onClick={() => toggleAdvisorApproval(campaign.id, milestone.id)}
+                          className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[var(--surface-2)] px-3 font-bold text-[var(--lime)]"
                         >
-                          {milestone.advisorSigned
-                            ? '✓ Advisor signed'
-                            : 'Co-sign evidence'}
+                          {milestone.advisorSigned ? 'Withdraw demo approval' : 'Co-sign evidence'}
                         </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <aside className="lg:col-start-2 lg:row-start-2 lg:rounded-[28px] lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface)] lg:p-6">
-          <div className="mb-3 flex items-center justify-between text-[13px]">
-            <span className="text-[var(--muted)]">Staff advisor</span>
-            <span className="font-bold text-[var(--text)]">
-              {campaign.advisorName}
-            </span>
-          </div>
-
-          <CalloutCard variant="cardano" icon="lock">
-            Money is locked on Cardano. If a milestone fails, backers are
-            refunded automatically.
-          </CalloutCard>
-
-          <StickyActionBar>
-            <Link
-              to={`/campaigns/${campaign.id}/back`}
-              className="flex h-[58px] w-full items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
-            >
-              Back this project
-            </Link>
-          </StickyActionBar>
-
-          {role === 'officer' || role === 'auditor' || role === 'advisor' ? (
-            <div className="mt-3 flex items-center justify-between px-1">
-              {role === 'officer' ? (
-                <Link
-                  to={`/campaigns/${campaign.id}/milestones/${nextSubmittableMilestone.id}/submit`}
-                  className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-                >
-                  Submit milestone proof ›
-                </Link>
-              ) : (
-                <span />
-              )}
-              {role === 'auditor' || role === 'advisor' ? (
-                <Link
-                  to="/auditor"
-                  className="inline-flex min-h-[44px] items-center text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
-                >
-                  Audit ledger ›
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
-        </aside>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <details className="group mt-3 text-sm">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold text-[var(--muted)] hover:text-[var(--text)]">
+                <ChevronLeftIcon className="-rotate-90 transition-transform group-open:rotate-90" width={16} height={16} /> Verification details
+              </summary>
+              <dl className="space-y-2 text-[var(--muted)]">
+                <div><dt>Staff advisor</dt><dd className="font-bold text-[var(--text)]">{campaign.advisorName}</dd></div>
+                <div>
+                  <dt>Sample escrow address</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <code className="font-mono-code text-xs text-[var(--text)]">{campaign.escrowAddress}</code>
+                    <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
+                  </dd>
+                </div>
+              </dl>
+            </details>
+          </section>
+        </div>
       </div>
     </AppShell>
   );

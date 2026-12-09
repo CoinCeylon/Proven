@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
+import { EvidenceDownload } from '@/components/EvidenceDownload';
 import { CalloutCard } from '@/components/CalloutCard';
 import { CheckIcon, PlusIcon, WalletIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
@@ -36,7 +37,7 @@ export function DashboardScreen() {
             Sign in to open your dashboard
           </h1>
           <p className="mt-2 text-[15px] text-[var(--muted)]">
-            Track projects you backed, cast private votes, submit milestone
+            Track projects you backed, review ballots, submit milestone
             receipts, or review advisor and auditor records.
           </p>
           <Link
@@ -55,9 +56,9 @@ export function DashboardScreen() {
     (sum, c) => sum + c.userBackedLkr,
     0,
   );
-  const openVotes = campaigns.flatMap((c) =>
+  const openVotes = backedCampaigns.flatMap((c) =>
     c.milestones
-      .filter((m) => m.status === 'voting')
+      .filter((m) => m.status === 'voting' && m.voteSummary)
       .map((m) => ({ campaign: c, milestone: m })),
   );
   const pendingRefund = updates.find((u) => u.kind === 'Refund' && !u.claimed);
@@ -68,7 +69,7 @@ export function DashboardScreen() {
   );
   const advisorQueue = campaigns.flatMap((c) =>
     c.milestones
-      .filter((m) => m.evidenceFiles.length > 0)
+      .filter((m) => m.status === 'locked' && m.evidenceFiles.length > 0)
       .map((m) => ({ campaign: c, milestone: m })),
   );
 
@@ -161,7 +162,7 @@ export function DashboardScreen() {
 
   return (
     <AppShell title="Dashboard" showBottomNav>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="desktop-dashboard-heading flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-[32px] font-extrabold leading-[1.06] tracking-[-0.035em] lg:text-[38px]">
             Welcome back, {formatGreetingName(currentUser.name)}
@@ -196,14 +197,14 @@ export function DashboardScreen() {
             Profile &amp; wallet
           </Link>
         </div>
-      </div>
+      </header>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_360px] lg:items-start lg:gap-8">
         <div className="flex flex-col gap-6">
           {role === 'backer' ? (
             <>
               {pendingRefund && pendingRefund.claimAmountLkr ? (
-                <section className="proven-surface rounded-[28px] p-5">
+                <section className="desktop-refund proven-surface rounded-[28px] p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[12px] font-bold text-[var(--coral)]">
                       Refund ready
@@ -226,15 +227,49 @@ export function DashboardScreen() {
               ) : null}
 
               <section>
+                <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
+                  Your open votes
+                </h2>
+                {openVotes.length === 0 ? (
+                  <p className="mt-2 text-[14px] text-[var(--muted)]">
+                    None of your backed projects have an open vote.
+                  </p>
+                ) : (
+                  <ul className="mt-3 flex flex-col gap-2.5">
+                    {openVotes.map(({ campaign, milestone }) => (
+                      <li key={`${campaign.id}-${milestone.id}`}>
+                        <Link
+                          to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
+                          className="flex min-h-16 items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-3 hover:bg-[var(--surface-hover)]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-[16px] font-extrabold">
+                              {milestone.title}
+                            </div>
+                            <div className="truncate text-[13px] text-[var(--muted)]">
+                              {campaign.title}
+                            </div>
+                          </div>
+                          <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
+                            {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
                 <div className="flex items-center justify-between">
                   <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
                     Your backed projects
                   </h2>
                   <Link
-                    to="/"
-                    className="text-[14px] font-bold text-[var(--lime)] hover:underline"
+                    to="/backed"
+                    className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--lime)] hover:underline"
                   >
-                    Browse all ›
+                    View backed projects
                   </Link>
                 </div>
                 <ul className="mt-3 flex flex-col gap-3">
@@ -291,8 +326,7 @@ export function DashboardScreen() {
               <ul className="mt-3 flex flex-col gap-3">
                 {officerCampaigns.map((campaign) => {
                   const nextMilestone =
-                    campaign.milestones.find((m) => m.status !== 'released') ??
-                    campaign.milestones[0];
+                    campaign.milestones.find((m) => m.status === 'locked');
                   return (
                     <li
                       key={campaign.id}
@@ -312,12 +346,14 @@ export function DashboardScreen() {
                             backers
                           </div>
                         </div>
-                        <Link
-                          to={`/campaigns/${campaign.id}/milestones/${nextMilestone.id}/submit`}
-                          className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
-                        >
-                          Submit M{nextMilestone.number} proof ›
-                        </Link>
+                        {nextMilestone ? (
+                          <Link
+                            to={`/campaigns/${campaign.id}/milestones/${nextMilestone.id}/submit`}
+                            className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
+                          >
+                            Submit M{nextMilestone.number} proof ›
+                          </Link>
+                        ) : null}
                       </div>
                       <MilestoneBar
                         milestones={campaign.milestones}
@@ -356,7 +392,7 @@ export function DashboardScreen() {
                         <div className="mt-1 text-[13px] text-[var(--muted)]">
                           Fingerprint{' '}
                           <code className="font-mono-code text-[var(--text)]">
-                            {milestone.evidenceFingerprint ?? '9f3a…7c21'}
+                            {milestone.evidenceFingerprint ?? 'Unavailable'}
                           </code>{' '}
                           · {milestone.evidenceFiles.length}{' '}
                           {milestone.evidenceFiles.length === 1
@@ -386,6 +422,17 @@ export function DashboardScreen() {
                         )}
                       </button>
                     </div>
+                    <details className="mt-2 border-t border-[var(--border-subtle)]">
+                      <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold text-[var(--text)]">Review evidence files</summary>
+                      <ul className="divide-y divide-[var(--border-subtle)]">
+                        {milestone.evidenceFiles.map((file) => (
+                          <li key={file.id} className="flex flex-wrap items-center justify-between gap-x-3 py-1 text-sm">
+                            <span className="min-w-0 break-words font-semibold">{file.name}</span>
+                            <EvidenceDownload evidence={file} />
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   </li>
                 ))}
               </ul>
@@ -436,39 +483,7 @@ export function DashboardScreen() {
             </section>
           ) : null}
 
-          <section>
-            <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Open milestone votes
-            </h2>
-            {openVotes.length === 0 ? (
-              <p className="mt-2 text-[14px] text-[var(--muted)]">
-                No active votes right now.
-              </p>
-            ) : (
-              <ul className="mt-3 flex flex-col gap-2.5">
-                {openVotes.map(({ campaign, milestone }) => (
-                  <li key={`${campaign.id}-${milestone.id}`}>
-                    <Link
-                      to={`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`}
-                      className="proven-surface flex items-center justify-between gap-3 rounded-[22px] p-4 transition-colors hover:bg-[var(--surface-hover)]"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[16px] font-extrabold">
-                          {milestone.title}
-                        </div>
-                        <div className="truncate text-[13px] text-[var(--muted)]">
-                          {campaign.title}
-                        </div>
-                      </div>
-                      <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
-                        {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+
         </div>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
@@ -500,10 +515,9 @@ export function DashboardScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Your votes stay private"
+            title="Demo activity"
           >
-            Your secret ballot on Midnight cannot be linked to your public
-            Cardano deposits.
+            Backing, votes, and refunds use sample data for this session.
           </CalloutCard>
         </aside>
       </div>
