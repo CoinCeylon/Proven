@@ -2,12 +2,14 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    nodePolyfills({ include: ['crypto', 'stream', 'buffer', 'util', 'events', 'process'], globals: { Buffer: true, process: true } }),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'maskable-icon.svg'],
@@ -38,7 +40,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['**/cardano-*.js'],
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/cardano-.*\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'cardano-code' },
+          },
           {
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
@@ -54,9 +62,23 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    target: 'esnext',
+    rollupOptions: {
+      output: {
+        // Wallet and escrow code is large: one lazy chunk, loaded when a wallet is first used.
+        manualChunks(id) {
+          if (/node_modules\/\.pnpm\/(@meshsdk|scalus|@cardano-sdk|@harmoniclabs|@emurgo)|contracts\/cardano/.test(id)) return 'cardano';
+          return undefined;
+        },
+      },
+    },
+  },
   resolve: {
+    dedupe: ['@meshsdk/core'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      '@proven/escrow': fileURLToPath(new URL('../../contracts/cardano/src/index.ts', import.meta.url)),
     },
   },
   test: {

@@ -23,7 +23,8 @@
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@proven/escrow": ["../../contracts/cardano/src/index.ts"]
     }
   },
   "include": ["src"]
