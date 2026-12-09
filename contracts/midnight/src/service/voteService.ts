@@ -20,6 +20,7 @@ export type VoteResult = {
   yesVotes: number;
   noVotes: number;
   passed: boolean;
+  /** Hash of the Midnight transaction that closed the vote (the contract address while the vote is open). */
   proofRef: string;
 };
 
@@ -27,9 +28,18 @@ export type VoteStatus = VoteResult & {
   state: 'setup' | 'open' | 'closed';
   backerCount: number;
   contractAddress: string;
+  /** Hash of the closeVote transaction, once the vote is closed. This is the escrow's `midnight_tx_id`. */
+  closeTxHash: string | null;
 };
 
-type Stored = { organizerKey: string; campaigns: Record<string, string> };
+/** The current (or last) vote per campaign. Milestone ids are hashed on-chain, so keep the readable one. */
+type VoteRecord = { milestoneId: string; closeTxHash?: string };
+
+type Stored = {
+  organizerKey: string;
+  campaigns: Record<string, string>;
+  votes?: Record<string, VoteRecord>;
+};
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const sha = (s: string) => new Uint8Array(createHash('sha256').update(s).digest());
@@ -56,8 +66,6 @@ export class VoteService {
   private providers!: VoteProviders;
   private queue: Promise<unknown> = Promise.resolve();
   private stored: Stored;
-  // Milestone ids are hashed on-chain; remember the readable id for results.
-  private openMilestone = new Map<string, string>();
 
   constructor(
     private readonly config: NetworkConfig,
@@ -128,7 +136,8 @@ export class VoteService {
   openVote(campaignId: string, milestoneId: string) {
     return this.serial(async () => {
       await this.call(campaignId, 'organizer', 'openVote', [sha(`${campaignId}:${milestoneId}`)]);
-      this.openMilestone.set(campaignId, milestoneId);
+      this.stored.votes = { ...this.stored.votes, [campaignId]: { milestoneId } };
+      this.save();
       return this.status(campaignId);
     });
   }
@@ -156,7 +165,12 @@ export class VoteService {
 
   closeVote(campaignId: string) {
     return this.serial(async () => {
-      await this.call(campaignId, 'organizer', 'closeVote', []);
+      const tx = await this.call(campaignId, 'organizer', 'closeVote', []);
+      const vote = this.stored.votes?.[campaignId];
+      if (vote) {
+        vote.closeTxHash = tx.public.txHash;
+        this.save();
+      }
       return this.status(campaignId);
     });
   }
@@ -165,16 +179,20 @@ export class VoteService {
   async status(campaignId: string): Promise<VoteStatus> {
     const s = await this.readLedger(campaignId);
     const address = this.address(campaignId);
+    const vote = this.stored.votes?.[campaignId];
+    const state = STATE_NAMES[s.state];
+    const closeTxHash = state === 'closed' ? (vote?.closeTxHash ?? null) : null;
     return {
       campaignId,
-      milestoneId: this.openMilestone.get(campaignId) ?? hex(s.milestoneId),
+      milestoneId: vote?.milestoneId ?? hex(s.milestoneId),
       yesVotes: Number(s.yesVotes),
       noVotes: Number(s.noVotes),
       passed: s.passed,
-      proofRef: address,
-      state: STATE_NAMES[s.state],
+      proofRef: closeTxHash ?? address,
+      state,
       backerCount: Number(s.backerCount),
       contractAddress: address,
+      closeTxHash,
     };
   }
 
@@ -198,7 +216,7 @@ export class VoteService {
     return ledger(read.contractState.deserialize({ v9: ContractState }).data);
   }
 
-  private call(campaignId: string, as: string, circuitId: string, args: unknown[]) {
+  private call(campaignId: string, as: string, circuitId: string, args: unknown[]): Promise<{ public: { txHash: string } }> {
     return submitCallTx(this.providers, {
       compiledContract: CompiledVoteContract,
       contractAddress: this.address(campaignId),

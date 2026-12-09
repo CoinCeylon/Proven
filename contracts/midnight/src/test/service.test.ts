@@ -89,6 +89,9 @@ describe('Vote service (local)', () => {
     const r = await api('POST', `/campaigns/${cid}/close`, {}, true);
     expect(r.status).toBe(200);
     expect(r.data).toMatchObject({ campaignId: cid, milestoneId: mid, yesVotes: 2, noVotes: 1, passed: true, state: 'closed' });
+    // The relayer carries this to Cardano as the escrow's midnight_tx_id.
+    expect(r.data['closeTxHash']).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.data['proofRef']).toBe(r.data['closeTxHash']);
     console.log(`VoteResult over HTTP: ${JSON.stringify(r.data)}`);
   });
 });

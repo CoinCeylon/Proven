@@ -117,10 +117,8 @@ const sql =
       raised_lkr: c.raisedLkr,
       goal_lkr: c.goalLkr,
       backers_count: c.backersCount,
-      released_lkr:
-        c.id === INITIAL_AUDIT.campaignId
-          ? INITIAL_AUDIT.releasedLkr
-          : c.milestones.filter((m) => m.status === 'released').reduce((s, m) => s + m.amountLkr, 0),
+      // Only what was actually released, so a relayer release adds up correctly.
+      released_lkr: c.milestones.filter((m) => m.status === 'released').reduce((s, m) => s + m.amountLkr, 0),
       audit_office: c.id === INITIAL_AUDIT.campaignId ? INITIAL_AUDIT.officeName : 'Student Affairs Office',
       status_banner: c.statusBanner ?? null,
       // Keep the mock order: first campaign is the newest.
