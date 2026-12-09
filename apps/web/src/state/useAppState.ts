@@ -12,6 +12,7 @@ import type {
   VoteChoice,
   WalletMethod,
 } from '@/data/types';
+import type { LiveTally } from '@/lib/voteSummary';
 
 export interface BackPayload {
   campaignId: string;
@@ -48,12 +49,19 @@ export interface AppStateContextValue {
   role: UserRole;
   unreadCount: number;
   signInAsPersona: (userId: string) => void;
+  signInWithEmail: (email: string, role?: UserRole) => void;
   connectWallet: (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => void;
   signOut: () => void;
   setRole: (role: UserRole) => void;
   toggleNotificationPref: (key: keyof NotificationPrefs) => void;
   backCampaign: (payload: BackPayload) => void;
-  castVote: (campaignId: string, milestoneId: string, choice: VoteChoice) => void;
+  /** `live` is the vote service's answer; when given, the tally and receipt are real. */
+  castVote: (
+    campaignId: string,
+    milestoneId: string,
+    choice: VoteChoice,
+    live?: LiveTally,
+  ) => void;
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
   markAllUpdatesRead: () => void;

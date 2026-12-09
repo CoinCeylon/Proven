@@ -13,6 +13,7 @@ import {
 import { MilestoneBar } from '@/components/MilestoneBar';
 import type { Campaign, Milestone, VoteChoice, VoteSummary } from '@/data/types';
 import { formatRs, shortFingerprint } from '@/lib/format';
+import { castLiveVote, liveVotingEnabled, tallyPercents } from '@/lib/midnightVote';
 import { useAppState } from '@/state/useAppState';
 
 export function MilestoneVoteScreen() {
@@ -45,6 +46,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
   const [choice, setChoice] = useState<VoteChoice | null>(null);
   const [proving, setProving] = useState<VoteChoice | null>(null);
   const [showFiles, setShowFiles] = useState(false);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -53,9 +55,21 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
     };
   }, []);
 
-  function handleVote(choice: VoteChoice) {
+  async function handleVote(choice: VoteChoice) {
     if (!eligible || proving) return;
     setProving(choice);
+    setVoteError(null);
+    if (liveVotingEnabled) {
+      try {
+        const status = await castLiveVote(campaign.id, milestone.id, choice);
+        castVote(campaign.id, milestone.id, choice, { ...tallyPercents(status), proofRef: status.proofRef });
+      } catch (e) {
+        setVoteError(e instanceof Error ? e.message : 'The vote could not be submitted. Please try again.');
+      } finally {
+        setProving(null);
+      }
+      return;
+    }
     timerRef.current = window.setTimeout(() => {
       castVote(campaign.id, milestone.id, choice);
       setProving(null);
@@ -192,6 +206,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
                 <div className="text-[13px] text-[var(--muted)]">
                   Saving your{' '}
                   {proving === 'approve' ? 'Approve' : 'Reject'} ballot
+                  {liveVotingEnabled ? ' · about 30 seconds' : ''}
                 </div>
               </div>
             </section>
@@ -259,6 +274,15 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
               </div>
             </div>
           ) : (
+            <>
+            {voteError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-[20px] bg-[color-mix(in_srgb,var(--coral)_14%,transparent)] px-4 py-3 text-[14px] font-semibold text-[var(--coral)]"
+              >
+                {voteError}
+              </p>
+            ) : null}
             <div className="mt-3 flex gap-2.5">
               <button
                 type="button"
@@ -275,6 +299,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
                 Reject
               </button>
             </div>
+            </>
           )}
 
           <div className="mt-[22px] flex items-baseline justify-between">

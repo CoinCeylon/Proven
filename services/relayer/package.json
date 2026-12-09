@@ -1,0 +1,22 @@
+{
+  "name": "@proven/relayer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "R1: carries closed Midnight milestone votes to the Cardano escrow (release or refund).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "test": "node --test 'src/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "~5.9.3"
+  }
+}

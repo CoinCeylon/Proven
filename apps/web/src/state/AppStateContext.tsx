@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
 import {
   DEMO_USERS,
   INITIAL_AUDIT,
@@ -17,6 +26,7 @@ import type {
   VoteChoice,
 } from '@/data/types';
 import { allocateMilestoneFunds, formatRs, shortFingerprint } from '@/lib/format';
+import { summaryAfterVote, type LiveTally } from '@/lib/voteSummary';
 import {
   AppStateContext,
   type AppStateContextValue,
@@ -25,14 +35,69 @@ import {
   type SubmitMilestonePayload,
 } from './useAppState';
 
+const USER_KEY = 'proven.userId';
+
+function initialUser(): UserAccount | null {
+  if (!remoteEnabled) return DEMO_USERS[0];
+  const saved = window.localStorage.getItem(USER_KEY);
+  if (saved === '') return null;
+  return DEMO_USERS.find((u) => u.id === saved) ?? DEMO_USERS[0];
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [campaigns, setCampaigns] = useState<Campaign[]>(INITIAL_CAMPAIGNS);
-  const [clubs] = useState<Record<string, Club>>(INITIAL_CLUBS);
+  const [clubs, setClubs] = useState<Record<string, Club>>(INITIAL_CLUBS);
   const [updates, setUpdates] = useState<UpdateItem[]>(INITIAL_UPDATES);
   const [audit, setAudit] = useState<AuditRecord>(INITIAL_AUDIT);
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(
-    DEMO_USERS[0],
+  const [users, setUsers] = useState<UserAccount[]>(DEMO_USERS);
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(initialUser);
+
+  // Supabase: load for the signed-in user, and reload when another phone changes data.
+  const userId = currentUser?.id ?? null;
+  const userIdRef = useRef(userId);
+  const campaignsRef = useRef(campaigns);
+  // Declared before the effects below, so they see the new user id.
+  useLayoutEffect(() => {
+    userIdRef.current = userId;
+    campaignsRef.current = campaigns;
+  }, [userId, campaigns]);
+
+  const refresh = useCallback(async () => {
+    if (!remoteEnabled) return;
+    const id = userIdRef.current;
+    try {
+      const snap = await loadSnapshot(id);
+      if (userIdRef.current !== id) return; // signed in as someone else meanwhile
+      setCampaigns(snap.campaigns);
+      setClubs(snap.clubs);
+      setUpdates(snap.updates);
+      if (snap.audit) setAudit(snap.audit);
+      if (snap.users.length) setUsers(snap.users);
+      if (snap.me) setCurrentUser(snap.me);
+    } catch (e) {
+      console.error('[proven] could not load data', e);
+    }
+  }, []);
+
+  /** Save to Supabase, then reload so counts match what the database decided. */
+  const sync = useCallback(
+    (write: (uid: string) => Promise<unknown>) => {
+      const uid = userIdRef.current;
+      if (!remoteEnabled || !uid) return;
+      write(uid)
+        .catch((e) => console.error('[proven] could not save', e))
+        .finally(() => void refresh());
+    },
+    [refresh],
   );
+
+  useEffect(() => {
+    if (!remoteEnabled) return;
+    window.localStorage.setItem(USER_KEY, userId ?? '');
+    void refresh();
+  }, [userId, refresh]);
+
+  useEffect(() => (remoteEnabled ? subscribeToChanges(() => void refresh()) : undefined), [refresh]);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>({
     milestoneVotes: true,
     trancheReleases: true,
@@ -46,10 +111,61 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [updates],
   );
 
-  const signInAsPersona = useCallback((userId: string) => {
-    const match = DEMO_USERS.find((u) => u.id === userId) ?? DEMO_USERS[0];
-    setCurrentUser(match);
-  }, []);
+  const signInAsPersona = useCallback(
+    (id: string) => {
+      const match = users.find((u) => u.id === id) ?? users[0];
+      setCurrentUser(match);
+    },
+    [users],
+  );
+
+  const signInWithEmail = useCallback((email: string, nextRole: UserRole = 'backer') => {
+    const existing = users.find(
+      (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
+    );
+    if (existing) {
+      setCurrentUser(existing);
+      return;
+    }
+
+    const handle = email.split('@')[0] || 'Member';
+    const displayName = handle
+      .split(/[._-]+/)
+      .filter(Boolean)
+      .map((part) => part[0].toUpperCase() + part.slice(1))
+      .join(' ');
+    const initials = displayName
+      .split(' ')
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+
+    const newUser: UserAccount = {
+      id: `user-${Date.now()}`,
+      name: displayName || 'Campus Member',
+      initials: initials || 'CM',
+      email: email.trim(),
+      role: nextRole,
+      affiliation: 'University of Moratuwa · Campus Wallet',
+      clubId: nextRole === 'officer' ? 'compsoc' : undefined,
+      walletProvider: 'Campus Wallet',
+      walletAddress: 'addr_test1qcampus8wallet9proven3demo5k',
+      balanceAda: 500,
+      midnightCommitmentReady: true,
+      nullifiersUsed: 0,
+    };
+    setCurrentUser(newUser);
+
+    if (remoteEnabled) {
+      remote
+        .upsertProfile(newUser)
+        .then((savedId) => {
+          if (savedId !== newUser.id) setCurrentUser({ ...newUser, id: savedId });
+          else void refresh();
+        })
+        .catch((e) => console.error('[proven] could not save profile', e));
+    }
+  }, [users, refresh]);
 
   const connectWallet = useCallback(
     (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
@@ -67,22 +183,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           };
         }
         return {
-          ...DEMO_USERS[0],
+          ...users[0],
           walletProvider: provider,
         };
       });
+      const address =
+        provider === 'Eternl'
+          ? 'addr_test1qeternl84f9a2c7k1m3p5v9x2w6q'
+          : provider === 'Campus Wallet'
+            ? 'addr_test1qcampus8wallet9proven3demo5k'
+            : 'addr_test1qzkv83m9x7u4f0n2w8c5p3t9a1f';
+      sync((uid) => remote.setWallet(uid, provider, address));
     },
-    [],
+    [users, sync],
   );
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
   }, []);
 
-  const setRole = useCallback((nextRole: UserRole) => {
-    const match = DEMO_USERS.find((u) => u.role === nextRole) ?? DEMO_USERS[0];
-    setCurrentUser(match);
-  }, []);
+  const setRole = useCallback(
+    (nextRole: UserRole) => {
+      const match = users.find((u) => u.role === nextRole) ?? users[0];
+      setCurrentUser(match);
+    },
+    [users],
+  );
 
   const toggleNotificationPref = useCallback((key: keyof NotificationPrefs) => {
     setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -132,62 +258,67 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         },
         ...prev,
       ]);
+
+      sync((uid) => remote.backCampaign(campaignId, uid, amountLkr, method));
     },
-    [audit.campaignId],
+    [audit.campaignId, sync],
   );
 
   const castVote = useCallback(
-    (campaignId: string, milestoneId: string, choice: VoteChoice) => {
+    (
+      campaignId: string,
+      milestoneId: string,
+      choice: VoteChoice,
+      live?: LiveTally,
+    ) => {
       if (role !== 'backer' || !currentUser) return;
-      const campaign = campaigns.find((item) => item.id === campaignId);
+      const campaign = campaignsRef.current.find((item) => item.id === campaignId);
       const ballot = campaign?.milestones.find((item) => item.id === milestoneId);
       if (!campaign || campaign.userBackedLkr <= 0 || ballot?.status !== 'voting' ||
         !ballot.voteSummary || ballot.voteSummary.userVote) return;
 
-      const receiptId = `demo_${Math.random().toString(16).slice(2, 10)}`;
+      const next = summaryAfterVote(ballot.voteSummary, choice, live);
+      if (!next) return;
+
+      sync((uid) => remote.castVote(campaignId, milestoneId, uid, choice, next, next.proofId ?? ''));
       setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
         ...item,
-        milestones: item.milestones.map((milestone) => {
-          const summary = milestone.voteSummary;
-          if (milestone.id !== milestoneId || !summary || summary.userVote) return milestone;
-
-          const weight = Math.min(2, summary.notVotedPercent);
-          return {
-            ...milestone,
-            voteSummary: {
-              ...summary,
-              approvePercent: summary.approvePercent + (choice === 'approve' ? weight : 0),
-              rejectPercent: summary.rejectPercent + (choice === 'reject' ? weight : 0),
-              notVotedPercent: summary.notVotedPercent - weight,
-              userVote: choice,
-              proofId: receiptId,
-            },
-          };
-        }),
+        milestones: item.milestones.map((milestone) =>
+          milestone.id === milestoneId ? { ...milestone, voteSummary: next } : milestone),
       } : item));
+
 
       setCurrentUser((previous) => previous ? { ...previous, nullifiersUsed: previous.nullifiersUsed + 1 } : previous);
     },
-    [campaigns, currentUser, role],
+    [currentUser, role, sync],
   );
 
-  const claimRefund = useCallback((updateId: string) => {
-    setUpdates((prev) =>
-      prev.map((u) =>
-        u.id === updateId ? { ...u, claimed: true, unread: false } : u,
-      ),
-    );
-  }, []);
+  const claimRefund = useCallback(
+    (updateId: string) => {
+      setUpdates((prev) =>
+        prev.map((u) =>
+          u.id === updateId ? { ...u, claimed: true, unread: false } : u,
+        ),
+      );
+      sync((uid) => remote.setUpdateState(updateId, uid, true, true));
+    },
+    [sync],
+  );
 
-  const markUpdateRead = useCallback((updateId: string) => {
-    setUpdates((prev) =>
-      prev.map((u) => (u.id === updateId ? { ...u, unread: false } : u)),
-    );
-  }, []);
+  const markUpdateRead = useCallback(
+    (updateId: string) => {
+      setUpdates((prev) =>
+        prev.map((u) => (u.id === updateId ? { ...u, unread: false } : u)),
+      );
+      sync((uid) => remote.setUpdateState(updateId, uid, true, false));
+    },
+    [sync],
+  );
 
   const markAllUpdatesRead = useCallback(() => {
     setUpdates((prev) => prev.map((u) => ({ ...u, unread: false })));
-  }, []);
+    sync((uid) => remote.markAllRead(uid));
+  }, [sync]);
 
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
@@ -212,8 +343,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               },
         ),
       );
+      sync(() => remote.toggleAdvisor(campaignId, milestoneId));
     },
-    [role],
+    [role, sync],
   );
 
   const submitMilestoneProof = useCallback(
@@ -260,9 +392,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }, ...previous]);
       }
 
+      // Supabase only knows "vote open". Saving evidence as a draft stays on this device.
+      if (openVote) {
+        sync(() => remote.submitMilestoneProof(
+          campaignId,
+          milestoneId,
+          files,
+          shortFingerprint(files[0].fingerprint),
+          true,
+          votingDays,
+        ));
+      }
+
       return true;
     },
-    [campaigns, currentUser?.clubId, role],
+    [campaigns, currentUser?.clubId, role, sync],
   );
 
   const createCampaign = useCallback(
@@ -317,9 +461,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         },
         ...prev,
       ]);
+      sync(() => remote.createCampaign({ ...payload, id, clubId: club.id }));
       return id;
     },
-    [clubs, currentUser?.clubId],
+    [clubs, currentUser?.clubId, sync],
   );
 
   const value = useMemo<AppStateContextValue>(
@@ -329,11 +474,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updates,
       audit,
       currentUser,
-      availableUsers: DEMO_USERS,
+      availableUsers: users,
       notificationPrefs,
       role,
       unreadCount,
       signInAsPersona,
+      signInWithEmail,
       connectWallet,
       signOut,
       setRole,
@@ -353,10 +499,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updates,
       audit,
       currentUser,
+      users,
       notificationPrefs,
       role,
       unreadCount,
       signInAsPersona,
+      signInWithEmail,
       connectWallet,
       signOut,
       setRole,
