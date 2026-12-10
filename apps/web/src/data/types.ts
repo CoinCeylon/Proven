@@ -125,6 +125,8 @@ export interface BackerAuditRow {
   label: string;
   isAddress: boolean;
   amountLkr: number;
+  /** Preprod transaction that paid this backing, when it came from a real wallet. */
+  txHash?: string;
 }
 
 export interface AuditRecord {

@@ -8,6 +8,7 @@ import {
 } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import { formatRs } from '@/lib/format';
+import { explorerTxUrl } from '@/lib/cardano/escrow';
 import { useAppState } from '@/state/useAppState';
 
 export function AuditorScreen() {
@@ -162,6 +163,17 @@ export function AuditorScreen() {
                         }`}
                       >
                         {row.label}
+                        {row.txHash ? (
+                          <a
+                            href={explorerTxUrl(row.txHash)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`View ${row.label} payment on Cardanoscan`}
+                            className="ml-2 text-[13px] font-bold text-[var(--lime)] hover:underline"
+                          >
+                            tx
+                          </a>
+                        ) : null}
                       </th>
                       <td className="px-[18px] text-right font-extrabold">
                         {formatRs(row.amountLkr)}
