@@ -150,8 +150,8 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
             onDrop={handleDrop}
             className={`mt-4 flex h-[92px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-[26px] border-2 border-dashed text-[16px] font-extrabold transition-colors active:scale-[0.985] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--lime)] lg:h-[110px] ${
               dragging
-                ? 'border-[var(--lime)] bg-[rgba(201,242,107,0.14)] text-[var(--lime)]'
-                : 'border-[rgba(201,242,107,0.45)] bg-[rgba(201,242,107,0.06)] text-[var(--lime)] hover:bg-[rgba(201,242,107,0.1)]'
+                ? 'border-[var(--lime)] bg-[var(--lime-tint)] text-[var(--lime)]'
+                : 'border-[color-mix(in_srgb,var(--lime)_45%,transparent)] bg-[color-mix(in_srgb,var(--lime)_6%,transparent)] text-[var(--lime)] hover:bg-[color-mix(in_srgb,var(--lime)_10%,transparent)]'
             }`}
           >
             <input
