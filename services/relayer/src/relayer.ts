@@ -1,8 +1,8 @@
 // R1: carries a closed Midnight vote to the Cardano escrow.
 //
-//   vote closed on Midnight ─► claim the milestone in the app data (once)
-//                           ─► release the tranche (passed) or refund (failed) on Cardano
-//                           ─► record the Cardano tx and show the outcome in the app
+//   vote closed on Midnight ─► build and check the Cardano transaction (sends nothing)
+//                           ─► claim the milestone in the app data (once)
+//                           ─► send the release or refund, record the Cardano tx
 import type { AppData, EscrowChain, OpenMilestone, SettleOutcome, Votes } from './types.ts';
 
 export interface Deps {
@@ -26,17 +26,26 @@ export async function settle(deps: Deps, m: OpenMilestone): Promise<SettleOutcom
     return { kind: 'skipped', reason: 'vote is closed but the service has no close transaction hash' };
   }
 
-  const claimed = await data.beginSettlement(m, vote.passed, vote.closeTxHash);
+  // Build first: if the escrow cannot settle now, this throws and nothing is claimed.
+  const plan = await chain.prepare({
+    campaignId: m.campaignId,
+    milestoneNumber: m.number,
+    vote,
+    evidenceHash: m.evidenceHash,
+    clubAddresses: m.clubAddresses,
+  });
+  const released = plan.kind === 'release';
+
+  const claimed = await data.beginSettlement(m, released, vote.closeTxHash);
   if (!claimed) return { kind: 'skipped', reason: 'already settled or being settled' };
 
-  log(`${where}: vote ${vote.passed ? 'passed' : 'failed'} (${vote.yesVotes} yes / ${vote.noVotes} no of ${vote.backerCount}); ${chain.name} ${vote.passed ? 'release' : 'refund'}…`);
-  const request = { campaignId: m.campaignId, milestoneId: m.milestoneId, midnightTxId: vote.closeTxHash };
-  // If this throws, the milestone stays 'pending' on purpose: a human checks Cardano before retrying.
-  const { txHash } = vote.passed ? await chain.releaseTranche(request) : await chain.refund(request);
+  log(`${where}: vote ${vote.passed ? 'passed' : 'failed'} (${vote.yesVotes} yes / ${vote.noVotes} no of ${vote.backerCount}); ${chain.name} ${plan.summary}…`);
+  // If sending fails, the milestone stays 'pending' on purpose: a human checks Cardano before retrying.
+  const { txHash } = await plan.submit();
 
   await data.finishSettlement(m, txHash);
   log(`${where}: done, Cardano tx ${txHash}`);
-  return { kind: vote.passed ? 'released' : 'refunded', midnightTxId: vote.closeTxHash, cardanoTxHash: txHash };
+  return { kind: released ? 'released' : 'refunded', midnightTxId: vote.closeTxHash, cardanoTxHash: txHash };
 }
 
 /** One pass over every milestone that is open for voting. Errors on one milestone do not stop the others. */

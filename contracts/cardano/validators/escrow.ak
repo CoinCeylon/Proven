@@ -3,6 +3,7 @@ use aiken/collection/dict
 use aiken/collection/list
 use aiken/crypto.{VerificationKeyHash, blake2b_256}
 use aiken/interval
+use aiken/primitive/bytearray
 use cardano/address.{Address, Credential, Script, VerificationKey}
 use cardano/assets.{AssetName, PolicyId, Value}
 use cardano/transaction.{
@@ -12,6 +13,10 @@ use cardano/transaction.{
 
 /// 10 tADA.
 const min_contribution: Int = 10_000_000
+
+/// A refund pays every backer in one transaction. 40 uses about half of the
+/// transaction's memory and step limits.
+const max_backers: Int = 40
 
 /// Each campaign is one escrow UTxO that holds its campaign token.
 pub type EscrowDatum {
@@ -40,7 +45,8 @@ pub type EscrowRedeemer {
   Contribute { backer: Address, amount: Int }
   /// Vote passed: pay the club. Relayer and advisor sign.
   ReleaseTranche { midnight_ref: ByteArray }
-  /// Vote failed or deadline missed: pay every backer back and close.
+  /// Vote failed (relayer signs) or deadline missed (anyone): pay every backer
+  /// back and close.
   Refund { midnight_ref: ByteArray }
 }
 
@@ -173,6 +179,8 @@ fn validate_contribute(
       amount >= min_contribution,
       amount == left,
     }?,
+    // A new backer needs a free place. A repeat backer is merged.
+    (list.length(expected_datum.backers) <= max_backers)?,
     signed_by_backer?,
     interval.is_entirely_before(tx.validity_range, datum.funding_deadline)?,
     (assets.lovelace_of(output.value) >= own.lovelace + amount)?,
@@ -239,10 +247,9 @@ fn validate_refund(datum: EscrowDatum, own: Escrow, tx: Transaction) -> Bool {
       signed_by(tx, datum.club_pkh)?,
     }
   } else {
-    let vote_failed = and {
-      signed_by(tx, datum.relayer_pkh),
-      signed_by(tx, datum.advisor_pkh),
-    }
+    // The relayer carries a failed vote on its own. The money can only go back
+    // to the backers.
+    let vote_failed = signed_by(tx, datum.relayer_pkh)
     let milestone_missed = when
       list.at(datum.deadlines, datum.current_tranche)
     is {
@@ -777,6 +784,83 @@ test repeat_backer_is_merged() {
   )
 }
 
+/// `count` backers of 2 tADA each.
+fn many_backers(count: Int) -> List<(Address, Int)> {
+  list.map(
+    list.range(1, count),
+    fn(i) { (wallet(bytearray.from_int_big_endian(i, 28)), 2_000_000) },
+  )
+}
+
+test fortieth_backer_succeeds() {
+  let datum = campaign(0, many_backers(max_backers - 1))
+  let raised = 2_000_000 * ( max_backers - 1 )
+  run(
+    datum,
+    Contribute { backer: wallet(backer_b_pkh), amount: 10_000_000 },
+    [script_input(0, datum, deposit + raised)],
+    [
+      script_output(
+        campaign(
+          0,
+          list.concat(
+            many_backers(max_backers - 1),
+            [(wallet(backer_b_pkh), 10_000_000)],
+          ),
+        ),
+        deposit + raised + 10_000_000,
+      ),
+    ],
+    [backer_b_pkh],
+    while_funding(),
+    assets.zero,
+  )
+}
+
+test contribute_fails_when_backer_list_is_full() fail {
+  let datum = campaign(0, many_backers(max_backers))
+  let raised = 2_000_000 * max_backers
+  run(
+    datum,
+    Contribute { backer: wallet(backer_b_pkh), amount: 10_000_000 },
+    [script_input(0, datum, deposit + raised)],
+    [
+      script_output(
+        campaign(
+          0,
+          list.concat(
+            many_backers(max_backers),
+            [(wallet(backer_b_pkh), 10_000_000)],
+          ),
+        ),
+        deposit + raised + 10_000_000,
+      ),
+    ],
+    [backer_b_pkh],
+    while_funding(),
+    assets.zero,
+  )
+}
+
+test repeat_backer_may_add_when_backer_list_is_full() {
+  let datum = campaign(0, many_backers(max_backers))
+  let raised = 2_000_000 * max_backers
+  let first = bytearray.from_int_big_endian(1, 28)
+  let merged = when many_backers(max_backers) is {
+    [(address, given), ..rest] -> [(address, given + 10_000_000), ..rest]
+    [] -> []
+  }
+  run(
+    datum,
+    Contribute { backer: wallet(first), amount: 10_000_000 },
+    [script_input(0, datum, deposit + raised)],
+    [script_output(campaign(0, merged), deposit + raised + 10_000_000)],
+    [first],
+    while_funding(),
+    assets.zero,
+  )
+}
+
 test contribute_fails_when_it_goes_past_the_goal() fail {
   // 95 of 100 tADA raised. 10 more would pass the goal.
   let datum = campaign(0, [(wallet(backer_a_pkh), 95_000_000)])
@@ -1231,11 +1315,11 @@ fn refund_case(
   )
 }
 
-test refund_after_failed_vote_succeeds() {
+test refund_after_failed_vote_needs_only_the_relayer() {
   refund_case(
     43_200_000,
     28_800_000,
-    [relayer_pkh, advisor_pkh],
+    [relayer_pkh],
     interval.everything,
     burn(),
   )
@@ -1251,7 +1335,7 @@ test refund_may_pay_a_backer_more_than_their_part() {
   refund_case(
     43_200_000,
     29_800_000,
-    [relayer_pkh, advisor_pkh],
+    [relayer_pkh],
     interval.everything,
     burn(),
   )
@@ -1288,7 +1372,7 @@ test refund_fails_without_burning() fail {
   refund_case(
     43_200_000,
     28_800_000,
-    [relayer_pkh, advisor_pkh],
+    [relayer_pkh],
     interval.everything,
     assets.zero,
   )
@@ -1308,11 +1392,11 @@ test refund_fails_with_only_club_signature() fail {
   refund_case(43_200_000, 28_800_000, [club_pkh], interval.everything, burn())
 }
 
-test refund_fails_with_only_relayer_signature() fail {
+test refund_fails_with_only_advisor_signature() fail {
   refund_case(
     43_200_000,
     28_800_000,
-    [relayer_pkh],
+    [advisor_pkh],
     interval.everything,
     burn(),
   )
@@ -1322,7 +1406,7 @@ test refund_fails_when_one_backer_is_underpaid() fail {
   refund_case(
     50_000_000,
     22_000_000,
-    [relayer_pkh, advisor_pkh],
+    [relayer_pkh],
     interval.everything,
     burn(),
   )
@@ -1341,7 +1425,7 @@ test refund_fails_with_two_escrow_inputs() fail {
       pay(wallet(backer_a_pkh), 43_200_000),
       pay(wallet(backer_b_pkh), 28_800_000),
     ],
-    [relayer_pkh, advisor_pkh],
+    [relayer_pkh],
     interval.everything,
     burn(),
   )

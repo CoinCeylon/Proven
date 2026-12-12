@@ -1,7 +1,8 @@
 /**
  * Escrow lifecycle on Preprod: create (mints the campaign token), backers A
  * and B give 10 each and reach the 20 tADA goal, funding closes, milestone 1
- * releases, milestone 2 fails and both are refunded.
+ * releases (relayer and advisor sign), milestone 2 fails and both are refunded
+ * (relayer signs alone).
  *
  * Needs contracts/.env: blockfrost_api_key, cardano_mnemonic.
  * Account 0 funds the others (about 70 tADA the first time).
@@ -9,93 +10,22 @@
  *
  * Run: npm run e2e
  */
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
-import { BlockfrostProvider, MeshTxBuilder, MeshWallet, deserializeAddress, type UTxO } from "@meshsdk/core";
+import { MeshTxBuilder, MeshWallet, type UTxO } from "@meshsdk/core";
 import {
   buildContributeTx,
   contributionProblem,
   buildCreateCampaignTx,
   buildSettlementTx,
   escrowAddress,
-  explorerTxUrl,
   findCampaignByToken,
   lovelaceOf,
   refundAmounts,
   releaseAmount,
   totalRaised,
-  waitForTx,
   type CampaignUtxo,
-  type TxContext,
-} from "../src/index.js";
-
-const envPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".env");
-dotenv.config({ path: envPath });
-
-const blockfrostKey = process.env.blockfrost_api_key || process.env.BLOCKFROST_API_KEY;
-const mnemonic = (process.env.cardano_mnemonic || process.env.CARDANO_MNEMONIC || "").trim();
-if (!blockfrostKey) {
-  throw new Error(`Set blockfrost_api_key (Preprod) in ${envPath}.`);
-}
-
-const provider = new BlockfrostProvider(blockfrostKey);
-const ADA = 1_000_000n;
-const MINUTE = 60 * 1000;
-
-interface Role {
-  name: string;
-  wallet: MeshWallet;
-  address: string;
-  pkh: string;
-}
-
-async function role(name: string, accountIndex: number, words: string[]): Promise<Role> {
-  const wallet = new MeshWallet({
-    networkId: 0,
-    fetcher: provider,
-    submitter: provider,
-    key: { type: "mnemonic", words },
-    accountIndex,
-  });
-  await wallet.init();
-  const address = await wallet.getChangeAddress();
-  return { name, wallet, address, pkh: deserializeAddress(address).pubKeyHash };
-}
-
-async function context(who: Role): Promise<TxContext> {
-  return {
-    fetcher: provider,
-    evaluator: provider,
-    walletUtxos: await who.wallet.getUtxos(),
-    changeAddress: who.address,
-    network: "preprod",
-  };
-}
-
-/** Signs with each role, submits, waits. */
-async function signAndSubmit(step: string, unsignedTx: string, signers: Role[]): Promise<string> {
-  let tx = unsignedTx;
-  for (const signer of signers) {
-    tx = await signer.wallet.signTx(tx, true);
-  }
-  const txHash = await provider.submitTx(tx);
-  console.log(`  ${step}: ${explorerTxUrl(txHash)}`);
-  await waitForTx(provider, txHash);
-  return txHash;
-}
-
-/** Blockfrost lists outputs by address a bit after the tx confirms. */
-async function waitForOutput(address: string, txHash: string, attempts = 60): Promise<void> {
-  for (let i = 0; i < attempts; i++) {
-    const utxos = await provider.fetchAddressUTxOs(address);
-    if (utxos.some((utxo) => utxo.input.txHash === txHash)) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
-  }
-  throw new Error(`Timed out waiting for an output of ${txHash} at ${address}.`);
-}
+  type VoteResult,
+} from "../src/index.ts";
+import { ACCOUNTS, ADA, MINUTE, context, mnemonic, provider, role, signAndSubmit, waitForOutput, type Role } from "./wallets.ts";
 
 const balance = (utxos: UTxO[]) => utxos.reduce((sum, utxo) => sum + lovelaceOf(utxo.output.amount), 0n);
 const hasCollateral = (utxos: UTxO[]) =>
@@ -139,7 +69,7 @@ async function topUp(funder: Role, needs: Array<[Role, bigint]>): Promise<void> 
 async function main(): Promise<void> {
   if (!mnemonic) {
     const words = MeshWallet.brew() as string[];
-    const funder = await role("funder", 0, words);
+    const funder = await role("funder", ACCOUNTS.funder, words);
     console.log("No cardano_mnemonic in contracts/.env. A new Preprod wallet was generated:");
     console.log(`  address:  ${funder.address}`);
     console.log(`  mnemonic: "${words.join(" ")}"`);
@@ -149,12 +79,12 @@ async function main(): Promise<void> {
   }
 
   const words = mnemonic.split(/\s+/);
-  const funder = await role("funder", 0, words);
-  const club = await role("club", 1, words);
-  const advisor = await role("advisor", 2, words);
-  const relayer = await role("relayer", 3, words);
-  const backerA = await role("backer A", 4, words);
-  const backerB = await role("backer B", 5, words);
+  const funder = await role("funder", ACCOUNTS.funder, words);
+  const club = await role("club", ACCOUNTS.club, words);
+  const advisor = await role("advisor", ACCOUNTS.advisor, words);
+  const relayer = await role("relayer", ACCOUNTS.relayer, words);
+  const backerA = await role("backer A", ACCOUNTS.backerA, words);
+  const backerB = await role("backer B", ACCOUNTS.backerB, words);
 
   const funderBalance = balance(await funder.wallet.getUtxos());
   console.log(`Funder ${funder.address} holds ${funderBalance / ADA} tADA.`);
@@ -185,7 +115,7 @@ async function main(): Promise<void> {
   });
   const tokenName = created.tokenName!;
   console.log(`  campaign token: ${tokenName}`);
-  const live = async (): Promise<CampaignUtxo> => findCampaignByToken(provider, tokenName);
+  const live = async (): Promise<CampaignUtxo> => findCampaignByToken(provider, tokenName, keys);
   const createHash = await signAndSubmit("create", created.unsignedTx, [club, advisor]);
   await waitForOutput(escrowAddress(), createHash);
 
@@ -205,11 +135,23 @@ async function main(): Promise<void> {
   console.log(`  another 10 tADA would be refused: "${contributionProblem(full.datum, 10n * ADA)}"`);
 
   console.log(`\n5. Milestone 1 vote passed: club gets ${tada(releaseAmount(full.datum, full.lovelace))} tADA (30% of what was raised)`);
+  // Stand-ins for the vote service's answer; the close tx hashes are made up.
+  const vote = (milestone: number, passed: boolean): VoteResult => ({
+    campaignId,
+    milestoneId: `${campaignId}-m${milestone}`,
+    yesVotes: passed ? 2 : 0,
+    noVotes: passed ? 0 : 2,
+    passed,
+    state: "closed",
+    backerCount: 2,
+    closeTxHash: `${milestone}`.repeat(64),
+  });
   const release = await buildSettlementTx(await context(relayer), {
     campaign: full,
+    vote: vote(1, true),
+    milestoneNumber: 1,
     clubAddress: club.address,
     evidenceHash: "e2e-evidence-fingerprint",
-    vote: { campaignId, milestoneId: "m1", yesVotes: 2, noVotes: 0, passed: true, proofRef: "e2e-midnight-contract", state: "closed" },
   });
   const releaseHash = await signAndSubmit(`release milestone 1 (${release.kind})`, release.unsignedTx, [relayer, advisor]);
   await waitForOutput(escrowAddress(), releaseHash);
@@ -223,10 +165,10 @@ async function main(): Promise<void> {
   }
   const refund = await buildSettlementTx(await context(relayer), {
     campaign,
-    clubAddress: club.address,
-    vote: { campaignId, milestoneId: "m2", yesVotes: 0, noVotes: 2, passed: false, proofRef: "e2e-midnight-contract", state: "closed" },
+    vote: vote(2, false),
+    milestoneNumber: 2,
   });
-  await signAndSubmit(`refund backers (${refund.kind})`, refund.unsignedTx, [relayer, advisor]);
+  await signAndSubmit(`refund backers (${refund.kind}, relayer only)`, refund.unsignedTx, [relayer]);
 
   console.log("\nDone. Every step above is on Preprod.");
 }

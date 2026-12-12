@@ -27,14 +27,18 @@ import {
   datumToCbor,
   datumToData,
   escrowAddress,
+  escrowChain,
+  keyAddress,
   refundAmounts,
   releaseAmount,
   toCampaignUtxo,
   tokenNameFor,
   type CampaignUtxo,
   type EscrowDatum,
+  type Signer,
   type TxContext,
-} from "../src/index.js";
+  type VoteResult,
+} from "../src/index.ts";
 
 const pkh = (digit: string) => digit.repeat(56);
 const addressOf = (keyHash: string) => serializeAddressObj(pubKeyAddress(keyHash), 0);
@@ -135,9 +139,9 @@ async function release(campaign: CampaignUtxo, ref: string): Promise<CampaignUtx
     midnightRef: ref,
   });
   if (!built.datum) return undefined;
-  const paid = releaseAmount(campaign.datum, campaign.lovelace);
+  assert.equal(built.payouts![0].lovelace, releaseAmount(campaign.datum, campaign.lovelace));
   // Output 0 pays the club, output 1 is the escrow.
-  return escrowOutput(built.unsignedTx, 1, built.datum, campaign.lovelace - paid, campaign.tokenName);
+  return escrowOutput(built.unsignedTx, 1, built.datum, built.escrowLovelace!, campaign.tokenName);
 }
 
 /** Campaign with A 30 and B 20 tADA: the 50 tADA goal is met. */
@@ -147,14 +151,20 @@ async function createAndFund(): Promise<CampaignUtxo> {
   return contribute(campaign, backerB, 20n * TADA);
 }
 
-const failedVote = (milestoneId: string) => ({
+const CLOSE_TX = "c".repeat(64);
+
+const failedVote = (milestoneId: string): VoteResult => ({
   campaignId: campaignParams.campaignId,
   milestoneId,
   yesVotes: 0,
   noVotes: 2,
   passed: false,
-  proofRef: "0200abcd",
+  state: "closed",
+  backerCount: 2,
+  closeTxHash: CLOSE_TX,
 });
+
+const passedVote = (milestoneId: string): VoteResult => ({ ...failedVote(milestoneId), yesVotes: 2, noVotes: 0, passed: true });
 
 describe("escrow lifecycle (offline, real validator)", () => {
   it("creates, funds, releases every milestone", async () => {
@@ -217,11 +227,14 @@ describe("escrow lifecycle (offline, real validator)", () => {
     const campaign = (await release(await createAndFund(), "midnight-close-1"))!;
     const settlement = await buildSettlementTx(contextFor(relayer.address), {
       campaign,
-      clubAddress: club.address,
-      vote: { ...failedVote("m2"), state: "closed" },
+      vote: failedVote("compsoc-hackathon-2027-m2"),
+      milestoneNumber: 2,
     });
     assert.equal(settlement.kind, "refund");
-    assert.equal(settlement.midnightRef, "0200abcd:m2");
+    assert.equal(settlement.reason, "vote-failed");
+    assert.equal(settlement.midnightRef, CLOSE_TX);
+    // The evaluator ran the validator with only the relayer's signature.
+    assert.deepEqual(settlement.requiredSigners, [relayer.pkh]);
     // 38 tADA locked, split 30 : 20.
     assert.deepEqual(
       refundAmounts(campaign.datum, campaign.lovelace).map((payout) => payout.lovelace),
@@ -239,10 +252,67 @@ describe("escrow lifecycle (offline, real validator)", () => {
 
     const settlement = await buildSettlementTx(contextFor(relayer.address), {
       campaign,
-      clubAddress: club.address,
       vote: failedVote("m2"),
+      milestoneNumber: 2,
     });
     assert.equal(settlement.kind, "refund");
+    assert.ok(settlement.payouts![1].lovelace > refundAmounts(campaign.datum, campaign.lovelace)[1].lovelace);
+  });
+
+  it("tops up the escrow left after a release to the minimum output", async () => {
+    // Milestone 1 takes 99%. Six staked backers make the datum, and so the minimum output, large.
+    let campaign = await create({ goal: 60n * TADA, tranches: [99, 1], deadlines: [start + 2 * HOUR, start + 3 * HOUR] });
+    for (let i = 0; i < 6; i++) {
+      const backer = serializeAddressObj(pubKeyAddress(pkh((6 + i).toString(16)), pkh("f")), 0);
+      campaign = await contribute(campaign, { address: backer }, 10n * TADA);
+    }
+    const left = campaign.lovelace - releaseAmount(campaign.datum, campaign.lovelace);
+    const next = await release(campaign, "midnight-close-1");
+    assert.ok(next!.lovelace > left, "the escrow output was topped up");
+  });
+
+  it("pays the club key's own address when no club wallet is given", async () => {
+    const campaign = await createAndFund();
+    const built = await buildReleaseTx(contextFor(relayer.address, afterFunding), { campaign, midnightRef: CLOSE_TX });
+    assert.equal(built.payouts![0].address, keyAddress(club.pkh));
+    assert.deepEqual(built.requiredSigners, [relayer.pkh, advisor.pkh]);
+  });
+
+  it("refunds instead of releasing once the milestone deadline has passed", async () => {
+    const campaign = await createAndFund();
+    const late = campaignParams.deadlines[0] + 60_000;
+    const settlement = await buildSettlementTx(contextFor(relayer.address, late), {
+      campaign,
+      vote: passedVote("m1"),
+      milestoneNumber: 1,
+    });
+    assert.equal(settlement.kind, "refund");
+    assert.equal(settlement.reason, "milestone-missed");
+    assert.deepEqual(settlement.requiredSigners, []);
+  });
+
+  it("refuses a vote nobody was registered for", async () => {
+    const campaign = await createAndFund();
+    await assert.rejects(
+      buildSettlementTx(contextFor(relayer.address, afterFunding), {
+        campaign,
+        vote: { ...passedVote("m1"), yesVotes: 0, backerCount: 0 },
+        milestoneNumber: 1,
+      }),
+      /Nobody was registered/
+    );
+  });
+
+  it("refuses a vote that is not closed", async () => {
+    const campaign = await createAndFund();
+    await assert.rejects(
+      buildSettlementTx(contextFor(relayer.address, afterFunding), {
+        campaign,
+        vote: { ...passedVote("m1"), state: "open", closeTxHash: null },
+        milestoneNumber: 1,
+      }),
+      /still open/
+    );
   });
 
   it("lets the club close a campaign nobody backed", async () => {
@@ -341,10 +411,87 @@ describe("escrow lifecycle (offline, real validator)", () => {
     await assert.rejects(
       buildSettlementTx(contextFor(relayer.address, afterFunding), {
         campaign,
-        clubAddress: club.address,
-        vote: { ...failedVote("m2"), yesVotes: 2, noVotes: 0, passed: true },
+        vote: passedVote("m2"),
+        milestoneNumber: 2,
       }),
-      /milestone 1/
+      /waiting on milestone 1/
+    );
+  });
+});
+
+describe("relayer chain adapter (offline)", () => {
+  /** A fetcher that holds only this campaign and the relayer's wallet, so the slug lookup finds one escrow. */
+  async function setup(campaignId: string) {
+    let campaign = await create({ campaignId });
+    campaign = await contribute(campaign, backerA, 30n * TADA);
+    campaign = await contribute(campaign, backerB, 20n * TADA);
+
+    const own = new OfflineFetcher("preprod");
+    const wallet: UTxO[] = [
+      { input: { txHash: "e".repeat(63) + "1", outputIndex: 0 }, output: { address: relayer.address, amount: [{ unit: "lovelace", quantity: "5000000" }] } },
+      { input: { txHash: "e".repeat(63) + "2", outputIndex: 0 }, output: { address: relayer.address, amount: [{ unit: "lovelace", quantity: "1000000000" }] } },
+    ];
+    own.addUTxOs([campaign.utxo, ...wallet]);
+    const signed: string[] = [];
+    const signer = (name: string, address: string): Signer => ({
+      getChangeAddress: async () => address,
+      getUtxos: async () => wallet,
+      signTx: async (tx) => {
+        signed.push(name);
+        return tx;
+      },
+    });
+    const options = {
+      fetcher: own as unknown as IFetcher,
+      submitter: { submitTx: async (tx: string) => resolveTxHash(tx) },
+      relayer: signer("relayer", relayer.address),
+      advisorPkhs: [advisor.pkh],
+      now: () => afterFunding,
+    };
+    return { options, signed, signer };
+  }
+
+  it("refunds with only the relayer key", async () => {
+    const { options, signed } = await setup("chain-refund");
+    const chain = escrowChain(options);
+    const plan = await chain.prepare({ campaignId: "chain-refund", milestoneNumber: 1, vote: { ...failedVote("m1"), campaignId: "chain-refund" } });
+    assert.equal(plan.kind, "refund");
+    assert.deepEqual(signed, [], "prepare signs nothing");
+    await plan.submit();
+    assert.deepEqual(signed, ["relayer"]);
+  });
+
+  it("refuses a release before anything is claimed when no advisor key is set", async () => {
+    const { options } = await setup("chain-no-advisor");
+    const chain = escrowChain(options);
+    await assert.rejects(
+      chain.prepare({ campaignId: "chain-no-advisor", milestoneNumber: 1, vote: { ...passedVote("m1"), campaignId: "chain-no-advisor" } }),
+      /advisor's signature/
+    );
+  });
+
+  it("releases with the advisor key and pays the officer wallet that holds the club key", async () => {
+    const { options, signed, signer } = await setup("chain-release");
+    const chain = escrowChain({ ...options, advisor: signer("advisor", advisor.address) });
+    const plan = await chain.prepare({
+      campaignId: "chain-release",
+      milestoneNumber: 1,
+      vote: { ...passedVote("m1"), campaignId: "chain-release" },
+      evidenceHash: "ab".repeat(32),
+      clubAddresses: ["addr_test1qfake", backerA.address, club.address],
+    });
+    assert.equal(plan.kind, "release");
+    assert.equal(plan.payouts[0].address, club.address);
+    await plan.submit();
+    assert.deepEqual(signed, ["relayer", "advisor"]);
+  });
+
+  it("ignores a campaign that names another relayer", async () => {
+    const { options, signer } = await setup("chain-other-relayer");
+    const chain = escrowChain({ ...options, relayer: signer("relayer", backerB.address) });
+    await assert.rejects(
+      chain.prepare({ campaignId: "chain-other-relayer", milestoneNumber: 1, vote: { ...failedVote("m1"), campaignId: "chain-other-relayer" } }),
+      /No escrow found/
     );
   });
 });

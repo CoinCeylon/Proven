@@ -1,12 +1,14 @@
 // Proven relayer (R1).
 //
-//   pnpm start watch                    # settle every closed vote, checking every RELAYER_INTERVAL_S seconds
-//   pnpm start once                     # one pass, then exit
+//   pnpm start watch                          # settle every closed vote, checking every RELAYER_INTERVAL_S seconds
+//   pnpm start once                           # one pass, then exit
+//   pnpm start open <campaign> <milestone>    # open the vote on Midnight, once the escrow can settle it
 //   pnpm start close <campaign> <milestone>   # close the vote on Midnight now, then settle it
+//   pnpm start check <campaign>               # where the escrow stands (for a milestone left pending)
 //
 // Env (see .env.example): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VOTE_SERVICE_URL, VOTE_ADMIN_TOKEN,
-// RELAYER_CHAIN=dry-run (the only option until the Cardano builders are plugged in).
-import { dryRunChain, supabaseData, voteServiceClient } from './adapters.ts';
+// RELAYER_CHAIN=dry-run|cardano and, for cardano, the CARDANO_* keys.
+import { cardanoChain, dryRunChain, supabaseData, voteServiceClient } from './adapters.ts';
 import { settle, tick, type Deps } from './relayer.ts';
 import type { EscrowChain } from './types.ts';
 
@@ -16,18 +18,29 @@ function need(name: string): string {
   return v;
 }
 
-function chainFromEnv(): EscrowChain {
+const account = (name: string) => Number(process.env[name] ?? 0);
+
+async function chainFromEnv(): Promise<EscrowChain> {
   const kind = process.env['RELAYER_CHAIN'] ?? 'dry-run';
   if (kind === 'dry-run') return dryRunChain();
-  throw new Error(`RELAYER_CHAIN=${kind} is not available yet; only "dry-run" until the Cardano builders land`);
+  if (kind === 'cardano') {
+    return cardanoChain({
+      blockfrostKey: need('CARDANO_BLOCKFROST_KEY'),
+      relayerMnemonic: need('CARDANO_RELAYER_MNEMONIC'),
+      relayerAccount: account('CARDANO_RELAYER_ACCOUNT'),
+      advisorMnemonic: process.env['CARDANO_ADVISOR_MNEMONIC'] || undefined,
+      advisorAccount: account('CARDANO_ADVISOR_ACCOUNT'),
+    });
+  }
+  throw new Error(`RELAYER_CHAIN=${kind} is unknown; use "dry-run" or "cardano"`);
 }
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
-function deps(): Deps {
+async function deps(): Promise<Deps> {
   return {
     votes: voteServiceClient(need('VOTE_SERVICE_URL'), process.env['VOTE_ADMIN_TOKEN']),
-    chain: chainFromEnv(),
+    chain: await chainFromEnv(),
     data: supabaseData(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')),
     log,
   };
@@ -35,7 +48,7 @@ function deps(): Deps {
 
 async function main(args: string[]) {
   const [cmd, campaignId, milestoneId] = args;
-  const d = deps();
+  const d = await deps();
 
   if (cmd === 'once') {
     const results = await tick(d);
@@ -53,15 +66,31 @@ async function main(args: string[]) {
     }
   }
 
-  if (cmd === 'close' && campaignId && milestoneId) {
+  if (cmd === 'check' && campaignId) {
+    log(d.chain.status ? await d.chain.status(campaignId) : `${d.chain.name} cannot read the escrow`);
+    return;
+  }
+
+  if ((cmd === 'open' || cmd === 'close') && campaignId && milestoneId) {
+    const m = await d.data.milestone(campaignId, milestoneId);
+    if (!m) throw new Error(`No milestone ${milestoneId} in campaign ${campaignId}`);
+
+    if (cmd === 'open') {
+      const problem = await d.chain.openVoteProblem?.(campaignId, m.number);
+      if (problem) throw new Error(`Not opening the vote: ${problem}`);
+      const status = await d.votes.open(campaignId, milestoneId);
+      log(`opened ${campaignId}/${milestoneId} for ${status.backerCount} registered backers`);
+      return;
+    }
+
     const status = await d.votes.close(campaignId);
     log(`closed ${campaignId}: ${status.yesVotes} yes / ${status.noVotes} no → ${status.passed ? 'passed' : 'failed'}`);
-    const outcome = await settle(d, { campaignId, milestoneId, number: 0 });
+    const outcome = await settle(d, m);
     log(`${campaignId}/${milestoneId}: ${outcome.kind === 'skipped' ? `skipped (${outcome.reason})` : outcome.kind}`);
     return;
   }
 
-  console.log('Usage: pnpm start watch | once | close <campaign> <milestone>');
+  console.log('Usage: pnpm start watch | once | open <campaign> <milestone> | close <campaign> <milestone> | check <campaign>');
   process.exitCode = 1;
 }
 

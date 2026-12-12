@@ -1,6 +1,7 @@
 import type { Asset, IFetcher, UTxO } from "@meshsdk/core";
-import { ESCROW_POLICY_ID, NETWORK_ID, escrowAddress } from "./blueprint.js";
-import { datumFromCbor, type EscrowDatum } from "./datum.js";
+import { ESCROW_POLICY_ID, NETWORK_ID, escrowAddress } from "./blueprint.ts";
+import { datumFromCbor, milestoneDeadlinePassed, totalRaised, type EscrowDatum } from "./datum.ts";
+import { PROVEN_KEYS, matchesKeys, type CampaignKeys } from "./keys.ts";
 
 /** Escrow UTxO with its decoded datum. */
 export interface CampaignUtxo {
@@ -54,10 +55,14 @@ export async function listCampaigns(fetcher: IFetcher, networkId: number = NETWO
     .filter((campaign): campaign is CampaignUtxo => campaign !== null);
 }
 
-/** The campaign holding this token. Store the token name when the campaign is created. */
+/**
+ * The campaign holding this token. Store the token name when the campaign is
+ * created. Only campaigns that name the trusted keys count.
+ */
 export async function findCampaignByToken(
   fetcher: IFetcher,
   tokenName: string,
+  expected: CampaignKeys = PROVEN_KEYS,
   networkId: number = NETWORK_ID
 ): Promise<CampaignUtxo> {
   // Blockfrost's asset-filtered endpoint lags behind, so filter here.
@@ -65,32 +70,24 @@ export async function findCampaignByToken(
   if (!campaign) {
     throw new Error(`No open campaign holds token ${tokenName}.`);
   }
+  if (!matchesKeys(campaign.datum, expected)) {
+    throw new Error(`The campaign with token ${tokenName} does not use the trusted relayer and advisor keys.`);
+  }
   return campaign;
 }
 
-export interface CampaignKeys {
-  clubPkh?: string;
-  advisorPkh?: string;
-  relayerPkh?: string;
-}
-
 /**
- * Finds a campaign by slug. Only token holders count, and the token needs the
- * club and advisor signatures, so pass their keys. Throws unless one matches.
+ * Finds a campaign by slug. Anyone can mint a campaign with any keys, so only
+ * campaigns that name the trusted relayer and advisor count (PROVEN_KEYS by
+ * default). Throws unless exactly one matches.
  */
 export async function findCampaign(
   fetcher: IFetcher,
   campaignId: string,
-  expected: CampaignKeys = {},
+  expected: CampaignKeys = PROVEN_KEYS,
   networkId: number = NETWORK_ID
 ): Promise<CampaignUtxo> {
-  const matches = (await listCampaigns(fetcher, networkId)).filter(
-    ({ datum }) =>
-      datum.campaignId === campaignId &&
-      (!expected.clubPkh || datum.clubPkh === expected.clubPkh) &&
-      (!expected.advisorPkh || datum.advisorPkh === expected.advisorPkh) &&
-      (!expected.relayerPkh || datum.relayerPkh === expected.relayerPkh)
-  );
+  const matches = await trustedCampaigns(fetcher, campaignId, expected, networkId);
   if (matches.length === 0) {
     throw new Error(`No escrow found for campaign "${campaignId}".`);
   }
@@ -98,6 +95,51 @@ export async function findCampaign(
     throw new Error(`Found ${matches.length} escrows for campaign "${campaignId}". Look it up by token.`);
   }
   return matches[0];
+}
+
+async function trustedCampaigns(
+  fetcher: IFetcher,
+  campaignId: string,
+  expected: CampaignKeys,
+  networkId: number
+): Promise<CampaignUtxo[]> {
+  return (await listCampaigns(fetcher, networkId)).filter(
+    ({ datum }) => datum.campaignId === campaignId && matchesKeys(datum, expected)
+  );
+}
+
+/**
+ * Trusted campaigns with backers that are past their current milestone
+ * deadline. Anyone may refund them. One with no backers needs the club.
+ */
+export async function campaignsDueForRefund(
+  fetcher: IFetcher,
+  expected: CampaignKeys = PROVEN_KEYS,
+  now: number = Date.now(),
+  networkId: number = NETWORK_ID
+): Promise<CampaignUtxo[]> {
+  return (await listCampaigns(fetcher, networkId)).filter(
+    ({ datum }) => matchesKeys(datum, expected) && totalRaised(datum) > 0n && milestoneDeadlinePassed(datum, now)
+  );
+}
+
+export type EscrowStatus =
+  | { open: true; campaign: CampaignUtxo; /** 1-based. */ waitingOn: number }
+  | { open: false };
+
+/** Where a campaign's escrow stands. Not open also covers one never created. */
+export async function escrowStatus(
+  fetcher: IFetcher,
+  campaignId: string,
+  expected: CampaignKeys = PROVEN_KEYS,
+  networkId: number = NETWORK_ID
+): Promise<EscrowStatus> {
+  const matches = await trustedCampaigns(fetcher, campaignId, expected, networkId);
+  if (matches.length === 0) return { open: false };
+  if (matches.length > 1) {
+    throw new Error(`Found ${matches.length} escrows for campaign "${campaignId}".`);
+  }
+  return { open: true, campaign: matches[0], waitingOn: matches[0].datum.currentTranche + 1 };
 }
 
 /** Polls until the tx is on chain. */

@@ -6,6 +6,8 @@
     "esModuleInterop": true,
     "strict": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true
   },

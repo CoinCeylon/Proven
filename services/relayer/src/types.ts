@@ -16,31 +16,44 @@ export interface VoteStatus {
 
 export interface Votes {
   result(campaignId: string): Promise<VoteStatus>;
+  /** Opens the vote on a milestone (organizer action). */
+  open(campaignId: string, milestoneId: string): Promise<VoteStatus>;
   /** Closes the open vote (organizer action) and returns the final status. */
   close(campaignId: string): Promise<VoteStatus>;
 }
 
-export interface ReleaseRequest {
+/** What the Cardano side needs to settle one milestone. */
+export interface SettleRequest {
   campaignId: string;
-  milestoneId: string;
-  /** Goes into the escrow's ReleaseTranche redeemer as `midnight_tx_id`. */
-  midnightTxId: string;
+  /** 1-based, as the app numbers milestones. */
+  milestoneNumber: number;
+  vote: VoteStatus;
+  /** Evidence fingerprint, written to the release metadata. */
+  evidenceHash?: string | null;
+  /** Wallet addresses of the club's officers. The one holding the club key gets paid. */
+  clubAddresses?: string[];
 }
 
-export interface RefundRequest {
-  campaignId: string;
-  milestoneId: string;
-  midnightTxId: string;
+/** A Cardano transaction that is built and checked but not sent. */
+export interface PreparedSettlement {
+  /** A passed vote past its milestone deadline is refunded, so this can differ from the vote. */
+  kind: 'release' | 'refund';
+  summary: string;
+  submit(): Promise<{ txHash: string }>;
 }
 
 /**
- * The Cardano escrow. This is the interface Anjana's Mesh builders (C3) implement.
- * Each call builds, signs (relayer key + club or advisor) and submits one transaction.
+ * The Cardano escrow (contracts/cardano, `escrowChain`). `prepare` sends nothing and throws when
+ * the escrow cannot settle now. A release is signed by the relayer and the advisor, a refund by
+ * the relayer alone.
  */
 export interface EscrowChain {
   readonly name: string;
-  releaseTranche(req: ReleaseRequest): Promise<{ txHash: string }>;
-  refund(req: RefundRequest): Promise<{ txHash: string }>;
+  prepare(req: SettleRequest): Promise<PreparedSettlement>;
+  /** Why a vote on this milestone should not open now, or null. */
+  openVoteProblem?(campaignId: string, milestoneNumber: number): Promise<string | null>;
+  /** Where the escrow stands, in words. */
+  status?(campaignId: string): Promise<string>;
 }
 
 /** A milestone that is open for voting and not yet settled. */
@@ -48,13 +61,20 @@ export interface OpenMilestone {
   campaignId: string;
   milestoneId: string;
   number: number;
+  evidenceHash?: string | null;
+  clubAddresses?: string[];
 }
 
 /** The app's data (Supabase). Settlement is two steps so a crash can never pay twice. */
 export interface AppData {
   openMilestones(): Promise<OpenMilestone[]>;
-  /** Claims the milestone for settlement. False if it was already claimed or is not open. */
-  beginSettlement(m: OpenMilestone, passed: boolean, midnightTxId: string): Promise<boolean>;
+  /** A milestone by id, whatever its status. Null if there is none. */
+  milestone(campaignId: string, milestoneId: string): Promise<OpenMilestone | null>;
+  /**
+   * Claims the milestone for settlement. False if it was already claimed or is not open.
+   * `released` is what the escrow will do: true releases the tranche, false refunds.
+   */
+  beginSettlement(m: OpenMilestone, released: boolean, midnightTxId: string): Promise<boolean>;
   finishSettlement(m: OpenMilestone, cardanoTxHash: string): Promise<void>;
 }
 
