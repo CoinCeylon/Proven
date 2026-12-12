@@ -32,6 +32,9 @@ function rowFor(c: Campaign): CampaignRow {
     released_lkr: INITIAL_AUDIT.releasedLkr,
     audit_office: INITIAL_AUDIT.officeName,
     status_banner: c.statusBanner ?? null,
+    approval: c.approval,
+    advisor_id: c.advisorId ?? null,
+    review_note: c.reviewNote ?? null,
     milestones: [...c.milestones].reverse().map((m) => ({
       campaign_id: c.id,
       id: m.id,

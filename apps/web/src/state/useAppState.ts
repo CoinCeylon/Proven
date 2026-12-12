@@ -34,7 +34,10 @@ export interface CreateCampaignPayload {
   category: CampaignCategory;
   goalLkr: number;
   closesLabel: string;
+  /** Display name; the advisor profile below decides. */
   advisorName: string;
+  /** Profile id of a user with the advisor role. */
+  advisorId: string;
   milestones: { title: string; sharePercent: number; deadlineLabel: string }[];
 }
 
@@ -67,6 +70,8 @@ export interface AppStateContextValue {
   markAllUpdatesRead: () => void;
   submitMilestoneProof: (payload: SubmitMilestonePayload) => boolean;
   toggleAdvisorApproval: (campaignId: string, milestoneId: string) => void;
+  /** The campaign's advisor approves it (it goes live) or rejects it; a reason is required to reject. */
+  reviewCampaign: (campaignId: string, approve: boolean, note: string) => void;
   createCampaign: (payload: CreateCampaignPayload) => string;
 }
 

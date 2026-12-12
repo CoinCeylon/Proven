@@ -121,6 +121,9 @@ const sql =
       released_lkr: c.milestones.filter((m) => m.status === 'released').reduce((s, m) => s + m.amountLkr, 0),
       audit_office: c.id === INITIAL_AUDIT.campaignId ? INITIAL_AUDIT.officeName : 'Student Affairs Office',
       status_banner: c.statusBanner ?? null,
+      approval: c.approval ?? 'live',
+      advisor_id: c.advisorId ?? null,
+      review_note: c.reviewNote ?? null,
       // Keep the mock order: first campaign is the newest.
       created_at: new Date(Date.UTC(2026, 11, 1) - i * 60_000).toISOString(),
     })),

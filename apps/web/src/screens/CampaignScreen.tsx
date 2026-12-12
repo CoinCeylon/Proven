@@ -28,6 +28,7 @@ export function CampaignScreen() {
 
   const club = clubs[campaign.clubId];
   const canEdit = role === 'officer' && currentUser?.clubId === campaign.clubId;
+  const isLive = !campaign.approval || campaign.approval === 'live';
   const releasedCount = campaign.milestones.filter((milestone) => milestone.status === 'released').length;
   const votingCount = campaign.milestones.filter((milestone) => milestone.status === 'voting').length;
 
@@ -65,14 +66,37 @@ export function CampaignScreen() {
             {campaign.userBackedLkr > 0 ? (
               <p className="mt-3 text-sm font-bold text-[var(--periwinkle)]">You backed {formatRs(campaign.userBackedLkr)}</p>
             ) : null}
-            <StickyActionBar>
-              <Link
-                to={`/campaigns/${campaign.id}/back`}
-                className="flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--lime)] px-4 text-center font-extrabold text-[var(--lime-ink)]"
-              >
-                Back this project
-              </Link>
-            </StickyActionBar>
+            {isLive ? (
+              <StickyActionBar>
+                <Link
+                  to={`/campaigns/${campaign.id}/back`}
+                  className="flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--lime)] px-4 text-center font-extrabold text-[var(--lime-ink)]"
+                >
+                  Back this project
+                </Link>
+              </StickyActionBar>
+            ) : (
+              <div role="status" className="mt-4 rounded-xl bg-[var(--surface-2)] p-4 text-sm">
+                {campaign.approval === 'pending' ? (
+                  <>
+                    <p className="font-extrabold">Waiting for advisor approval</p>
+                    <p className="mt-1 text-[var(--muted)]">
+                      {campaign.advisorName} checks the goal, milestones and deadlines. Backers can see it once it is approved.
+                    </p>
+                    {role === 'advisor' ? (
+                      <Link to="/approvals" className="mt-2 inline-flex min-h-11 items-center font-bold text-[var(--lime)] hover:underline">
+                        Review in Approvals
+                      </Link>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <p className="font-extrabold text-[var(--coral)]">Not approved by the advisor</p>
+                    {campaign.reviewNote ? <p className="mt-1 break-words text-[var(--muted)]">“{campaign.reviewNote}”</p> : null}
+                  </>
+                )}
+              </div>
+            )}
 
             <section className="campaign-payment-status hidden lg:block" aria-labelledby="campaign-payment-heading">
               <h3 id="campaign-payment-heading" className="text-base font-extrabold">Milestone payments</h3>

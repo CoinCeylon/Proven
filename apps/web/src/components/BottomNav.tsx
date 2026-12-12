@@ -1,13 +1,19 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
-import { BellIcon, DashboardIcon, DiscoverIcon, VotesIcon, WalletIcon } from './Icons';
+import { advisorEvidenceQueue } from '@/lib/advisorQueue';
+import { BellIcon, CheckIcon, DashboardIcon, DiscoverIcon, VotesIcon, WalletIcon } from './Icons';
 
 interface BottomNavProps {
   showOnMobile?: boolean;
 }
 
 export function BottomNav({ showOnMobile = true }: BottomNavProps) {
-  const { currentUser, unreadCount } = useAppState();
+  const { campaigns, currentUser, role, unreadCount } = useAppState();
+  const isAdvisor = role === 'advisor';
+  const approvalsCount = isAdvisor
+    ? campaigns.filter((c) => c.approval === 'pending').length +
+      advisorEvidenceQueue(campaigns).filter((q) => !q.milestone.advisorSigned).length
+    : 0;
   const { pathname } = useLocation();
   const isBallot = pathname.endsWith('/vote');
   const isProject = pathname.startsWith('/campaigns/') && !isBallot;
@@ -55,17 +61,44 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         )}
       </NavLink>
 
-      <NavLink to="/votes" className={itemClass} data-section-active={isBallot}>
-        {({ isActive }) => (
-          <>
-            <VotesIcon
-              strokeWidth={isActive ? 2.4 : 2}
-              className="md:h-[18px] md:w-[18px]"
-            />
-            <span>Votes</span>
-          </>
-        )}
-      </NavLink>
+      {isAdvisor ? (
+        <NavLink to="/approvals" className={itemClass}>
+          {({ isActive }) => (
+            <>
+              <span className="relative inline-flex">
+                <CheckIcon
+                  strokeWidth={isActive ? 3 : 2.4}
+                  className="md:h-[18px] md:w-[18px]"
+                />
+                {approvalsCount > 0 ? (
+                  <i
+                    aria-hidden="true"
+                    className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--lime)] px-1 text-center text-[10px] font-extrabold not-italic leading-4 text-[var(--lime-ink)]"
+                  >
+                    {approvalsCount}
+                  </i>
+                ) : null}
+              </span>
+              <span>
+                Approvals
+                {approvalsCount > 0 ? <span className="sr-only">, {approvalsCount} waiting</span> : null}
+              </span>
+            </>
+          )}
+        </NavLink>
+      ) : (
+        <NavLink to="/votes" className={itemClass} data-section-active={isBallot}>
+          {({ isActive }) => (
+            <>
+              <VotesIcon
+                strokeWidth={isActive ? 2.4 : 2}
+                className="md:h-[18px] md:w-[18px]"
+              />
+              <span>Votes</span>
+            </>
+          )}
+        </NavLink>
+      )}
 
       <NavLink to="/updates" className={itemClass}>
         {({ isActive }) => (

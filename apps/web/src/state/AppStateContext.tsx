@@ -320,6 +320,38 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     sync((uid) => remote.markAllRead(uid));
   }, [sync]);
 
+  const reviewCampaign = useCallback(
+    (campaignId: string, approve: boolean, note: string) => {
+      const advisorId = currentUser?.id;
+      const target = campaignsRef.current.find((c) => c.id === campaignId);
+      if (role !== 'advisor' || !advisorId || !target || target.approval !== 'pending') return;
+      if (target.advisorId && target.advisorId !== advisorId) return;
+      const reviewNote = note.trim() || undefined;
+      if (!approve && !reviewNote) return;
+      setCampaigns((prev) =>
+        prev.map((c) =>
+          c.id === campaignId ? { ...c, approval: approve ? 'live' : 'rejected', reviewNote } : c,
+        ),
+      );
+      if (approve) {
+        setUpdates((prev) => [
+          {
+            id: `u-live-${Date.now()}`,
+            kind: 'New',
+            timeAgo: 'Just now',
+            title: `New ${target.clubName} project`,
+            subtitle: `${target.title} · Rs ${target.goalLkr.toLocaleString('en-US')}`,
+            unread: true,
+            href: `/campaigns/${campaignId}`,
+          },
+          ...prev,
+        ]);
+      }
+      sync((uid) => remote.reviewCampaign(campaignId, uid, approve, reviewNote ?? ''));
+    },
+    [currentUser?.id, role, sync],
+  );
+
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
       if (role !== 'advisor') return;
@@ -420,6 +452,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const club = clubs[clubId] ?? clubs.compsoc;
 
       const milestoneAmounts = allocateMilestoneFunds(payload.goalLkr, payload.milestones);
+      const advisor = users.find((u) => u.id === payload.advisorId && u.role === 'advisor');
       const newCampaign: Campaign = {
         id,
         title: payload.title,
@@ -429,7 +462,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         category: payload.category,
         closesLabel: payload.closesLabel,
         escrowAddress: `addr_test1wqproven8${id.slice(0, 12)}`,
-        advisorName: payload.advisorName,
+        advisorName: advisor?.name ?? payload.advisorName,
+        advisorId: advisor?.id,
+        approval: 'pending',
         raisedLkr: 0,
         goalLkr: payload.goalLkr,
         backersCount: 0,
@@ -448,28 +483,30 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         })),
       };
 
+      // Backers see it (and the "new project" update) once the advisor approves it.
       setCampaigns((prev) => [newCampaign, ...prev]);
-      setUpdates((prev) => [
-        {
-          id: `u-create-${Date.now()}`,
-          kind: 'New',
-          timeAgo: 'Just now',
-          title: `New ${club.name} project`,
-          subtitle: `${payload.title} · Rs ${payload.goalLkr.toLocaleString('en-US')}`,
-          unread: true,
-          href: `/campaigns/${id}`,
-        },
-        ...prev,
-      ]);
       sync(() => remote.createCampaign({ ...payload, id, clubId: club.id }));
       return id;
     },
-    [clubs, currentUser?.clubId, sync],
+    [clubs, currentUser?.clubId, sync, users],
+  );
+
+  // A campaign that is not live is only shown to its club's officers and its advisor.
+  const visibleCampaigns = useMemo(
+    () =>
+      campaigns.filter(
+        (c) =>
+          !c.approval ||
+          c.approval === 'live' ||
+          (role === 'officer' && c.clubId === (currentUser?.clubId ?? 'compsoc')) ||
+          (role === 'advisor' && (!c.advisorId || c.advisorId === currentUser?.id)),
+      ),
+    [campaigns, currentUser?.clubId, currentUser?.id, role],
   );
 
   const value = useMemo<AppStateContextValue>(
     () => ({
-      campaigns,
+      campaigns: visibleCampaigns,
       clubs,
       updates,
       audit,
@@ -491,10 +528,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       markAllUpdatesRead,
       submitMilestoneProof,
       toggleAdvisorApproval,
+      reviewCampaign,
       createCampaign,
     }),
     [
-      campaigns,
+      visibleCampaigns,
       clubs,
       updates,
       audit,
@@ -516,6 +554,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       markAllUpdatesRead,
       submitMilestoneProof,
       toggleAdvisorApproval,
+      reviewCampaign,
       createCampaign,
     ],
   );
