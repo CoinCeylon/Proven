@@ -13,8 +13,13 @@ import {
   datumFromCbor,
   datumToCbor,
   fundingClosed,
+  keyAddress,
   leftToGoal,
-  milestoneIndexFromId,
+  matchesKeys,
+  MAX_BACKERS,
+  milestoneDeadlinePassed,
+  openVoteProblem,
+  PROVEN_KEYS,
   refundAmounts,
   refundRedeemer,
   releaseAmount,
@@ -22,7 +27,7 @@ import {
   tokenNameFor,
   totalRaised,
   type EscrowDatum,
-} from "../src/index.js";
+} from "../src/index.ts";
 
 const pkh = (digit: string) => digit.repeat(56);
 const enterprise = (keyHash: string) => serializeAddressObj(pubKeyAddress(keyHash), 0);
@@ -148,9 +153,38 @@ describe("escrow rules", () => {
     assert.match(campaignProblem(fixture) ?? "", /no backers/);
   });
 
-  it("maps vote-service milestone ids to escrow indexes", () => {
-    assert.equal(milestoneIndexFromId("m1"), 0);
-    assert.equal(milestoneIndexFromId("m3"), 2);
-    assert.throws(() => milestoneIndexFromId("venue"));
+  it("stops new backers once the backer list is full", () => {
+    const many = Array.from({ length: MAX_BACKERS }, (_, i) => ({
+      address: enterprise((i + 1).toString(16).padStart(56, "0")),
+      lovelace: 2n * TADA,
+    }));
+    const full = { ...fresh, backers: many };
+    assert.match(contributionProblem(full, 10n * TADA, 0) ?? "", /already has 40 backers/);
+    assert.match(contributionProblem(full, 10n * TADA, 0, backerA) ?? "", /already has 40 backers/);
+    // A backer already on the list may add more.
+    assert.equal(contributionProblem(full, 10n * TADA, 0, many[0].address), null);
+    assert.equal(contributionProblem({ ...full, backers: many.slice(1) }, 10n * TADA, 0, backerA), null);
+  });
+
+  it("opens a vote only when the escrow can settle it", () => {
+    // fixture: milestone 2, goal met, deadline 3_000_000.
+    assert.equal(openVoteProblem(fixture, 2, 2_500_000), null);
+    assert.match(openVoteProblem(fixture, 1, 2_500_000) ?? "", /waiting on milestone 2/);
+    assert.match(openVoteProblem(fixture, 2, 3_001_000) ?? "", /deadline has passed/);
+    assert.equal(milestoneDeadlinePassed(fixture, 3_001_000), true);
+    assert.equal(milestoneDeadlinePassed(fixture, 3_000_000), false);
+    const halfFunded = { ...fixture, currentTranche: 0, backers: [{ address: backerA, lovelace: 50n * TADA }] };
+    assert.match(openVoteProblem(halfFunded, 1, 1_000_000) ?? "", /Funding is still open/);
+    assert.equal(openVoteProblem(halfFunded, 1, 1_600_000), null);
+    assert.match(openVoteProblem({ ...fixture, currentTranche: 0, backers: [] }, 1, 1_600_000) ?? "", /Nobody/);
+  });
+
+  it("trusts only campaigns with the team relayer and an approved advisor", () => {
+    assert.equal(matchesKeys(fixture, {}), true);
+    assert.equal(matchesKeys(fixture, PROVEN_KEYS), false);
+    const trusted = { ...fixture, relayerPkh: PROVEN_KEYS.relayerPkh!, advisorPkh: PROVEN_KEYS.advisorPkhs![0] };
+    assert.equal(matchesKeys(trusted, PROVEN_KEYS), true);
+    assert.equal(matchesKeys({ ...trusted, advisorPkh: pkh("2") }, PROVEN_KEYS), false);
+    assert.equal(keyAddress(pkh("4")), backerA);
   });
 });
