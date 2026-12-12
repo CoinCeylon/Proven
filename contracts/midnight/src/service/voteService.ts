@@ -39,6 +39,8 @@ type Stored = {
   organizerKey: string;
   campaigns: Record<string, string>;
   votes?: Record<string, VoteRecord>;
+  /** Commitments registered per campaign, so backing twice from one browser counts once. */
+  backers?: Record<string, string[]>;
 };
 
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
@@ -128,7 +130,14 @@ export class VoteService {
 
   registerBacker(campaignId: string, commitment: Uint8Array) {
     return this.serial(async () => {
+      // The contract counts every insert, and the 60% rule is out of all registered backers.
+      // A second registration of the same key could never vote, so it would count as a "no".
+      const known = this.stored.backers?.[campaignId] ?? [];
+      const key = hex(commitment);
+      if (known.includes(key)) return this.status(campaignId);
       await this.call(campaignId, 'organizer', 'registerBacker', [commitment]);
+      this.stored.backers = { ...this.stored.backers, [campaignId]: [...known, key] };
+      this.save();
       return this.status(campaignId);
     });
   }
