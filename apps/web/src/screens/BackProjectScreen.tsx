@@ -17,9 +17,13 @@ export function BackProjectScreen() {
   const { campaigns } = useAppState();
   const campaign = campaigns.find((item) => item.id === id);
 
-  return campaign
-    ? <BackingForm key={campaign.id} campaign={campaign} />
-    : <RouteMessage title="Campaign unavailable" message="This backing link does not match a campaign." />;
+  if (!campaign) {
+    return <RouteMessage title="Campaign unavailable" message="This backing link does not match a campaign." />;
+  }
+  if (campaign.approval && campaign.approval !== 'live') {
+    return <RouteMessage title="Not open for backing" message="This campaign is waiting for its staff advisor's approval." />;
+  }
+  return <BackingForm key={campaign.id} campaign={campaign} />;
 }
 
 function BackingForm({ campaign }: { campaign: Campaign }) {

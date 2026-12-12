@@ -26,7 +26,8 @@ const labelClass = 'min-w-0 text-sm font-semibold text-[var(--muted)]';
 
 export function CreateCampaignScreen() {
   const navigate = useNavigate();
-  const { createCampaign } = useAppState();
+  const { createCampaign, availableUsers } = useAppState();
+  const advisors = availableUsers.filter((u) => u.role === 'advisor');
   const nextMilestoneId = useRef(4);
   const [goal, setGoal] = useState('250000');
   const [closeDate, setCloseDate] = useState('2027-01-30');
@@ -66,10 +67,10 @@ export function CreateCampaignScreen() {
     const form = event.currentTarget;
     const data = new FormData(form);
     const projectTitle = String(data.get('title')).trim();
-    const advisorName = String(data.get('advisor')).trim();
+    const advisor = advisors.find((u) => u.id === String(data.get('advisor')));
 
-    if (!projectTitle || !advisorName) {
-      const input = form.elements.namedItem(projectTitle ? 'advisor' : 'title') as HTMLInputElement;
+    if (!projectTitle || !advisor) {
+      const input = form.elements.namedItem(projectTitle ? 'advisor' : 'title') as HTMLInputElement | HTMLSelectElement;
       input.value = '';
       input.reportValidity();
       return;
@@ -87,7 +88,8 @@ export function CreateCampaignScreen() {
       category: data.get('category') as CampaignCategory,
       goalLkr,
       closesLabel: `Closes ${formatCampaignDate(closeDate)}`,
-      advisorName,
+      advisorName: advisor.name,
+      advisorId: advisor.id,
       milestones: milestones.map((item) => ({
         title: item.title.trim(),
         sharePercent: Number(item.sharePercent),
@@ -150,7 +152,14 @@ export function CreateCampaignScreen() {
               </label>
               <label className={labelClass}>
                 Staff advisor
-                <input name="advisor" defaultValue="Dr. Roshan Fernando" required pattern={'.*\\S.*'} className={fieldClass} />
+                <select name="advisor" required defaultValue={advisors[0]?.id ?? ''} className={fieldClass}>
+                  {advisors.length === 0 ? <option value="">No approved advisors</option> : null}
+                  {advisors.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label className={labelClass}>
                 Funding closes
@@ -257,14 +266,16 @@ export function CreateCampaignScreen() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-sm text-[var(--muted)]">The advisor reviews evidence before a vote can open.</p>
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            The advisor approves the campaign before backers can see it, and reviews evidence before a vote can open.
+          </p>
           <StickyActionBar>
             <button
               type="submit"
               form="create-campaign-form"
               className="flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-xl bg-[var(--lime)] px-4 font-extrabold text-[var(--lime-ink)]"
             >
-              Publish campaign
+              Send to advisor
             </button>
           </StickyActionBar>
         </aside>

@@ -83,7 +83,15 @@ export interface Campaign {
   userBackedLkr: number;
   milestones: Milestone[];
   statusBanner?: string;
+  /** A new campaign waits for its advisor. Missing means live. */
+  approval?: CampaignApproval;
+  /** Profile id of the staff advisor who approves the campaign. */
+  advisorId?: string;
+  /** The advisor's note, required when rejecting. */
+  reviewNote?: string;
 }
+
+export type CampaignApproval = 'pending' | 'live' | 'rejected';
 
 export interface PastProject {
   id: string;

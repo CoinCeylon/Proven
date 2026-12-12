@@ -102,6 +102,9 @@ export interface CampaignRow {
   released_lkr: number;
   audit_office: string;
   status_banner: string | null;
+  approval?: Campaign['approval'];
+  advisor_id?: string | null;
+  review_note?: string | null;
   milestones: MilestoneRow[];
 }
 
@@ -194,6 +197,9 @@ export function toCampaign(r: CampaignRow, myBackings: BackingRow[], myVotes: Vo
     backersCount: r.backers_count,
     userBackedLkr,
     statusBanner: r.status_banner ?? undefined,
+    approval: r.approval ?? 'live',
+    advisorId: r.advisor_id ?? undefined,
+    reviewNote: r.review_note ?? undefined,
     milestones: [...r.milestones]
       .sort((a, b) => a.number - b.number)
       .map((m) => toMilestone(m, myVotes.find((v) => v.campaign_id === r.id && v.milestone_id === m.id))),
@@ -385,6 +391,8 @@ export const remote = {
       p_voting_days: votingDays,
     }),
   createCampaign: (p: Record<string, unknown>) => call('create_campaign', { p }),
+  reviewCampaign: (campaignId: string, advisorId: string, approve: boolean, note: string) =>
+    call('review_campaign', { p_campaign: campaignId, p_advisor: advisorId, p_approve: approve, p_note: note }),
   /** Returns the profile id to use (an existing one if the email is known). */
   upsertProfile: async (u: UserAccount): Promise<string> => {
     const { data, error } = await db().rpc('upsert_profile', { p: u });

@@ -242,12 +242,51 @@ describe('Proven Web Application', () => {
       'Robotics Lab Expansion',
     );
     await user.click(
-      screen.getByRole('button', { name: /publish campaign/i }),
+      screen.getByRole('button', { name: /send to advisor/i }),
     );
 
     expect(
       await screen.findByRole('heading', { name: 'Robotics Lab Expansion' }),
     ).toBeInTheDocument();
+    expect(screen.getByText('Waiting for advisor approval')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back this project' })).not.toBeInTheDocument();
+
+    // The advisor approves it in the Approvals tab, and then it can be backed.
+    await user.click(screen.getByRole('button', { name: /account menu/i }));
+    await user.click(screen.getByRole('button', { name: 'Staff Advisor' }));
+    await user.click(screen.getAllByRole('link', { name: /approvals/i })[0]);
+    const card = screen.getByRole('link', { name: 'Robotics Lab Expansion' }).closest('li')!;
+    await user.click(within(card).getByRole('button', { name: 'Approve and publish' }));
+    expect(screen.queryByRole('link', { name: 'Robotics Lab Expansion' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /account menu/i }));
+    await user.click(screen.getByRole('button', { name: 'Backer' }));
+    await user.click(screen.getByRole('link', { name: 'Discover' }));
+    await user.click(screen.getByRole('link', { name: /robotics lab expansion/i }));
+    expect(screen.getByRole('link', { name: 'Back this project' })).toBeInTheDocument();
+  });
+
+  it('hides a campaign waiting for its advisor from backers', () => {
+    renderAt('/');
+    expect(screen.queryByText('Code Camp for Rural Schools')).not.toBeInTheDocument();
+  });
+
+  it('lets the advisor reject a campaign only with a reason', async () => {
+    const user = userEvent.setup();
+    renderAt('/signin', '/approvals');
+    await user.click(screen.getByRole('button', { name: /roshan fernando/i }));
+    await user.click(screen.getByRole('link', { name: 'Open test destination' }));
+    expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
+
+    const card = screen.getByRole('link', { name: 'Code Camp for Rural Schools' }).closest('li')!;
+    await user.click(within(card).getByRole('button', { name: 'Reject…' }));
+    await user.click(within(card).getByRole('button', { name: 'Reject campaign' }));
+    expect(screen.getByRole('link', { name: 'Code Camp for Rural Schools' })).toBeInTheDocument();
+
+    await user.type(within(card).getByLabelText('Reason for the club'), 'Add a quote for the laptops.');
+    await user.click(within(card).getByRole('button', { name: 'Reject campaign' }));
+    expect(screen.getByText('No campaigns waiting for you.')).toBeInTheDocument();
+    expect(screen.getByText('“Add a quote for the laptops.”')).toBeInTheDocument();
   });
   it('balances milestone shares and reconciles displayed payments to the funding goal', async () => {
     const user = userEvent.setup();
@@ -266,13 +305,13 @@ describe('Proven Web Application', () => {
     const share = within(screen.getByRole('group', { name: 'Milestone 1' })).getByRole('spinbutton', { name: 'Share (%)' });
     await user.clear(share);
     await user.type(share, '29');
-    await user.click(screen.getByRole('button', { name: 'Publish campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Send to advisor' }));
     expect(screen.getByRole('status')).toHaveTextContent('1% left to allocate');
     expect(share).toHaveFocus();
 
     await user.clear(share);
     await user.type(share, '30');
-    await user.click(screen.getByRole('button', { name: 'Publish campaign' }));
+    await user.click(screen.getByRole('button', { name: 'Send to advisor' }));
     expect(await screen.findByRole('heading', { name: 'Campus workshop' })).toBeInTheDocument();
     expect(screen.getAllByText('Rs 3,000')).toHaveLength(2);
     expect(screen.getByText('Rs 4,001')).toBeInTheDocument();
