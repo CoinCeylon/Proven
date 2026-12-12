@@ -59,6 +59,12 @@ describe('Vote service (local)', () => {
     expect(r.data['backerCount']).toBe(3);
   });
 
+  it('counts a backer who registers twice only once', async () => {
+    const r = await api('POST', `/campaigns/${cid}/backers`, { secretKey: backers[0] });
+    expect(r.status).toBe(200);
+    expect(r.data['backerCount']).toBe(3);
+  });
+
   it('rejects a vote before the vote is open', async () => {
     const r = await api('POST', `/campaigns/${cid}/milestones/${mid}/vote`, { secretKey: backers[0], choice: 'approve' });
     expect(r.status).toBe(409);
