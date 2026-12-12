@@ -16,10 +16,16 @@ import {
   stringToHex,
   type PlutusData,
 } from "@meshsdk/core";
-import { NETWORK_ID } from "./blueprint.js";
+import { NETWORK_ID } from "./blueprint.ts";
 
 /** Same as min_contribution in escrow.ak. */
 export const MIN_CONTRIBUTION = 10_000_000n;
+
+/** Same as max_backers in escrow.ak: a refund pays them all in one transaction. */
+export const MAX_BACKERS = 40;
+
+/** Builders treat a time as passed one second after it, so the tx can start after it. */
+const SLOT_MARGIN_MS = 1_000;
 
 export interface Backer {
   /** Refund address. */
@@ -180,11 +186,23 @@ export function fundingClosed(datum: EscrowDatum, now: number = Date.now()): boo
   return leftToGoal(datum) === 0n || now >= datum.fundingDeadline;
 }
 
-/** Why a contribution is not possible now, or null. */
-export function contributionProblem(datum: EscrowDatum, lovelace: bigint, now: number = Date.now()): string | null {
+/**
+ * Why a contribution is not possible now, or null. Pass the backer's address
+ * to allow a repeat backer once the backer list is full.
+ */
+export function contributionProblem(
+  datum: EscrowDatum,
+  lovelace: bigint,
+  now: number = Date.now(),
+  backerAddress?: string
+): string | null {
   const left = leftToGoal(datum);
   if (left === 0n) return "The campaign has reached its goal.";
   if (now >= datum.fundingDeadline) return "The funding period has ended.";
+  const isRepeat = backerAddress !== undefined && datum.backers.some((backer) => backer.address === backerAddress);
+  if (datum.backers.length >= MAX_BACKERS && !isRepeat) {
+    return `This campaign already has ${MAX_BACKERS} backers, the most one escrow can refund. Only they can add more.`;
+  }
   if (lovelace <= 0n) return "Give a positive amount.";
   if (lovelace > left) return `Only ${tadaText(left)} tADA is left to reach the goal.`;
   // The last backer may give less than the minimum to fill the goal.
@@ -195,6 +213,31 @@ export function contributionProblem(datum: EscrowDatum, lovelace: bigint, now: n
 }
 
 const tadaText = (lovelace: bigint) => (Number(lovelace) / 1_000_000).toString();
+
+/** True once the current milestone's deadline has passed. Anyone may then refund. */
+export function milestoneDeadlinePassed(datum: EscrowDatum, now: number = Date.now()): boolean {
+  const deadline = datum.deadlines[datum.currentTranche];
+  return deadline !== undefined && now >= deadline + SLOT_MARGIN_MS;
+}
+
+/**
+ * Why a Midnight vote on milestone `milestoneNumber` (1-based) should not open
+ * now, or null. A vote only counts once funding has closed, because a release
+ * is refused before that.
+ */
+export function openVoteProblem(datum: EscrowDatum, milestoneNumber: number, now: number = Date.now()): string | null {
+  if (milestoneNumber !== datum.currentTranche + 1) {
+    return `The escrow is waiting on milestone ${datum.currentTranche + 1}, not ${milestoneNumber}.`;
+  }
+  if (totalRaised(datum) === 0n) return "Nobody backed this campaign.";
+  if (!fundingClosed(datum, now)) {
+    return "Funding is still open. Open the vote once the goal is reached or the funding deadline passes.";
+  }
+  if (milestoneDeadlinePassed(datum, now)) {
+    return `Milestone ${milestoneNumber}'s deadline has passed. The backers are refunded instead.`;
+  }
+  return null;
+}
 
 /** Merge into the backer's entry or append. */
 export function addBacker(backers: Backer[], address: string, lovelace: bigint): Backer[] {

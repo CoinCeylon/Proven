@@ -7,7 +7,7 @@ import {
   type IFetcher,
   type UTxO,
 } from "@meshsdk/core";
-import { ESCROW_POLICY_ID, ESCROW_SCRIPT_CBOR, escrowAddress } from "./blueprint.js";
+import { ESCROW_POLICY_ID, ESCROW_SCRIPT_CBOR, escrowAddress } from "./blueprint.ts";
 import {
   afterContribution,
   afterRelease,
@@ -26,8 +26,10 @@ import {
   tokenNameFor,
   totalRaised,
   type EscrowDatum,
-} from "./datum.js";
-import { campaignUnit, withLovelace, type CampaignUtxo } from "./query.js";
+  type Payout,
+} from "./datum.ts";
+import { keyAddress } from "./keys.ts";
+import { campaignUnit, withLovelace, type CampaignUtxo } from "./query.ts";
 
 /** Creation deposit, covers the minimum UTxO. */
 export const DEFAULT_DEPOSIT = 3_000_000n;
@@ -59,6 +61,12 @@ export interface BuiltTx {
   datum?: EscrowDatum;
   /** Campaign token name. Set by create: store it to find the campaign later. */
   tokenName?: string;
+  /** What the tx pays out of the escrow, after any top-up to the ledger minimum. */
+  payouts?: Payout[];
+  /** Lovelace left in the escrow, if it stays open. */
+  escrowLovelace?: bigint;
+  /** Key hashes that must sign besides the building wallet. */
+  requiredSigners?: string[];
 }
 
 function newBuilder(ctx: TxContext): MeshTxBuilder {
@@ -109,13 +117,15 @@ function paymentKeyHash(address: string): string {
 /**
  * Pays at least the ledger's minimum for the output. A tiny release or refund
  * is topped up from the building wallet; the validator accepts paying more.
+ * Adds the payout to `payouts`.
  */
-function payAtLeast(builder: MeshTxBuilder, address: string, lovelace: bigint): MeshTxBuilder {
+function payAtLeast(builder: MeshTxBuilder, address: string, lovelace: bigint, payouts: Payout[]): MeshTxBuilder {
   const minimum = builder.calculateMinLovelaceForOutput({
     address,
     amount: [{ unit: "lovelace", quantity: lovelace.toString() }],
   });
   const paid = lovelace > minimum ? lovelace : minimum;
+  payouts.push({ address, lovelace: paid });
   return builder.txOut(address, [{ unit: "lovelace", quantity: paid.toString() }]);
 }
 
@@ -234,7 +244,7 @@ export async function buildContributeTx(ctx: TxContext, params: ContributeParams
   const { datum } = campaign;
   const now = ctx.now ?? Date.now();
 
-  const problem = contributionProblem(datum, lovelace, now);
+  const problem = contributionProblem(datum, lovelace, now, backerAddress);
   if (problem) {
     throw new Error(problem);
   }
@@ -252,26 +262,33 @@ export async function buildContributeTx(ctx: TxContext, params: ContributeParams
     .selectUtxosFrom(fundingUtxos(ctx))
     .complete();
 
-  return { unsignedTx, datum: next };
+  return { unsignedTx, datum: next, escrowLovelace: campaign.lovelace + lovelace };
 }
 
 // Release
 
 export interface ReleaseParams {
   campaign: CampaignUtxo;
-  /** Must match clubPkh. */
-  clubAddress: string;
-  /** Midnight close tx id, or contract address + milestone. */
+  /**
+   * Club wallet address; its key must be clubPkh. Defaults to the club key's
+   * address with no stake part, which some wallets do not show.
+   */
+  clubAddress?: string;
+  /** Hash of the Midnight transaction that closed the vote. */
   midnightRef: string;
   /** Evidence hash, written to metadata. */
   evidenceHash?: string;
 }
 
-/** Pays the current milestone to the club once funding has closed (goal reached or deadline passed). The last one closes the escrow. Relayer and advisor sign. */
+/**
+ * Pays the current milestone to the club once funding has closed (goal reached
+ * or deadline passed). The last one closes the escrow. Relayer and advisor sign.
+ */
 export async function buildReleaseTx(ctx: TxContext, params: ReleaseParams): Promise<BuiltTx> {
-  const { campaign, clubAddress, midnightRef, evidenceHash } = params;
+  const { campaign, midnightRef, evidenceHash } = params;
   const { datum } = campaign;
   const now = ctx.now ?? Date.now();
+  const clubAddress = params.clubAddress ?? keyAddress(datum.clubPkh);
 
   if (!midnightRef) {
     throw new Error("A release needs the Midnight vote reference.");
@@ -295,15 +312,26 @@ export async function buildReleaseTx(ctx: TxContext, params: ReleaseParams): Pro
     // Must start after the funding deadline.
     builder = builder.invalidBefore(slotOf(ctx, datum.fundingDeadline) + 1);
   }
-  builder = payAtLeast(builder, clubAddress, amount);
+  const payouts: Payout[] = [];
+  builder = payAtLeast(builder, clubAddress, amount, payouts);
 
   let next: EscrowDatum | undefined;
+  let escrowLovelace: bigint | undefined;
   if (isFinalTranche(datum)) {
     builder = burnToken(builder, campaign);
   } else {
     next = afterRelease(datum);
+    // The escrow output grows with the backer list. If what is left is below
+    // the ledger minimum, the building wallet tops it up.
+    const rest = withLovelace(campaign.utxo.output.amount, campaign.lovelace - amount);
+    const minimum = builder.calculateMinLovelaceForOutput({
+      address: escrowAddress(),
+      amount: rest,
+      datum: { type: "Inline", data: { type: "JSON", content: datumToData(next) } },
+    });
+    escrowLovelace = campaign.lovelace - amount > minimum ? campaign.lovelace - amount : minimum;
     builder = builder
-      .txOut(escrowAddress(), withLovelace(campaign.utxo.output.amount, campaign.lovelace - amount))
+      .txOut(escrowAddress(), withLovelace(campaign.utxo.output.amount, escrowLovelace))
       .txOutInlineDatumValue(datumToData(next), "JSON");
   }
 
@@ -323,13 +351,19 @@ export async function buildReleaseTx(ctx: TxContext, params: ReleaseParams): Pro
     .selectUtxosFrom(fundingUtxos(ctx))
     .complete();
 
-  return { unsignedTx, datum: next };
+  return {
+    unsignedTx,
+    datum: next,
+    payouts,
+    escrowLovelace,
+    requiredSigners: [datum.relayerPkh, datum.advisorPkh],
+  };
 }
 
 // Refund
 
 export type RefundReason =
-  /** Relayer and advisor sign. */
+  /** The relayer signs. */
   | "vote-failed"
   /** Anyone, after the deadline. */
   | "milestone-missed";
@@ -349,21 +383,26 @@ export async function buildRefundTx(ctx: TxContext, params: RefundParams): Promi
   const now = ctx.now ?? Date.now();
 
   let builder = burnToken(spendEscrow(ctx, campaign, refundRedeemer(midnightRef)), campaign);
+  const payouts: Payout[] = [];
+  const requiredSigners: string[] = [];
 
   if (totalRaised(datum) === 0n) {
     if (!clubAddress || paymentKeyHash(clubAddress) !== datum.clubPkh) {
       throw new Error("Nobody backed this campaign: pass the club address to return its deposit.");
     }
+    payouts.push({ address: clubAddress, lovelace: campaign.lovelace });
+    requiredSigners.push(datum.clubPkh);
     builder = builder
       .txOut(clubAddress, [{ unit: "lovelace", quantity: campaign.lovelace.toString() }])
       .requiredSignerHash(datum.clubPkh);
   } else {
     for (const payout of refundAmounts(datum, campaign.lovelace)) {
-      builder = payAtLeast(builder, payout.address, payout.lovelace);
+      builder = payAtLeast(builder, payout.address, payout.lovelace, payouts);
     }
 
     if (reason === "vote-failed") {
-      builder = builder.requiredSignerHash(datum.relayerPkh).requiredSignerHash(datum.advisorPkh);
+      requiredSigners.push(datum.relayerPkh);
+      builder = builder.requiredSignerHash(datum.relayerPkh);
     } else {
       const deadline = datum.deadlines[datum.currentTranche];
       if (deadline === undefined) {
@@ -390,7 +429,7 @@ export async function buildRefundTx(ctx: TxContext, params: RefundParams): Promi
     .selectUtxosFrom(fundingUtxos(ctx))
     .complete();
 
-  return { unsignedTx };
+  return { unsignedTx, payouts, requiredSigners };
 }
 
 function burnToken(builder: MeshTxBuilder, campaign: CampaignUtxo): MeshTxBuilder {
