@@ -66,6 +66,17 @@ everyone without a session. Every admin change is written to `admin_actions`, wh
 Admins cannot move money, approve campaigns or see votes. The advisor list itself lives on Cardano (the
 advisor registry); the `registry_state` table is the relayer's copy of it, for display.
 
+## Advisor requests
+
+Anyone signed in can ask to become a staff advisor from their profile page (`request_advisor`: name, email,
+and position and faculty; the wallet comes from the profile). One request per person stays open at a time.
+In the admin console, **Advisors** lists the requests with those details. An admin approves with a club or
+rejects with a note (`admin_review_advisor_request`). Approving gives the profile the advisor role and copies
+the name and email onto it (the email only if no one else uses it). Getting into the on-chain advisor registry
+is a separate step with admin wallet signatures. Like the other app functions, `request_advisor` trusts the
+profile id the app sends, so a request only asks; the decision needs an admin session.
+Migration: `20261214130000_advisor_requests.sql`.
+
 ## Backings paid from a wallet
 
 `back_campaign` takes an optional `p_tx_hash`, and `backings.tx_hash` keeps it. The web app sends it when

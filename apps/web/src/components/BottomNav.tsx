@@ -161,7 +161,7 @@ function AdminTab({ className }: { className: (state: { isActive: boolean }) => 
 
 const ADMIN_MENU = [
   { to: "/admin", label: "Overview", end: true, Icon: DashboardIcon },
-  { to: "/admin/people", label: "Members", end: false, Icon: UserIcon },
+  { to: '/admin/advisors', label: 'Advisors', end: false, Icon: UserIcon },
   { to: "/admin/activity", label: "Activity", end: false, Icon: BellIcon },
 ];
 

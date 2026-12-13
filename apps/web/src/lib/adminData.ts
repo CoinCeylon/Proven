@@ -1,9 +1,9 @@
 // Data and actions for the admin console (/admin), the advisor wallet card and /advisors.
 //
-// With Supabase configured, admins sign in with email and password on their own client (its own
-// stored session), and every change goes through an admin database function that checks the
-// signed-in user. Without Supabase, the console runs on src/data/adminMockData.ts and changes stay
-// in this browser tab.
+// With Supabase configured, an admin signs a message with their wallet; the relayer checks it and the
+// browser then sends a session secret with every call (see adminDb). Each change goes through an admin
+// database function that checks that session. Without Supabase, the console runs on
+// src/data/adminMockData.ts and changes stay in this browser tab.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { mockAdminSnapshot } from '@/data/adminMockData';
@@ -97,6 +97,19 @@ export interface PersonView {
   isDemo: boolean;
 }
 
+export interface AdvisorRequestView {
+  id: string;
+  profileId: string;
+  name: string;
+  email: string;
+  affiliation: string;
+  walletAddress: string;
+  state: 'pending' | 'approved' | 'rejected';
+  note: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
 export interface PipelineMilestone {
   campaignId: string;
   campaignTitle: string;
@@ -124,6 +137,7 @@ export interface AdminSnapshot {
   requests: OpsRequestView[];
   relayer: RelayerStatusView | null;
   actions: AdminActionView[];
+  advisorRequests: AdvisorRequestView[];
   pipeline: PipelineMilestone[];
 }
 
@@ -220,7 +234,7 @@ export function adminAlerts(data: AdminSnapshot, meKey: string | null, now = Dat
       tone: 'periwinkle',
       title: `A registry change waits for your signature`,
       detail: `${c.kind === 'add' ? 'Add' : 'Remove'} advisor ${c.keyHash.slice(0, 8)}…`,
-      href: '/admin/people#registry-changes',
+      href: '/admin/advisors#registry-changes',
     });
   }
   const waiting = data.people.filter((p) => {
@@ -234,7 +248,17 @@ export function adminAlerts(data: AdminSnapshot, meKey: string | null, now = Dat
       tone: 'periwinkle',
       title: `${waiting.length} advisor${waiting.length === 1 ? '' : 's'} linked a wallet and wait${waiting.length === 1 ? 's' : ''} for the registry`,
       detail: waiting.map((p) => p.name).join(', '),
-      href: '/admin/people#advisors',
+      href: '/admin/advisors#advisors',
+    });
+  }
+  const asking = data.advisorRequests.filter((r) => r.state === 'pending');
+  if (asking.length > 0) {
+    alerts.push({
+      id: 'advisor-requests',
+      tone: 'periwinkle',
+      title: `${asking.length} advisor request${asking.length === 1 ? '' : 's'} waiting for a decision`,
+      detail: asking.map((r) => r.name).join(', '),
+      href: '/admin/advisors#advisor-requests',
     });
   }
   const slowProofs = data.proofs.filter((p) => p.checkState === 'unchecked' && p.submittedAt && now - Date.parse(p.submittedAt) > 5 * MINUTE);
@@ -342,9 +366,22 @@ async function rpc<T = void>(fn: string, args: Record<string, unknown>): Promise
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows are mapped field by field below */
+const toAdvisorRequest = (a: any): AdvisorRequestView => ({
+  id: a.id,
+  profileId: a.profile_id,
+  name: a.name,
+  email: a.email,
+  affiliation: a.affiliation ?? '',
+  walletAddress: a.wallet_address,
+  state: a.state,
+  note: a.note,
+  createdAt: a.created_at,
+  decidedAt: a.decided_at,
+});
+
 async function loadRemote(): Promise<AdminSnapshot> {
   const s = adminDb();
-  const [people, clubs, registry, proofs, changes, requests, relayer, actions, campaigns] = await Promise.all([
+  const [people, clubs, registry, proofs, changes, requests, relayer, actions, asks, campaigns] = await Promise.all([
     rows<any>(s.from('profiles').select('id, name, email, role, club_id, is_demo').order('sort').order('created_at')),
     rows<any>(s.from('clubs').select('id, name').order('name')),
     rows<any>(s.from('registry_state').select('*')),
@@ -353,6 +390,8 @@ async function loadRemote(): Promise<AdminSnapshot> {
     rows<any>(s.from('ops_requests').select('*').order('created_at', { ascending: false }).limit(50)),
     rows<any>(s.from('relayer_status').select('*')),
     rows<any>(s.from('admin_actions').select('*').order('created_at', { ascending: false }).limit(100)),
+    // Older databases have no requests table yet; the rest of the console still works.
+    rows<any>(s.from('advisor_requests').select('*').order('created_at', { ascending: false }).limit(100)).catch(() => []),
     rows<any>(
       s
         .from('campaigns')
@@ -425,6 +464,7 @@ async function loadRemote(): Promise<AdminSnapshot> {
       detail: a.detail,
       createdAt: a.created_at,
     })),
+    advisorRequests: asks.map(toAdvisorRequest),
     pipeline: campaigns.flatMap((c) =>
       [...(c.milestones ?? [])]
         .sort((a: any, b: any) => a.number - b.number)
@@ -450,7 +490,7 @@ async function loadRemote(): Promise<AdminSnapshot> {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-// ---- Demo store (no Supabase) ----------------------------------------------
+// ---- Preview store (no Supabase) ----------------------------------------------
 
 let mockState: AdminSnapshot = mockAdminSnapshot();
 const mockListeners = new Set<() => void>();
@@ -461,7 +501,7 @@ function setMock(update: (s: AdminSnapshot) => AdminSnapshot) {
   mockListeners.forEach((l) => l());
 }
 
-/** Starts the demo data again (tests). */
+/** Starts the preview data again (tests). */
 export function resetAdminMock() {
   mockState = mockAdminSnapshot();
   mockListeners.forEach((l) => l());
@@ -481,12 +521,12 @@ function logMock(adminId: string, action: string, target: string | null, detail:
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-// ---- Wallet proofs (advisors use the demo sign-in, so these need no admin session) ----
+// ---- Wallet proofs (an advisor links their own wallet, so these need no admin session) ----
 
 /** Signs a fresh challenge with the browser wallet and sends it for the relayer to check. */
 export async function linkWallet(profileId: string): Promise<void> {
   if (!remoteEnabled) {
-    // Demo: pretend the wallet signed and the relayer checked it.
+    // Without Supabase, pretend the wallet signed and the relayer checked it.
     const key = Array.from(profileId.padEnd(28, '0').slice(0, 28), (c) => c.charCodeAt(0).toString(16).padStart(2, '0'))
       .join('')
       .slice(0, 56);
@@ -516,6 +556,65 @@ export async function linkWallet(profileId: string): Promise<void> {
     p_signature: signed.signature,
     p_key: signed.key,
   });
+}
+
+// ---- Advisor requests (from the profile page) ----
+
+export interface AdvisorRequestForm {
+  name: string;
+  email: string;
+  affiliation: string;
+}
+
+/** Asks the admins to make this profile a staff advisor. */
+export async function requestAdvisor(profileId: string, walletAddress: string, form: AdvisorRequestForm): Promise<void> {
+  const name = form.name.trim();
+  const email = form.email.trim().toLowerCase();
+  if (name.length < 2) throw new Error('Give your name');
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Give a valid email');
+  if (remoteEnabled) {
+    await rpc('request_advisor', { p_user: profileId, p_name: name, p_email: email, p_affiliation: form.affiliation.trim() });
+    return;
+  }
+  const request: AdvisorRequestView = {
+    id: `ask-${newId()}`,
+    profileId,
+    name,
+    email,
+    affiliation: form.affiliation.trim(),
+    walletAddress,
+    state: 'pending',
+    note: null,
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+  };
+  setMock((s) => ({
+    ...s,
+    advisorRequests: [request, ...s.advisorRequests.filter((r) => !(r.profileId === profileId && r.state === 'pending'))],
+  }));
+}
+
+/** The latest advisor request of one profile, for the profile page. */
+export function useAdvisorRequest(profileId: string | null | undefined) {
+  const mock = useSyncExternalStore(subscribeMock, () => mockState);
+  const [remote, setRemote] = useState<AdvisorRequestView | null>(null);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    if (!remoteEnabled || !profileId) return;
+    let live = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rows<any>(adminDb().from('advisor_requests').select('*').eq('profile_id', profileId).order('created_at', { ascending: false }).limit(1))
+      .then((r) => live && setRemote(r[0] ? toAdvisorRequest(r[0]) : null))
+      .catch((e) => console.error('[proven] could not load the advisor request', e));
+    return () => {
+      live = false;
+    };
+  }, [profileId, tick]);
+
+  const latest = remoteEnabled ? remote : (mock.advisorRequests.find((r) => r.profileId === profileId) ?? null);
+  return { request: profileId ? latest : null, refresh };
 }
 
 export interface AdvisorRegistryStatus {
@@ -681,7 +780,7 @@ export function useAdminConsole() {
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
     if (import.meta.env.VITE_SUPABASE_REALTIME !== 'off') {
       channel = db.channel('proven-admin');
-      for (const table of ['milestones', 'registry_state', 'registry_changes', 'ops_requests', 'relayer_status', 'wallet_proofs']) {
+      for (const table of ['milestones', 'registry_state', 'registry_changes', 'ops_requests', 'relayer_status', 'wallet_proofs', 'advisor_requests']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => void reload());
       }
       channel.subscribe();
@@ -800,38 +899,6 @@ export function useAdminConsole() {
           'Role saved.',
         ),
 
-      addPerson: (p: { name: string; email: string; role: UserRole; clubId: string | null; affiliation: string }) =>
-        run(
-          'add-person',
-          async () => {
-            const admin = needMe();
-            if (remoteEnabled) return rpc('admin_add_person', { p });
-            if (p.name.trim().length < 2) throw new Error('Give a name');
-            if (!/^[^@\s]+@[^@\s]+$/.test(p.email.trim())) throw new Error('Bad email');
-            if (mockState_().people.some((x) => x.email === p.email.trim().toLowerCase())) {
-              throw new Error('This email already has a profile');
-            }
-            if (p.role === 'officer' && !p.clubId) throw new Error('An officer needs a club');
-            const id = `user-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}-${newId().slice(0, 6)}`;
-            setMock((s) => ({
-              ...s,
-              people: [
-                ...s.people,
-                {
-                  id,
-                  name: p.name.trim(),
-                  email: p.email.trim().toLowerCase(),
-                  role: p.role,
-                  clubId: p.role === 'officer' || p.role === 'advisor' ? p.clubId : null,
-                  isDemo: true,
-                },
-              ],
-            }));
-            logMock(admin.id, 'add_person', id, { role: p.role, club: p.clubId });
-          },
-          `${p.name.trim() || 'Person'} added.`,
-        ),
-
       addClub: (c: { id: string; name: string; facultyLine: string; committeeTerm: string }) =>
         run(
           'add-club',
@@ -845,6 +912,40 @@ export function useAdminConsole() {
             logMock(admin.id, 'add_club', c.id);
           },
           `${c.name.trim() || 'Club'} added.`,
+        ),
+
+      reviewAdvisorRequest: (request: AdvisorRequestView, approve: boolean, clubId: string | null, note: string) =>
+        run(
+          `review-${request.id}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) {
+              return rpc('admin_review_advisor_request', {
+                p_id: request.id,
+                p_approve: approve,
+                p_club: approve ? clubId : null,
+                p_note: note.trim() || null,
+              });
+            }
+            const s = mockState_();
+            const current = s.advisorRequests.find((r) => r.id === request.id);
+            if (!current || current.state !== 'pending') throw new Error('This request was already decided');
+            setMock((st) => ({
+              ...st,
+              advisorRequests: st.advisorRequests.map((r) =>
+                r.id === request.id
+                  ? { ...r, state: approve ? 'approved' : 'rejected', note: note.trim() || null, decidedAt: new Date().toISOString() }
+                  : r,
+              ),
+              people: approve
+                ? st.people.map((p) =>
+                    p.id === request.profileId ? { ...p, role: 'advisor' as const, clubId, name: request.name, email: request.email } : p,
+                  )
+                : st.people,
+            }));
+            logMock(admin.id, approve ? 'approve_advisor' : 'reject_advisor', request.profileId, { club: clubId });
+          },
+          approve ? `${request.name} is now an advisor.` : `${request.name}'s request was rejected.`,
         ),
 
       proposeChange: (kind: 'add' | 'remove', profileId: string | null, keyHash?: string) =>
@@ -879,7 +980,7 @@ export function useAdminConsole() {
                   profileId,
                   keyHash: key!,
                   signers: [adminKey],
-                  // The relayer builds the transaction on its next pass; the demo skips that wait.
+                  // The relayer builds the transaction on its next pass; the preview skips that wait.
                   state: 'signing',
                   unsignedTx: 'demo',
                   validUntil: new Date(Date.now() + 25 * MINUTE).toISOString(),
@@ -911,7 +1012,7 @@ export function useAdminConsole() {
             }
             const key = proofOf(mockState_(), admin.id)?.provenKeyHash;
             if (!key || !change.signers.includes(key)) throw new Error('Your wallet is not a signer of this change');
-            // Demo: the relayer sends it and the chain shows it at once.
+            // Preview: the relayer sends it and the chain shows it at once.
             setMock((s) => ({
               ...s,
               changes: s.changes.map((c) =>
@@ -954,7 +1055,7 @@ export function useAdminConsole() {
               throw new Error('The same request is already waiting for the relayer');
             }
             const m = s.pipeline.find((p) => p.campaignId === campaignId && p.milestoneId === milestoneId);
-            // Demo: the relayer answers at once.
+            // Preview: the relayer answers at once.
             const result: Record<string, unknown> =
               kind === 'recheck_settlement'
                 ? { settled: false, detail: `Preview data: the escrow still waits on milestone ${m?.number ?? 1}.` }
