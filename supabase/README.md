@@ -39,27 +39,33 @@ There is no Realtime locally, so reload to see changes made on another phone.
 
 ## Admin accounts
 
-The admin console (`/admin` in the app) needs a real sign-in. Admins are Supabase Auth users
-(email and password) linked to a profile with the `admin` role. Nobody can give themselves that
-role from the app: new profiles always start as backers, and only these scripts make admins.
+Admins sign in with their wallet, with no email or password. The wallet is saved on a profile with the
+`admin` role. Nobody can give themselves that role from the app: new profiles always start as backers,
+and only these scripts make admins. The email is only kept for reference.
 
 ```sh
 # Hosted project (service key from Project Settings → API; keep it off the browser and out of git)
 SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service key> \
-  node supabase/add-admin.mjs ops@example.com "Full Name"
+  node supabase/add-admin.mjs <addr_test1... wallet address> "Full Name" ops@example.com
 
-# Local database: a small login stand-in on /auth/v1, admins kept in supabase/.local/admins.json (gitignored)
-node supabase/local/dev.mjs admin ops@example.com <password>
+# Local database
+node supabase/local/dev.mjs admin <addr_test1... wallet address> "Full Name" ops@example.com
 ```
 
-`add-admin.mjs` prints a generated password once, unless `ADMIN_PASSWORD` is set. On the hosted
-project, turn off public sign-ups (Authentication → Providers → Email) so only these scripts add
-users.
+To change anything in `/admin`, the admin signs in with that wallet and then chooses "Sign with wallet":
 
-Admin database functions read the signed-in user from the JWT (`sub`) and refuse everyone else.
-Every admin change is written to `admin_actions`, which anyone can read. Admins cannot move money,
-approve campaigns or see votes. The advisor list itself lives on Cardano (the advisor registry);
-the `registry_state` table is the relayer's copy of it, for display.
+1. The browser makes a random secret and signs `Proven admin sign-in. Profile: <id>. Session: <sha256 of the secret>`
+   with the wallet (CIP-30 `signData`). It sends the signature with `request_admin_login`.
+2. The relayer checks the signature and that it comes from the wallet saved on the admin profile
+   (`record_admin_login`). A good one opens a session for that hash for 8 hours.
+3. The browser sends the secret in the `x-admin-token` header. `current_admin()` hashes it and looks the session up.
+
+The secret never leaves the browser tab; only its hash is stored. The relayer has to be running for this
+to work, and unlocking takes up to one relayer pass (about 20 seconds). Admin database functions refuse
+everyone without a session. Every admin change is written to `admin_actions`, which anyone can read.
+Admins cannot move money, approve campaigns or see votes. The advisor list itself lives on Cardano (the
+advisor registry); the `registry_state` table is the relayer's copy of it, for display.
+
 ## Backings paid from a wallet
 
 `back_campaign` takes an optional `p_tx_hash`, and `backings.tx_hash` keeps it. The web app sends it when
@@ -69,7 +75,7 @@ on Cardano, so treat it as a link to the payment, not proof of it.
 
 ## Security note
 
-Sign-in for backers, officers and advisors is still the demo persona picker. The browser key can
+Sign-in for backers, officers and advisors is a wallet check in the browser only. The browser key can
 read every table but cannot write any of them directly. The write functions check their inputs, but
 they trust the user id the app sends. Before real users, add Supabase Auth for everyone and use the
-signed-in user in those functions instead of a user id parameter, as the admin functions already do.
+signed-in user in those functions instead of a user id parameter, as the admin functions already do with their wallet session.

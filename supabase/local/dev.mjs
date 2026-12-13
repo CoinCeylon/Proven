@@ -1,17 +1,17 @@
 // Light local Supabase: Postgres + PostgREST behind the same /rest/v1 path supabase-js uses.
 // For when the hosted project is not ready, or the demo laptop is offline. No Docker needed.
 // Live refresh between phones (Realtime) is not included: reload to see other phones' changes.
-// Admin sign-in has a small stand-in for Supabase Auth (/auth/v1): email + password only.
+// Admins sign in with a wallet signature; the relayer checks it. Make a local admin with the `admin` command.
 //
 //   node supabase/local/dev.mjs setup                     # create the database, apply migrations + seed, write apps/web/.env.local
 //   node supabase/local/dev.mjs start                     # run it (Ctrl+C stops everything)
 //   node supabase/local/dev.mjs reset                     # delete the local database and set it up again
-//   node supabase/local/dev.mjs admin <email> <password>  # make or update a local admin account
+//   node supabase/local/dev.mjs admin <wallet address> "<name>" <email>  # make a local admin for a wallet
 //
 // Needs: postgres (initdb, pg_ctl, psql) and postgrest on PATH (brew install postgresql postgrest).
 // LOCAL_DB_HOST=0.0.0.0 lets phones on the same Wi-Fi reach it.
 import { spawn, spawnSync } from 'node:child_process';
-import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { networkInterfaces } from 'node:os';
@@ -61,105 +61,27 @@ function anonKey(secret) {
   return signJwt(secret, { role: 'anon', iss: 'proven-local', iat: Math.floor(Date.now() / 1000) });
 }
 
-/** The claims of a token signed with our secret, or null. */
-function verifyJwt(secret, token) {
-  const [head, body, sig] = (token ?? '').split('.');
-  if (!sig) return null;
-  const want = createHmac('sha256', secret).update(`${head}.${body}`).digest();
-  const got = Buffer.from(sig, 'base64url');
-  if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
-  const claims = JSON.parse(Buffer.from(body, 'base64url').toString());
-  return claims.exp && claims.exp * 1000 < Date.now() ? null : claims;
-}
-
-// Local admin accounts: email, user id and a scrypt hash of the password. Never committed (.local/).
-const ADMINS_FILE = path.join(DIR, 'admins.json');
-const readAdmins = () => (existsSync(ADMINS_FILE) ? JSON.parse(readFileSync(ADMINS_FILE, 'utf8')) : []);
-const hashPassword = (password, salt) => scryptSync(password, salt, 32).toString('hex');
 const sqlText = (text) => `'${String(text).replaceAll("'", "''")}'`;
 
-function addAdmin(email, password) {
-  if (!email || !password || password.length < 8) {
-    console.log('Usage: node supabase/local/dev.mjs admin <email> <password of 8 or more characters>');
+/** Makes the profile for this wallet an admin (or creates it). No password: the wallet signs in. */
+function addAdmin(wallet, name, email) {
+  if (!wallet?.startsWith('addr_test1') || !name || !email) {
+    console.log('Usage: node supabase/local/dev.mjs admin <addr_test1... wallet address> "<full name>" <email>');
     process.exit(1);
   }
   if (!existsSync(PGDATA)) setup();
   startPg();
-  email = email.toLowerCase();
-  const admins = readAdmins().filter((a) => a.email !== email);
-  const old = readAdmins().find((a) => a.email === email);
-  const salt = randomBytes(16).toString('hex');
-  const admin = { email, id: old?.id ?? randomUUID(), salt, hash: hashPassword(password, salt) };
-  writeFileSync(ADMINS_FILE, JSON.stringify([...admins, admin], null, 2), { mode: 0o600 });
-
-  const profileId = `user-admin-${email.split('@')[0].replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`;
-  const name = email.split('@')[0];
+  const initials = name.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0].toUpperCase()).join('').slice(0, 2) || 'AD';
+  const id = `user-admin-${email.split('@')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`;
   psql([
     '-c',
-    `insert into profiles (id, name, initials, email, role, affiliation, wallet_provider, wallet_address, auth_user_id)
-     values (${sqlText(profileId)}, ${sqlText(name)}, ${sqlText(name.slice(0, 2).toUpperCase())}, ${sqlText(email)}, 'admin',
-             'Proven team', 'Lace', '', ${sqlText(admin.id)})
-     on conflict (email) do update set role = 'admin', club_id = null, auth_user_id = excluded.auth_user_id;`,
+    `update profiles set role = 'admin', club_id = null, name = ${sqlText(name)}, email = ${sqlText(email.toLowerCase())}
+       where wallet_address = ${sqlText(wallet)};
+     insert into profiles (id, name, initials, email, role, affiliation, wallet_provider, wallet_address)
+       select ${sqlText(id)}, ${sqlText(name)}, ${sqlText(initials)}, ${sqlText(email.toLowerCase())}, 'admin', 'Proven team', 'Lace', ${sqlText(wallet)}
+       where not exists (select 1 from profiles where wallet_address = ${sqlText(wallet)});`,
   ]);
-  console.log(`Local admin ${email} is ready. Sign in on /admin.`);
-}
-
-/** Supabase Auth stand-in: password and refresh-token sign-in, the current user, sign-out. */
-function authRoutes(secret) {
-  const refreshTokens = new Map();
-  const session = (admin) => {
-    const now = Math.floor(Date.now() / 1000);
-    const user = {
-      id: admin.id,
-      aud: 'authenticated',
-      role: 'authenticated',
-      email: admin.email,
-      app_metadata: { provider: 'email' },
-      user_metadata: {},
-      created_at: new Date().toISOString(),
-    };
-    const refresh = randomBytes(24).toString('hex');
-    refreshTokens.set(refresh, admin.email);
-    return {
-      access_token: signJwt(secret, { aud: 'authenticated', role: 'authenticated', sub: admin.id, email: admin.email, iat: now, exp: now + 3600 }),
-      token_type: 'bearer',
-      expires_in: 3600,
-      expires_at: now + 3600,
-      refresh_token: refresh,
-      user,
-    };
-  };
-  const send = (res, status, body) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-    res.end(body === undefined ? '' : JSON.stringify(body));
-  };
-  const refuse = (res, message) => send(res, 400, { error: 'invalid_grant', error_description: message, msg: message });
-
-  return (req, res, body) => {
-    const url = new URL(req.url, 'http://local');
-    if (url.pathname === '/auth/v1/token' && req.method === 'POST') {
-      const input = body ? JSON.parse(body) : {};
-      if (url.searchParams.get('grant_type') === 'password') {
-        const admin = readAdmins().find((a) => a.email === String(input.email ?? '').toLowerCase());
-        const ok = admin && timingSafeEqual(Buffer.from(hashPassword(String(input.password ?? ''), admin.salt), 'hex'), Buffer.from(admin.hash, 'hex'));
-        return ok ? send(res, 200, session(admin)) : refuse(res, 'Invalid login credentials');
-      }
-      if (url.searchParams.get('grant_type') === 'refresh_token') {
-        const email = refreshTokens.get(input.refresh_token);
-        refreshTokens.delete(input.refresh_token);
-        const admin = readAdmins().find((a) => a.email === email);
-        return admin ? send(res, 200, session(admin)) : refuse(res, 'Invalid refresh token');
-      }
-      return refuse(res, 'Only email and password sign-in is available locally');
-    }
-    const claims = verifyJwt(secret, req.headers.authorization?.replace(/^Bearer /i, ''));
-    if (url.pathname === '/auth/v1/user' && req.method === 'GET') {
-      const admin = claims && readAdmins().find((a) => a.id === claims.sub);
-      return admin ? send(res, 200, session(admin).user) : send(res, 401, { msg: 'Not signed in' });
-    }
-    if (url.pathname === '/auth/v1/logout' && req.method === 'POST') return send(res, 204);
-    return send(res, 404, { msg: 'Not available in the local stand-in' });
-  };
+  console.log(`The wallet ${wallet.slice(0, 16)}… is now an admin. Sign in with it, then unlock changes on /admin.`);
 }
 
 const pgRunning = () => spawnSync('pg_ctl', ['-D', PGDATA, 'status'], { encoding: 'utf8' }).status === 0;
@@ -234,33 +156,22 @@ function start() {
     { mode: 0o600 },
   );
   const rest = spawn('postgrest', [conf], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const auth = authRoutes(s.jwtSecret);
 
   // supabase-js calls <url>/rest/v1/...; PostgREST serves at /. Strip the prefix.
   const api = createServer((req, res) => {
-    if (req.url?.startsWith('/auth/v1')) {
-      if (req.method === 'OPTIONS') {
-        res.writeHead(204, {
-          'access-control-allow-origin': '*',
-          'access-control-allow-methods': 'GET, POST, OPTIONS',
-          'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
-        });
-        res.end();
-        return;
-      }
-      let body = '';
-      req.on('data', (chunk) => (body += chunk));
-      req.on('end', () => {
-        try {
-          auth(req, res, body);
-        } catch {
-          res.writeHead(400, { 'access-control-allow-origin': '*' }).end('{"msg":"Bad request"}');
-        }
+    if (req.method === 'OPTIONS') {
+      // Reflect the requested headers, so x-admin-token and apikey pass the browser's check.
+      res.writeHead(204, {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+        'access-control-allow-headers': req.headers['access-control-request-headers'] ?? '*',
+        'access-control-max-age': '600',
       });
+      res.end();
       return;
     }
     if (!req.url?.startsWith('/rest/v1')) {
-      res.writeHead(404, { 'access-control-allow-origin': '*' }).end('Only /rest/v1 and /auth/v1 are available locally');
+      res.writeHead(404, { 'access-control-allow-origin': '*' }).end('Only /rest/v1 is available locally');
       return;
     }
     const up = request(
@@ -301,5 +212,5 @@ const cmd = process.argv[2];
 if (cmd === 'setup') setup();
 else if (cmd === 'start') start();
 else if (cmd === 'reset') reset();
-else if (cmd === 'admin') addAdmin(process.argv[3], process.argv[4]);
-else console.log('Usage: node supabase/local/dev.mjs setup|start|reset|admin <email> <password>');
+else if (cmd === 'admin') addAdmin(process.argv[3], process.argv[4], process.argv[5]);
+else console.log('Usage: node supabase/local/dev.mjs setup|start|reset|admin <wallet address> "<name>" <email>');

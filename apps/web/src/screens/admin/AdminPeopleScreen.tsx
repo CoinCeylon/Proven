@@ -19,7 +19,7 @@ import { shortKey } from '@/lib/cip30';
 import { timeAgo } from '@/lib/remoteData';
 
 const ROLE_NAMES: Record<UserRole, string> = {
-  backer: 'Backer',
+  backer: 'Contributor',
   officer: 'Club Treasurer',
   advisor: 'Staff Advisor',
   auditor: 'Auditor',
@@ -48,7 +48,7 @@ export function AdminPeopleScreen() {
   const admin = useAdminConsole();
   return (
     <AdminPage
-      title="People and registry"
+      title="Members and advisors"
       description="Give people their roles, and keep the advisor registry on Cardano in step with the staff who approve campaigns."
       admin={admin}
     >

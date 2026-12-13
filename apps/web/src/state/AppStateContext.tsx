@@ -316,10 +316,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           id: `u-back-${Date.now()}`,
           kind: 'New',
           timeAgo: 'Just now',
-          title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
+          title: `Contributed Rs ${amountLkr.toLocaleString('en-US')}`,
           subtitle: txHash
             ? 'Paid on Cardano Preprod from your Lace wallet'
-            : `Backed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
+            : `Contributed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },

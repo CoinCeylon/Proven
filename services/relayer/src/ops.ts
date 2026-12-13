@@ -1,7 +1,7 @@
 // Jobs for the admin console. Each pass (opsTick):
 //
 //   1. heartbeat: the relayer wallet, the vote service and campaigns due for a deadline refund
-//   2. wallet proofs: check the signatures advisors and admins sent
+//   2. wallet proofs: check the signatures advisors and admins sent, and admin sign-ins
 //   3. registry: copy the on-chain advisor registry into Supabase
 //   4. registry changes: build them, send them once every admin has signed, give up when they expire
 //   5. requests: re-check a settlement, refund after a missed deadline, open or close a vote
@@ -72,6 +72,16 @@ export async function opsTick(d: OpsDeps): Promise<string[]> {
       const result = await chain.verifyProof(proof);
       await ops.recordProofCheck(proof.profileId, proof.challenge, result.ok, result.ok ? null : result.reason);
       log(`wallet proof for ${proof.profileId}: ${result.ok ? `valid (${result.keyHash})` : result.reason}`);
+    }
+  });
+
+  // An admin signs in with the wallet saved on their profile; a good signature opens a session.
+  await step('admin sign-ins', async () => {
+    if (!chain.verifyProof) return;
+    for (const login of await ops.pendingLogins()) {
+      const result = await chain.verifyProof(login, login.expectedAddress);
+      await ops.recordLogin(login.id, result.ok, result.ok ? null : result.reason);
+      log(`admin sign-in for ${login.profileId}: ${result.ok ? 'valid' : result.reason}`);
     }
   });
 

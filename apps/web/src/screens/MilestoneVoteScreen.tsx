@@ -257,7 +257,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
               </div>
             </section>
           ) : !eligible ? (
-            <p className="mt-3 text-[var(--muted)]">Only backers of this project can cast a vote.</p>
+            <p className="mt-3 text-[var(--muted)]">Only contributors to this project can cast a vote.</p>
           ) : choice ? (
             <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
               <p className="text-sm text-[var(--muted)]">

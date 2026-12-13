@@ -32,7 +32,7 @@ function resultText(r: OpsRequestView): string {
   if (!r.result) return r.state === 'queued' ? 'Waiting for the relayer' : r.state === 'running' ? 'The relayer is on it' : '';
   if (typeof r.result.error === 'string') return r.result.error;
   if (typeof r.result.detail === 'string') return r.result.detail;
-  if (typeof r.result.backerCount === 'number') return `Opened for ${r.result.backerCount} registered backer(s)`;
+  if (typeof r.result.backerCount === 'number') return `Opened for ${r.result.backerCount} registered contributor(s)`;
   if (typeof r.result.passed === 'boolean') return `${r.result.yesVotes} yes, ${r.result.noVotes} no: ${r.result.passed ? 'passed' : 'failed'}`;
   return '';
 }
