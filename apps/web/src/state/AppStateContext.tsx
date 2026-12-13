@@ -41,8 +41,7 @@ const USER_KEY = 'proven.userId';
 function initialUser(): UserAccount | null {
   if (!remoteEnabled) return DEMO_USERS[0];
   const saved = window.localStorage.getItem(USER_KEY);
-  if (saved === '') return null;
-  return DEMO_USERS.find((u) => u.id === saved) ?? DEMO_USERS[0];
+  return DEMO_USERS.find((u) => u.id === saved) ?? null;
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
