@@ -86,7 +86,13 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     // Tests always use the mock data, even when .env.local points at a database.
-    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_VOTE_SERVICE_URL: '' },
+    env: {
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+      VITE_VOTE_SERVICE_URL: '',
+      VITE_CARDANO_PROVIDER: '',
+      VITE_BLOCKFROST_KEY: '',
+    },
     css: false,
   },
 });
