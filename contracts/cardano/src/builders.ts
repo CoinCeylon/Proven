@@ -177,11 +177,13 @@ export interface CreateCampaignParams {
   depositLovelace?: bigint;
   /** The advisor registry (findRegistry). The tx reads it; the escrow checks the advisor and relayer in it. */
   registry: RegistryUtxo;
+  /** How long the club and advisor have to sign (ms). Defaults to 30 minutes; never past the funding deadline. */
+  validForMs?: number;
 }
 
 /** Mints the campaign token and locks the deposit with it. Club and advisor sign. */
 export async function buildCreateCampaignTx(ctx: TxContext, params: CreateCampaignParams): Promise<BuiltTx> {
-  const { depositLovelace = DEFAULT_DEPOSIT, registry, ...campaign } = params;
+  const { depositLovelace = DEFAULT_DEPOSIT, registry, validForMs = 30 * 60 * 1000, ...campaign } = params;
   const datum: EscrowDatum = {
     ...campaign,
     deposit: depositLovelace,
@@ -213,7 +215,7 @@ export async function buildCreateCampaignTx(ctx: TxContext, params: CreateCampai
   const tokenName = tokenNameFor(seedRef);
   const collateral = ctx.collateral ?? pickCollateral(ctx.walletUtxos);
   // Must end before the funding deadline.
-  const validUntil = Math.min(datum.fundingDeadline, now + 30 * 60 * 1000);
+  const validUntil = Math.min(datum.fundingDeadline, now + validForMs);
 
   const unsignedTx = await newBuilder(ctx)
     .txIn(seed.input.txHash, seed.input.outputIndex, seed.output.amount, seed.output.address)

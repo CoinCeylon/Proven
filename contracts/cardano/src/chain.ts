@@ -193,6 +193,11 @@ export function escrowChain(options: EscrowChainOptions) {
       return `Escrow for ${campaignId} is waiting on milestone ${waitingOn} with ${tada(campaign.lovelace)} locked (${explorerTxUrl(campaign.utxo.input.txHash)}).`;
     },
 
+    /** True when the campaign has an open escrow on chain. */
+    async hasEscrow(campaignId: string): Promise<boolean> {
+      return (await escrowStatus(fetcher, campaignId, await trustedKeys())).open;
+    },
+
     /** Whether a settlement left pending reached the chain: the escrow closed or moved past the milestone. */
     async recheck(campaignId: string, milestoneNumber: number): Promise<RecheckResult> {
       const status = await escrowStatus(fetcher, campaignId, await trustedKeys());

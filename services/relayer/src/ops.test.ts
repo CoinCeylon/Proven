@@ -131,6 +131,21 @@ describe('opsTick', () => {
     assert.ok(calls.includes('mirror 1 advisor(s)'));
   });
 
+  it('deploys a vote contract only for a campaign whose escrow is on chain', async () => {
+    const { deps, calls } = setup({ chain: { hasEscrow: async (id) => id === 'on-chain' } });
+    deps.votes.deploy = async (id) => {
+      calls.push(`deploy ${id}`);
+      return `contract-${id}`;
+    };
+    deps.ops.campaignsWithoutVoteContract = async () => ['on-chain', 'still-pending'];
+    deps.ops.recordVoteContract = async (id, address) => void calls.push(`record ${id} ${address}`);
+    assert.deepEqual(await opsTick(deps), []);
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith('deploy') || c.startsWith('record')),
+      ['deploy on-chain', 'record on-chain contract-on-chain'],
+    );
+  });
+
   it('builds a queued registry change for the admins to sign', async () => {
     const { deps, calls } = setup({ changes: [change()] });
     await opsTick(deps);

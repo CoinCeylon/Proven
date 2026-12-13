@@ -88,6 +88,17 @@ export async function opsTick(d: OpsDeps): Promise<string[]> {
     }
   });
 
+  // A campaign the app put on Cardano gets its Midnight vote contract, once the escrow is on chain.
+  await step('vote contracts', async () => {
+    if (!votes.deploy || !ops.campaignsWithoutVoteContract || !ops.recordVoteContract) return;
+    for (const campaignId of await ops.campaignsWithoutVoteContract()) {
+      if (chain.hasEscrow && !(await chain.hasEscrow(campaignId))) continue; // not on chain yet
+      const address = await votes.deploy(campaignId);
+      await ops.recordVoteContract(campaignId, address);
+      log(`${campaignId}: Midnight vote contract ${address}`);
+    }
+  });
+
   await step('requests', async () => {
     for (let i = 0; i < REQUESTS_PER_PASS; i++) {
       const request = await ops.claimRequest();

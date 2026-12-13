@@ -14,6 +14,11 @@ export function activeWallet(): BrowserWallet | null {
   return active?.wallet ?? null;
 }
 
+/** Name of the wallet connected in this session, if any. */
+export function activeWalletName(): CardanoWalletName | null {
+  return active?.name ?? null;
+}
+
 export function isWalletConnected(name?: CardanoWalletName): boolean {
   return active !== null && (!name || active.name === name);
 }

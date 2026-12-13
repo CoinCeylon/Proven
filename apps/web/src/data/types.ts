@@ -58,6 +58,8 @@ export interface Milestone {
   amountLkr: number;
   status: MilestoneStatus;
   deadlineLabel?: string;
+  /** POSIX ms. Set for campaigns that go on Cardano. */
+  deadlineAt?: number;
   evidenceFingerprint?: string;
   evidenceFiles: EvidenceFile[];
   advisorSigned: boolean;
@@ -89,6 +91,26 @@ export interface Campaign {
   advisorId?: string;
   /** The advisor's note, required when rejecting. */
   reviewNote?: string;
+  /** When contributions close (POSIX ms). Set for campaigns that go on Cardano. */
+  fundingDeadlineAt?: number;
+  /** The create transaction, once the advisor co-signed and it was sent. */
+  escrowTxHash?: string;
+  /** The club's signed create transaction, waiting for the advisor. */
+  escrowDraft?: EscrowDraft;
+  /** Midnight vote contract, deployed by the relayer once the escrow is on chain. */
+  voteContract?: string;
+}
+
+/** The escrow's create transaction, signed by the club and waiting for the advisor's signature. */
+export interface EscrowDraft {
+  clubPkh: string;
+  advisorPkh: string;
+  goalLovelace: bigint;
+  tokenName: string;
+  unsignedTx: string;
+  clubWitness: string;
+  /** POSIX ms. The advisor must co-sign before this. */
+  validUntil: number;
 }
 
 export type CampaignApproval = 'pending' | 'live' | 'rejected';

@@ -26,6 +26,10 @@ export function voteServiceClient(baseUrl: string, adminToken?: string): Votes {
     open: (campaignId, milestoneId) =>
       call('POST', `${cid(campaignId)}/milestones/${encodeURIComponent(milestoneId)}/open`, true),
     close: (campaignId) => call('POST', `${cid(campaignId)}/close`, true),
+    deploy: async (campaignId) => {
+      const body = (await call('POST', `${cid(campaignId)}/deploy`, true)) as unknown as { contractAddress: string };
+      return body.contractAddress;
+    },
   };
 }
 
@@ -224,5 +228,16 @@ export function supabaseOps(url: string, serviceKey: string): OpsData {
     finishRequest: (id, ok, result) => rpc('finish_ops_request', { p_id: id, p_ok: ok, p_result: result }),
     recordDeadlineRefund: (campaignId, milestoneNumber, cardanoTxHash) =>
       rpc('record_deadline_refund', { p_campaign: campaignId, p_number: milestoneNumber, p_cardano_tx: cardanoTxHash }),
+    async campaignsWithoutVoteContract() {
+      const { data, error } = await db
+        .from('campaigns')
+        .select('id')
+        .not('escrow_tx_hash', 'is', null)
+        .is('vote_contract', null);
+      if (error) throw new Error(`campaigns: ${error.message}`);
+      return (data ?? []).map((r: { id: string }) => r.id);
+    },
+    recordVoteContract: (campaignId, address) =>
+      rpc('record_vote_contract', { p_campaign: campaignId, p_address: address }),
   };
 }

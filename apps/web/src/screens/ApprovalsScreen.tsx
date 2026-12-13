@@ -6,7 +6,8 @@ import { AppShell } from '@/components/AppShell';
 import type { Campaign } from '@/data/types';
 import { useAdvisorRegistry } from '@/lib/adminData';
 import { formatRs } from '@/lib/format';
-import { remoteEnabled } from '@/lib/remoteData';
+import { cardanoEnabled } from '@/lib/cardano/config';
+import { remote, remoteEnabled } from '@/lib/remoteData';
 import { useAppState } from '@/state/useAppState';
 
 /** The advisor's tab: new campaigns to approve, then evidence to co-sign. */
@@ -76,10 +77,38 @@ export function ApprovalsScreen() {
 }
 
 function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; clubName: string; blocked: boolean }) {
-  const { reviewCampaign } = useAppState();
+  const { reviewCampaign, currentUser } = useAppState();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const noteId = `reject-note-${campaign.id}`;
+
+  // With Cardano on, approving co-signs the club's escrow transaction and sends it first.
+  const onChain = remoteEnabled && cardanoEnabled;
+  const draft = campaign.escrowDraft;
+  const [openedAt] = useState(() => Date.now());
+  const draftValid = Boolean(draft && draft.validUntil > openedAt);
+  const waitingForClub = onChain && !campaign.escrowTxHash && !draftValid;
+
+  async function approve() {
+    setError(null);
+    if (onChain && !campaign.escrowTxHash) {
+      if (!draft || !draftValid || !currentUser) return;
+      setBusy(true);
+      try {
+        const { coSignAndSubmit } = await import('@/lib/cardano/campaignEscrow');
+        const sent = await coSignAndSubmit(draft);
+        await remote.recordEscrow(campaign.id, currentUser.id, sent.txHash, sent.escrowAddress);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not put the campaign on Cardano.');
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    reviewCampaign(campaign.id, true, '');
+  }
 
   return (
     <li className="proven-surface rounded-[24px] p-5">
@@ -158,14 +187,25 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
         </form>
       ) : (
         <div className="mt-4 flex flex-wrap gap-2">
+          {onChain ? (
+            <p className="w-full text-sm text-[var(--muted)]">
+              {campaign.escrowTxHash
+                ? 'The escrow is on Cardano.'
+                : waitingForClub
+                  ? draft
+                    ? 'The club’s signature on the escrow expired. The treasurer must sign it again.'
+                    : 'Waiting for the club treasurer to sign the escrow on the campaign page.'
+                  : 'The club signed the escrow. Approving co-signs it in your wallet and puts the campaign on Cardano.'}
+            </p>
+          ) : null}
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || waitingForClub || busy}
             title={blocked ? 'Your wallet must be in the advisor registry first' : undefined}
-            onClick={() => reviewCampaign(campaign.id, true, '')}
+            onClick={() => void approve()}
             className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Approve and publish
+            {busy ? 'Waiting for your wallet…' : 'Approve and publish'}
           </button>
           <button
             type="button"
@@ -174,6 +214,11 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
           >
             Reject…
           </button>
+          {error ? (
+            <p role="alert" className="w-full break-words text-sm font-semibold text-[var(--coral)]">
+              {error}
+            </p>
+          ) : null}
         </div>
       )}
     </li>

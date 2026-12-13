@@ -40,7 +40,10 @@ export interface CreateCampaignPayload {
   advisorName: string;
   /** Profile id of a user with the advisor role. */
   advisorId: string;
-  milestones: { title: string; sharePercent: number; deadlineLabel: string }[];
+  /** When contributions close (POSIX ms). The escrow on Cardano uses it. */
+  fundingDeadline?: number;
+  /** `deadline` is POSIX ms, after the funding deadline and after the milestone before. */
+  milestones: { title: string; sharePercent: number; deadlineLabel: string; deadline?: number }[];
 }
 
 export interface AppStateContextValue {

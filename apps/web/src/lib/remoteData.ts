@@ -8,6 +8,7 @@ import type {
   AuditRecord,
   Campaign,
   Club,
+  EscrowDraft,
   EvidenceFile,
   Milestone,
   PastProject,
@@ -72,6 +73,7 @@ export interface MilestoneRow {
   amount_lkr: number;
   status: Milestone['status'];
   deadline_label: string | null;
+  deadline_at?: string | null;
   evidence_fingerprint: string | null;
   evidence_files: EvidenceFile[];
   advisor_signed: boolean;
@@ -105,7 +107,38 @@ export interface CampaignRow {
   approval?: Campaign['approval'];
   advisor_id?: string | null;
   review_note?: string | null;
+  funding_deadline?: string | null;
+  escrow_tx_hash?: string | null;
+  vote_contract?: string | null;
+  /** One-to-one embed: PostgREST returns an object, or null. */
+  escrow_drafts?: EscrowDraftRow | EscrowDraftRow[] | null;
   milestones: MilestoneRow[];
+}
+
+export interface EscrowDraftRow {
+  club_pkh: string;
+  advisor_pkh: string;
+  goal_lovelace: number | string;
+  token_name: string;
+  unsigned_tx: string;
+  club_witness: string;
+  valid_until: string;
+}
+
+const timeOf = (iso: string | null | undefined) => (iso ? Date.parse(iso) : undefined);
+
+function toEscrowDraft(embed: CampaignRow['escrow_drafts']): EscrowDraft | undefined {
+  const d = Array.isArray(embed) ? embed[0] : embed;
+  if (!d) return undefined;
+  return {
+    clubPkh: d.club_pkh,
+    advisorPkh: d.advisor_pkh,
+    goalLovelace: BigInt(d.goal_lovelace),
+    tokenName: d.token_name,
+    unsignedTx: d.unsigned_tx,
+    clubWitness: d.club_witness,
+    validUntil: Date.parse(d.valid_until),
+  };
 }
 
 export interface BackingRow {
@@ -201,6 +234,10 @@ export function toCampaign(r: CampaignRow, myBackings: BackingRow[], myVotes: Vo
     approval: r.approval ?? 'live',
     advisorId: r.advisor_id ?? undefined,
     reviewNote: r.review_note ?? undefined,
+    fundingDeadlineAt: timeOf(r.funding_deadline),
+    escrowTxHash: r.escrow_tx_hash ?? undefined,
+    escrowDraft: toEscrowDraft(r.escrow_drafts),
+    voteContract: r.vote_contract ?? undefined,
     milestones: [...r.milestones]
       .sort((a, b) => a.number - b.number)
       .map((m) => toMilestone(m, myVotes.find((v) => v.campaign_id === r.id && v.milestone_id === m.id))),
@@ -216,6 +253,7 @@ export function toMilestone(m: MilestoneRow, myVote?: VoteRow): Milestone {
     amountLkr: Number(m.amount_lkr),
     status: m.status,
     deadlineLabel: m.deadline_label ?? undefined,
+    deadlineAt: timeOf(m.deadline_at),
     evidenceFingerprint: m.evidence_fingerprint ?? undefined,
     evidenceFiles: m.evidence_files ?? [],
     advisorSigned: m.advisor_signed,
@@ -300,10 +338,13 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
   const s = db();
   const uid = userId ?? '__nobody__';
   const [users, me, clubs, campaigns, myBackings, auditBackings, myVotes, updates, states] = await Promise.all([
-    rows<ProfileRow>(s.from('profiles').select('*').eq('is_demo', true).order('sort')),
+    // Test accounts, plus every staff advisor: a wallet account given the advisor role must be choosable.
+    rows<ProfileRow>(s.from('profiles').select('*').or('is_demo.eq.true,role.eq.advisor').order('sort')),
     rows<ProfileRow>(s.from('profiles').select('*').eq('id', uid)),
     rows<ClubRow>(s.from('clubs').select('*')),
-    rows<CampaignRow>(s.from('campaigns').select('*, milestones(*)').order('created_at', { ascending: false })),
+    rows<CampaignRow>(
+      s.from('campaigns').select('*, milestones(*), escrow_drafts(*)').order('created_at', { ascending: false }),
+    ),
     rows<BackingRow>(s.from('backings').select('*').eq('user_id', uid)),
     rows<BackingRow>(
       s.from('backings').select('*').eq('campaign_id', AUDIT_CAMPAIGN_ID).order('sort').order('created_at'),
@@ -422,4 +463,25 @@ export const remote = {
     );
     return found[0] ? toUser(found[0]) : null;
   },
+  /** The advisor's wallet key the relayer checked (wallet_proofs), or null. */
+  advisorKey: async (advisorId: string): Promise<string | null> => {
+    const found = await rows<{ proven_key_hash: string | null }>(
+      db().from('wallet_proofs').select('proven_key_hash').eq('profile_id', advisorId),
+    );
+    return found[0]?.proven_key_hash ?? null;
+  },
+  saveEscrowDraft: (campaignId: string, userId: string, d: EscrowDraft) =>
+    call('save_escrow_draft', {
+      p_campaign: campaignId,
+      p_user: userId,
+      p_club_pkh: d.clubPkh,
+      p_advisor_pkh: d.advisorPkh,
+      p_goal_lovelace: d.goalLovelace.toString(),
+      p_token: d.tokenName,
+      p_unsigned_tx: d.unsignedTx,
+      p_club_witness: d.clubWitness,
+      p_valid_until: new Date(d.validUntil).toISOString(),
+    }),
+  recordEscrow: (campaignId: string, advisorId: string, txHash: string, escrowAddress: string) =>
+    call('record_escrow', { p_campaign: campaignId, p_advisor: advisorId, p_tx_hash: txHash, p_escrow_address: escrowAddress }),
 };
