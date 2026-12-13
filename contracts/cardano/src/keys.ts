@@ -2,15 +2,10 @@ import { pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 import { NETWORK_ID } from "./blueprint.ts";
 import type { EscrowDatum } from "./datum.ts";
 
-// The validator accepts any club, advisor and relayer key a campaign names.
-// The app and the relayer only trust campaigns that name the team's relayer
-// and an approved staff advisor, so a look-alike campaign is ignored.
-
-/** Team relayer on Preprod (account 3 of the demo mnemonic). A key hash, not a secret. */
-export const PROVEN_RELAYER_PKH = "03499d70ea3f35f223d6e645241c9b60c79ac74c20b2877adef265cb";
-
-/** Approved staff advisors on Preprod (account 2 of the demo mnemonic). */
-export const PROVEN_ADVISOR_PKHS: readonly string[] = ["4d9ea6479b0774524958319ddd2bd8b67f2a0f4d0d64faeffb94d80a"];
+// The escrow only mints a campaign whose advisor and relayer are in the advisor
+// registry (validators/registry.ak), so every campaign token at the escrow
+// address was checked when it was created. Lookups can still ask for more keys,
+// for example the relayer asks for its own key.
 
 /** Keys a campaign must name. A missing field is not checked. */
 export interface CampaignKeys {
@@ -21,10 +16,8 @@ export interface CampaignKeys {
   relayerPkh?: string;
 }
 
-export const PROVEN_KEYS: CampaignKeys = {
-  relayerPkh: PROVEN_RELAYER_PKH,
-  advisorPkhs: PROVEN_ADVISOR_PKHS,
-};
+/** Default for lookups: the registry already checked the keys at creation. */
+export const PROVEN_KEYS: CampaignKeys = {};
 
 export function matchesKeys(datum: EscrowDatum, keys: CampaignKeys): boolean {
   return (

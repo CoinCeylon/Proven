@@ -4,4 +4,6 @@ export * from "./keys.ts";
 export * from "./query.ts";
 export * from "./builders.ts";
 export * from "./settlement.ts";
+export * from "./registry.ts";
+export * from "./advisors.ts";
 export * from "./chain.ts";

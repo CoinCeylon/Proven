@@ -10,6 +10,7 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, find_input,
   placeholder,
 }
+use proven/registry_datum.{RegistryDatum, registry_token}
 
 /// 10 tADA.
 const min_contribution: Int = 10_000_000
@@ -65,10 +66,13 @@ type Escrow {
   lovelace: Int,
 }
 
-validator escrow {
+/// `registry_policy` is the advisor registry (validators/registry.ak). A new
+/// campaign must name an advisor and the relayer from it.
+validator escrow(registry_policy: PolicyId) {
   mint(redeemer: MintAction, policy_id: PolicyId, self: Transaction) {
     when redeemer is {
-      CreateCampaign { seed } -> validate_create(seed, policy_id, self)
+      CreateCampaign { seed } ->
+        validate_create(seed, policy_id, registry_policy, self)
       BurnToken ->
         list.all(
           dict.values(assets.tokens(self.mint, policy_id)),
@@ -122,9 +126,19 @@ validator escrow {
 fn validate_create(
   seed: OutputReference,
   policy_id: PolicyId,
+  registry_policy: PolicyId,
   tx: Transaction,
 ) -> Bool {
   let token = token_name(seed)
+  // The registry is read, not spent.
+  expect [registry_input] = list.filter(
+    tx.reference_inputs,
+    fn(input) {
+      assets.quantity_of(input.output.value, registry_policy, registry_token) == 1
+    },
+  )
+  expect InlineDatum(raw_registry) = registry_input.output.datum
+  expect registry: RegistryDatum = raw_registry
   expect [Pair(minted_name, minted_quantity)] = dict.to_pairs(
     assets.tokens(tx.mint, policy_id),
   )
@@ -150,6 +164,9 @@ fn validate_create(
     signed_by(tx, datum.club_pkh)?,
     signed_by(tx, datum.advisor_pkh)?,
     interval.is_entirely_before(tx.validity_range, datum.funding_deadline)?,
+    (registry_input.output.address.payment_credential == Script(registry_policy))?,
+    list.has(registry.advisors, datum.advisor_pkh)?,
+    (datum.relayer_pkh == registry.relayer)?,
   }
 }
 
@@ -426,6 +443,38 @@ const backer_b_pkh: VerificationKeyHash =
 const script_hash: ByteArray =
   #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
+const registry_policy: ByteArray =
+  #"dddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+
+const other_advisor_pkh: VerificationKeyHash =
+  #"66666666666666666666666666666666666666666666666666666666"
+
+/// Lists the test advisor and relayer.
+fn test_registry() -> RegistryDatum {
+  RegistryDatum {
+    admins: [#"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"],
+    threshold: 1,
+    relayer: relayer_pkh,
+    advisors: [other_advisor_pkh, advisor_pkh],
+  }
+}
+
+fn registry_reference(policy: PolicyId, registry: RegistryDatum) -> Input {
+  Input {
+    output_reference: OutputReference {
+      transaction_id: #"7777777777777777777777777777777777777777777777777777777777777777",
+      output_index: 0,
+    },
+    output: Output {
+      address: address.from_script(policy),
+      value: assets.from_lovelace(2_000_000)
+        |> assets.add(policy, registry_token, 1),
+      datum: InlineDatum(registry),
+      reference_script: None,
+    },
+  }
+}
+
 /// Creation deposit.
 const deposit: Int = 2_000_000
 
@@ -536,7 +585,7 @@ fn run(
     extra_signatories: signers,
     validity_range,
   }
-  escrow.spend(Some(datum), redeemer, ref(0), tx)
+  escrow.spend(registry_policy, Some(datum), redeemer, ref(0), tx)
 }
 
 // Create
@@ -548,15 +597,32 @@ fn create_case(
   mint: Value,
   signers: List<VerificationKeyHash>,
 ) -> Bool {
+  create_with_registry(
+    inputs,
+    output,
+    mint,
+    signers,
+    [registry_reference(registry_policy, test_registry())],
+  )
+}
+
+fn create_with_registry(
+  inputs: List<Input>,
+  output: Output,
+  mint: Value,
+  signers: List<VerificationKeyHash>,
+  reference_inputs: List<Input>,
+) -> Bool {
   let tx = Transaction {
     ..placeholder,
     inputs,
+    reference_inputs,
     outputs: [output],
     mint,
     extra_signatories: signers,
     validity_range: while_funding(),
   }
-  escrow.mint(CreateCampaign { seed: seed() }, script_hash, tx)
+  escrow.mint(registry_policy, CreateCampaign { seed: seed() }, script_hash, tx)
 }
 
 fn seed_input() -> List<Input> {
@@ -699,14 +765,84 @@ test create_fails_when_two_tokens_are_minted() fail {
   )
 }
 
+test create_fails_when_the_advisor_is_not_registered() fail {
+  let datum = campaign(0, [])
+  create_with_registry(
+    seed_input(),
+    script_output(datum, deposit),
+    new_token(),
+    [club_pkh, advisor_pkh],
+    [
+      registry_reference(
+        registry_policy,
+        RegistryDatum { ..test_registry(), advisors: [other_advisor_pkh] },
+      ),
+    ],
+  )
+}
+
+test create_fails_when_the_relayer_is_not_the_registry_relayer() fail {
+  let datum = EscrowDatum { ..campaign(0, []), relayer_pkh: backer_a_pkh }
+  create_case(
+    seed_input(),
+    script_output(datum, deposit),
+    new_token(),
+    [club_pkh, advisor_pkh],
+  )
+}
+
+test create_fails_without_the_registry() fail {
+  let datum = campaign(0, [])
+  create_with_registry(
+    seed_input(),
+    script_output(datum, deposit),
+    new_token(),
+    [club_pkh, advisor_pkh],
+    [],
+  )
+}
+
+test create_fails_with_a_registry_from_another_policy() fail {
+  let datum = campaign(0, [])
+  create_with_registry(
+    seed_input(),
+    script_output(datum, deposit),
+    new_token(),
+    [club_pkh, advisor_pkh],
+    [
+      registry_reference(
+        #"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        test_registry(),
+      ),
+    ],
+  )
+}
+
+test create_fails_when_the_registry_token_is_not_at_the_registry() fail {
+  let datum = campaign(0, [])
+  let elsewhere = registry_reference(registry_policy, test_registry())
+  create_with_registry(
+    seed_input(),
+    script_output(datum, deposit),
+    new_token(),
+    [club_pkh, advisor_pkh],
+    [
+      Input {
+        ..elsewhere,
+        output: Output { ..elsewhere.output, address: wallet(club_pkh) },
+      },
+    ],
+  )
+}
+
 test burn_succeeds() {
   let tx = Transaction { ..placeholder, mint: burn() }
-  escrow.mint(BurnToken, script_hash, tx)
+  escrow.mint(registry_policy, BurnToken, script_hash, tx)
 }
 
 test burn_fails_when_it_mints() fail {
   let tx = Transaction { ..placeholder, mint: new_token() }
-  escrow.mint(BurnToken, script_hash, tx)
+  escrow.mint(registry_policy, BurnToken, script_hash, tx)
 }
 
 // Contribute

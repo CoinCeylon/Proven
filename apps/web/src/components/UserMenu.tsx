@@ -9,6 +9,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   officer: 'Club Treasurer',
   advisor: 'Staff Advisor',
   auditor: 'Auditor',
+  admin: 'Proven Admin',
 };
 
 export function UserMenu() {
@@ -134,6 +135,15 @@ export function UserMenu() {
                 className="flex min-h-[40px] items-center rounded-[12px] px-3 text-[13px] font-bold text-[var(--lime)] hover:bg-[rgba(255,255,255,0.06)]"
               >
                 + Create campaign
+              </Link>
+            ) : null}
+            {currentUser.role === 'admin' ? (
+              <Link
+                to="/admin"
+                onClick={() => setOpen(false)}
+                className="flex min-h-[40px] items-center rounded-[12px] px-3 text-[13px] font-bold text-[var(--lime)] hover:bg-[rgba(255,255,255,0.06)]"
+              >
+                Admin console ›
               </Link>
             ) : null}
             {currentUser.role === 'auditor' ? (

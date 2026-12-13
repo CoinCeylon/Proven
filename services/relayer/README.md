@@ -26,6 +26,8 @@ pnpm start check compsoc-hackathon-2027      # where the escrow stands
 pnpm test
 ```
 
+`watch` and `once` also run the admin console jobs on every pass (see below).
+
 Node 22.18 or newer runs the TypeScript directly. On older Node 22, add `--experimental-strip-types`.
 
 ## How it is built
@@ -34,9 +36,11 @@ Node 22.18 or newer runs the TypeScript directly. On older Node 22, add `--exper
 |---|---|
 | `src/relayer.ts` | The logic: `settle` one milestone, `tick` over all open ones. No I/O of its own. |
 | `src/types.ts` | The interfaces: `Votes` (Midnight), `EscrowChain` (Cardano), `AppData` (Supabase). |
-| `src/adapters.ts` | Real connections: vote service client, Supabase, `dryRunChain` and `cardanoChain`. |
+| `src/ops.ts` | The admin console jobs: heartbeat, wallet checks, the registry mirror, registry changes and admin requests. |
+| `src/adapters.ts` | Real connections: vote service client, Supabase, `supabaseOps`, `dryRunChain` and `cardanoChain`. |
 | `contracts/cardano/src/chain.ts` | The Cardano side: finds the escrow, builds, signs and submits. |
 | `supabase/migrations/…_relayer_settlement.sql` | `begin_settlement` / `finish_settlement`, service key only. |
+| `supabase/migrations/…_admin_console.sql` | The admin console tables and the relayer's functions for them, service key only. |
 
 Milestones are matched by the app's id (`<campaign>-m<n>`) on Midnight and by number on Cardano
 (milestone `n` is escrow tranche `n - 1`).
@@ -50,8 +54,10 @@ Milestones are matched by the app's id (`<campaign>-m<n>`) on Midnight and by nu
 3. The transaction is signed and sent, then `finish_settlement` records it.
 
 If the relayer stops after step 2, the milestone stays `pending` and is **not** retried
-automatically. Run `pnpm start check <campaign>`: if the escrow is waiting on a later milestone or
-is closed, the transaction went through, so finish it by hand with its hash.
+automatically. The admin console flags it after 10 minutes. An admin asks the relayer to re-check
+the escrow: if the escrow is waiting on a later milestone or is closed, the transaction went through,
+and the admin records its hash; if not, the admin reopens the milestone and the next pass settles it.
+`pnpm start check <campaign>` shows the same from the command line.
 
 ## Cardano
 
@@ -64,8 +70,9 @@ is closed, the transaction went through, so finish it by hand with its hash.
 | Failed | `Refund`: every backer gets their part back, the campaign closes | relayer |
 | Any, after the milestone deadline | `Refund` | relayer (as fee payer only) |
 
-- Only campaigns that name this relayer's key and an approved advisor (`PROVEN_ADVISOR_PKHS` in
-  `contracts/cardano/src/keys.ts`) are settled. A look-alike campaign with other keys is ignored.
+- Only campaigns that name this relayer's key are settled. The escrow only creates campaigns whose
+  advisor is in the advisor registry and whose relayer is the registry's relayer, so the relayer key
+  must be the one in the registry.
 - The club is paid at the officer wallet in Supabase that holds the club key. If none does, it is
   paid at the club key's address with no stake part.
 - **Demo shortcut:** a release needs the advisor's signature. With `CARDANO_ADVISOR_MNEMONIC` set,
@@ -73,3 +80,20 @@ is closed, the transaction went through, so finish it by hand with its hash.
   Signing in the app (the advisor approves a pending transaction in Lace) is not built yet.
 - `open` checks the escrow first: a vote only opens once funding has closed (goal reached or funding
   deadline passed) and before the milestone deadline, because the escrow could not settle it otherwise.
+
+## Admin console jobs (`src/ops.ts`)
+
+Each pass of `watch` or `once` runs these steps after settling. One failing step does not stop the
+others, and the heartbeat is always written, with the last error, so the console shows it.
+
+| Step | What |
+|---|---|
+| Heartbeat | Relayer wallet balance and collateral, the vote service `/health`, campaigns past a milestone deadline (`relayer_status`). |
+| Wallet checks | Checks each advisor's or admin's signed challenge (CIP-30 `signData`) and that the key matches the address. Only then is the key linked to the profile. |
+| Registry mirror | Reads the registry UTxO from Cardano into `registry_state`, for display and for the approval guard. |
+| Registry changes | Builds the transaction for a proposed change, waits for the admins' Lace signatures, signs as fee payer and sends it, then marks it done once the registry shows it. Unsigned changes expire after 25 minutes. |
+| Admin requests | Re-check a pending settlement, refund a campaign past a milestone deadline, open a vote, close a vote and settle it. |
+
+With `RELAYER_CHAIN=dry-run` the Cardano steps are skipped, and requests that need Cardano fail
+with a message saying so. The vote service admin token never leaves the relayer: the console only
+writes requests to Supabase.

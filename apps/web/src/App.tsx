@@ -2,6 +2,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { RouteMessage } from '@/components/RouteMessage';
 import type { UserRole } from '@/data/types';
+import { AdminActivityScreen } from '@/screens/admin/AdminActivityScreen';
+import { AdminOverviewScreen } from '@/screens/admin/AdminOverviewScreen';
+import { AdminPeopleScreen } from '@/screens/admin/AdminPeopleScreen';
+import { AdvisorsScreen } from '@/screens/AdvisorsScreen';
 import { ApprovalsScreen } from '@/screens/ApprovalsScreen';
 import { AuditorScreen } from '@/screens/AuditorScreen';
 import { BackProjectScreen } from '@/screens/BackProjectScreen';
@@ -85,6 +89,31 @@ export function AppRoutes() {
         element={
           <RoleRoute roles={['advisor']}>
             <ApprovalsScreen />
+          </RoleRoute>
+        }
+      />
+      <Route path="/advisors" element={<AdvisorsScreen />} />
+      <Route
+        path="/admin"
+        element={
+          <RoleRoute roles={['admin']}>
+            <AdminOverviewScreen />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/admin/people"
+        element={
+          <RoleRoute roles={['admin']}>
+            <AdminPeopleScreen />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/admin/activity"
+        element={
+          <RoleRoute roles={['admin']}>
+            <AdminActivityScreen />
           </RoleRoute>
         }
       />

@@ -136,6 +136,27 @@ export function DashboardScreen() {
                 tone: 'text-[var(--periwinkle)]',
               },
             ]
+          : role === 'admin'
+            ? [
+                {
+                  label: 'Live campaigns',
+                  value: String(campaigns.filter((c) => (c.approval ?? 'live') === 'live').length),
+                },
+                {
+                  label: 'Awaiting approval',
+                  value: String(pendingReviews),
+                  tone: 'text-[var(--periwinkle)]',
+                },
+                {
+                  label: 'Votes open',
+                  value: String(campaigns.flatMap((c) => c.milestones).filter((m) => m.status === 'voting').length),
+                  tone: 'text-[var(--amber)]',
+                },
+                {
+                  label: 'Societies',
+                  value: String(Object.keys(clubs).length),
+                },
+              ]
           : [
               {
                 label: 'Escrow raised',
@@ -177,6 +198,14 @@ export function DashboardScreen() {
             >
               <PlusIcon width={18} height={18} />
               <span>Create campaign</span>
+            </Link>
+          ) : null}
+          {role === 'admin' ? (
+            <Link
+              to="/admin"
+              className="inline-flex min-h-[46px] items-center rounded-full bg-[var(--lime)] px-5 text-[14px] font-extrabold text-[var(--lime-ink)]"
+            >
+              Open admin console ›
             </Link>
           ) : null}
           {role === 'auditor' ? (
@@ -377,6 +406,18 @@ export function DashboardScreen() {
               ) : null}
               <AdvisorEvidenceQueue />
             </>
+          ) : null}
+
+          {role === 'admin' ? (
+            <Link
+              to="/admin"
+              className="proven-surface block rounded-[24px] p-5 hover:shadow-[inset_0_0_0_1px_var(--lime)]"
+            >
+              <b className="block text-[18px] font-extrabold">Admin console</b>
+              <span className="mt-1 block text-[14px] text-[var(--muted)]">
+                Relayer health, stuck settlements, the advisor registry on Cardano and the admin log.
+              </span>
+            </Link>
           ) : null}
 
           {role === 'auditor' ? (
