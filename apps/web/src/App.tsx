@@ -6,7 +6,7 @@ import { SignInDialog } from '@/components/SignInDialog';
 import type { UserRole } from '@/data/types';
 import { AdminActivityScreen } from '@/screens/admin/AdminActivityScreen';
 import { AdminOverviewScreen } from '@/screens/admin/AdminOverviewScreen';
-import { AdminPeopleScreen } from '@/screens/admin/AdminPeopleScreen';
+import { AdminAdvisorsScreen } from '@/screens/admin/AdminAdvisorsScreen';
 import { AdvisorsScreen } from '@/screens/AdvisorsScreen';
 import { ApprovalsScreen } from '@/screens/ApprovalsScreen';
 import { AuditorScreen } from '@/screens/AuditorScreen';
@@ -121,9 +121,9 @@ export function AppRoutes() {
         }
       />
       <Route path="/advisors" element={<AdvisorsScreen />} />
-      {/* Admin pages sign in with their own Supabase account (AdminPage), not the app's user. */}
+      {/* Each admin page checks for an admin session itself (AdminPage). */}
       <Route path="/admin" element={<AdminOverviewScreen />} />
-      <Route path="/admin/people" element={<AdminPeopleScreen />} />
+      <Route path="/admin/advisors" element={<AdminAdvisorsScreen />} />
       <Route path="/admin/activity" element={<AdminActivityScreen />} />
       <Route
         path="/auditor"
