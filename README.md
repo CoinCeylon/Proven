@@ -6,8 +6,6 @@ Proven is a crowdfunding app for university clubs and student projects. A club s
 
 Built by team Genesis Block (University of Moratuwa) for **UniHack 2026** by CoinCeylon.
 
-> The code is on the [`dev`](https://github.com/CoinCeylon/Proven/tree/dev) branch until submission (14 Dec 2026), then it is merged into `main`.
-
 **Live app:** https://proven-mauve.vercel.app. Pick a demo account (backer, club treasurer, staff advisor, auditor) on the sign-in screen. The live app saves to Supabase; its voting is the demo version, because the Midnight vote service runs on a local Midnight network (see [Status](#status-13-dec-2026)).
 
 ## How it works
@@ -33,11 +31,11 @@ Built by team Genesis Block (University of Moratuwa) for **UniHack 2026** by Coi
 
 | Folder | What | Stack |
 |---|---|---|
-| [`apps/web`](https://github.com/CoinCeylon/Proven/tree/dev/apps/web) | The app: discover campaigns, back, follow milestones, vote, club and advisor screens | React, Vite, PWA |
-| [`contracts/cardano`](https://github.com/CoinCeylon/Proven/blob/dev/contracts/cardano/README.md) | Escrow validator and transaction builders | Aiken (Plutus V3), Mesh SDK |
-| [`contracts/midnight`](https://github.com/CoinCeylon/Proven/blob/dev/contracts/midnight/README.md) | Private milestone vote contract and its HTTP vote service | Compact, Midnight.js |
-| [`services/relayer`](https://github.com/CoinCeylon/Proven/blob/dev/services/relayer/README.md) | Carries a closed Midnight vote to the Cardano escrow, never paying twice | Node.js, TypeScript |
-| [`supabase`](https://github.com/CoinCeylon/Proven/blob/dev/supabase/README.md) | Database schema, row-level security, settlement functions, demo seed | Postgres (Supabase) |
+| [`apps/web`](apps/web) | The app: discover campaigns, back, follow milestones, vote, club and advisor screens | React, Vite, PWA |
+| [`contracts/cardano`](contracts/cardano/README.md) | Escrow validator and transaction builders | Aiken (Plutus V3), Mesh SDK |
+| [`contracts/midnight`](contracts/midnight/README.md) | Private milestone vote contract and its HTTP vote service | Compact, Midnight.js |
+| [`services/relayer`](services/relayer/README.md) | Carries a closed Midnight vote to the Cardano escrow, never paying twice | Node.js, TypeScript |
+| [`supabase`](supabase/README.md) | Database schema, row-level security, settlement functions, demo seed | Postgres (Supabase) |
 
 ## Status (13 Dec 2026)
 
@@ -79,7 +77,7 @@ pnpm install
 pnpm dev            # http://localhost:5173, runs on built-in demo data
 ```
 
-To use real data and real votes, fill in `apps/web/.env.local` (see [`.env.example`](https://github.com/CoinCeylon/Proven/blob/dev/apps/web/.env.example)):
+To use real data and real votes, fill in `apps/web/.env.local` (see [`.env.example`](apps/web/.env.example)):
 
 | Variable | What |
 |---|---|

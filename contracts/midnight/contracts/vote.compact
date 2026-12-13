@@ -1,0 +1,90 @@
+// Proven – private milestone vote (one backer, one vote per milestone).
+// Backers are leaves in a Merkle tree of commitments; a vote proves membership
+// without revealing which leaf, and burns a per-milestone nullifier.
+pragma language_version >= 0.23;
+
+import CompactStandardLibrary;
+
+export enum VoteState { SETUP, OPEN, CLOSED }
+
+export sealed ledger campaignId: Bytes<32>;
+export sealed ledger organizer: Bytes<32>;
+
+export ledger backers: HistoricMerkleTree<10, Bytes<32>>;
+export ledger backerCount: Counter;
+export ledger nullifiers: Set<Bytes<32>>;
+
+export ledger state: VoteState;
+export ledger milestoneId: Bytes<32>;
+export ledger yesVotes: Counter;
+export ledger noVotes: Counter;
+export ledger passed: Boolean;
+
+witness localSecretKey(): Bytes<32>;
+witness findBacker(commitment: Bytes<32>): MerkleTreePath<10, Bytes<32>>;
+
+// Commitment a backer hands to the organizer after depositing on Cardano.
+export pure circuit backerCommitment(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "proven:backer:"), sk]);
+}
+
+pure circuit organizerKey(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "proven:organizer:"), sk]);
+}
+
+pure circuit nullifier(sk: Bytes<32>, milestone: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "proven:nullifier:"), sk, milestone]);
+}
+
+constructor(cid: Bytes<32>) {
+  campaignId = disclose(cid);
+  organizer = disclose(organizerKey(localSecretKey()));
+  state = VoteState.SETUP;
+}
+
+circuit assertOrganizer(): [] {
+  assert(organizerKey(localSecretKey()) == organizer, "only the organizer can do this");
+}
+
+// Organizer (relayer) adds a backer once their Cardano deposit is confirmed.
+export circuit registerBacker(commitment: Bytes<32>): [] {
+  assertOrganizer();
+  assert(state != VoteState.OPEN, "cannot add backers while a vote is open");
+  backers.insert(disclose(commitment));
+  backerCount.increment(1);
+}
+
+export circuit openVote(milestone: Bytes<32>): [] {
+  assertOrganizer();
+  assert(state != VoteState.OPEN, "a vote is already open");
+  milestoneId = disclose(milestone);
+  yesVotes.resetToDefault();
+  noVotes.resetToDefault();
+  passed = false;
+  state = VoteState.OPEN;
+}
+
+export circuit castVote(approve: Boolean): [] {
+  assert(state == VoteState.OPEN, "voting is not open");
+  const sk = localSecretKey();
+  const commitment = backerCommitment(sk);
+  const path = findBacker(commitment);
+  assert(path.leaf == commitment, "path is not for this backer");
+  assert(backers.checkRoot(disclose(merkleTreePathRoot<10, Bytes<32>>(path))), "not a registered backer");
+  const nul = disclose(nullifier(sk, milestoneId));
+  assert(!nullifiers.member(nul), "already voted on this milestone");
+  nullifiers.insert(nul);
+  if (disclose(approve)) {
+    yesVotes.increment(1);
+  } else {
+    noVotes.increment(1);
+  }
+}
+
+// Passes when at least 60% of all registered backers approved.
+export circuit closeVote(): [] {
+  assertOrganizer();
+  assert(state == VoteState.OPEN, "voting is not open");
+  passed = disclose(yesVotes.read() * 5 >= backerCount.read() * 3);
+  state = VoteState.CLOSED;
+}

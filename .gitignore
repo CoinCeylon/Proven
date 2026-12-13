@@ -10,6 +10,7 @@
 
 # Node.js dependencies, build output, and caches
 node_modules/
+build/
 dist/
 coverage/
 .vite/
@@ -25,7 +26,11 @@ pnpm-debug.log*
 /contracts/cardano/build/
 /supabase/.branches/
 /supabase/.temp/
+/supabase/.local/
 
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Local AI assistant notes
+CLAUDE.md
