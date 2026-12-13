@@ -40,6 +40,7 @@ export function voteServiceClient(baseUrl: string, adminToken?: string): Votes {
 export function dryRunChain(log: (msg: string) => void = console.log): EscrowChain {
   return {
     name: 'dry-run',
+    verifyProof: verifyWalletSignature,
     async prepare(req) {
       const kind = req.vote.passed ? 'release' : 'refund';
       return {
@@ -69,9 +70,27 @@ export interface CardanoEnv {
  * The real escrow on Preprod, through the Mesh builders in contracts/cardano.
  * Loaded on demand so the dry run does not need them installed.
  */
+/**
+ * Checks a wallet signature (CIP-30 signData). Pure cryptography, so it works without a Cardano
+ * connection. With `expectedAddress`, the signing key must also be that address's key.
+ */
+const verifyWalletSignature: NonNullable<EscrowChain['verifyProof']> = async (proof, expectedAddress) => {
+  const { verifyWalletProof, keyHashFromAddress } = await import('../../../contracts/cardano/src/index.ts');
+  const result = await verifyWalletProof(proof);
+  if (!result.ok || !expectedAddress) return result;
+  try {
+    if (keyHashFromAddress(expectedAddress) !== result.keyHash) {
+      return { ok: false, reason: 'The signing wallet is not the one saved on this admin profile.' };
+    }
+  } catch (e) {
+    return { ok: false, reason: `The admin profile wallet is not usable: ${e instanceof Error ? e.message : e}` };
+  }
+  return result;
+};
+
 export async function cardanoChain(env: CardanoEnv): Promise<EscrowChain> {
-  const { blockfrostChain, verifyWalletProof } = await import('../../../contracts/cardano/src/index.ts');
-  return { ...(await blockfrostChain(env)), verifyProof: verifyWalletProof };
+  const { blockfrostChain } = await import('../../../contracts/cardano/src/index.ts');
+  return { ...(await blockfrostChain(env)), verifyProof: verifyWalletSignature };
 }
 
 interface MilestoneRow {
@@ -191,6 +210,26 @@ export function supabaseOps(url: string, serviceKey: string): OpsData {
     },
     recordProofCheck: (profileId, challenge, valid, note) =>
       rpc('record_wallet_check', { p_profile: profileId, p_challenge: challenge, p_valid: valid, p_note: note }),
+    async pendingLogins() {
+      const { data, error } = await db
+        .from('admin_logins')
+        .select('id, profile_id, token_hash, address_hex, signature, cose_key, profiles(wallet_address)')
+        .eq('state', 'unchecked')
+        .order('created_at')
+        .limit(10);
+      if (error) throw new Error(`admin sign-ins: ${error.message}`);
+      type Row = { id: string; profile_id: string; token_hash: string; address_hex: string; signature: string; cose_key: string; profiles: { wallet_address: string } | null };
+      return (data as unknown as Row[]).map((r) => ({
+        id: r.id,
+        profileId: r.profile_id,
+        challenge: `Proven admin sign-in. Profile: ${r.profile_id}. Session: ${r.token_hash}`,
+        addressHex: r.address_hex,
+        signature: r.signature,
+        key: r.cose_key,
+        expectedAddress: r.profiles?.wallet_address ?? '',
+      }));
+    },
+    recordLogin: (id, valid, note) => rpc('record_admin_login', { p_id: id, p_valid: valid, p_note: note }),
     recordRegistry: (view) => rpc('record_registry_state', { p: { ref: view.ref, ...view.datum } }),
     async openRegistryChanges() {
       const { data, error } = await db

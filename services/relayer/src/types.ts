@@ -73,7 +73,8 @@ export interface EscrowChain {
     validUntil: number;
   }>;
   submitWithWitnesses?(unsignedTx: string, witnessSets: string[]): Promise<{ txHash: string }>;
-  verifyProof?(proof: WalletProof): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
+  /** `expectedAddress` (bech32): the signature must also come from that address's key. */
+  verifyProof?(proof: WalletProof, expectedAddress?: string): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
 }
 
 export interface DueRefund {
@@ -139,6 +140,14 @@ export interface PendingProof extends WalletProof {
   profileId: string;
 }
 
+/** An admin's signed sign-in, waiting for the relayer to open a session. */
+export interface PendingLogin extends WalletProof {
+  id: string;
+  profileId: string;
+  /** The wallet saved on the admin profile (bech32). */
+  expectedAddress: string;
+}
+
 export interface RegistryChange {
   id: string;
   kind: 'add' | 'remove';
@@ -163,6 +172,8 @@ export interface OpsData {
   recordStatus(status: RelayerStatus): Promise<void>;
   uncheckedProofs(): Promise<PendingProof[]>;
   recordProofCheck(profileId: string, challenge: string, valid: boolean, note: string | null): Promise<void>;
+  pendingLogins(): Promise<PendingLogin[]>;
+  recordLogin(id: string, valid: boolean, note: string | null): Promise<void>;
   recordRegistry(view: RegistryView): Promise<void>;
   openRegistryChanges(): Promise<RegistryChange[]>;
   setChangeTx(id: string, unsignedTx: string, validUntil: number): Promise<void>;

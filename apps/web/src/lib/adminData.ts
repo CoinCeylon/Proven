@@ -282,12 +282,49 @@ export const explorerTx = (hash: string) => `https://preprod.cardanoscan.io/tran
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+// The admin session: a random secret kept in this tab. Only its hash is stored in the database,
+// and the relayer opens the session once the admin's wallet has signed that hash.
+const SESSION_KEY = 'proven-admin-session';
+const SESSION_MS = 8 * 60 * 60 * 1000;
+
+interface StoredSession {
+  token: string;
+  adminId: string;
+  name: string;
+  expiresAt: number;
+}
+
+function readSession(): StoredSession | null {
+  try {
+    const s = JSON.parse(window.sessionStorage.getItem(SESSION_KEY) ?? 'null') as StoredSession | null;
+    return s && s.expiresAt > Date.now() ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const adminSignInMessage = (profileId: string, tokenHash: string) =>
+  `Proven admin sign-in. Profile: ${profileId}. Session: ${tokenHash}`;
+
 let adminClient: SupabaseClient | null = null;
-/** Its own client, so the admin session does not mix with the app's demo sign-in. */
+/** Sends the admin secret with every call, so the database knows which admin is asking. */
 function adminDb(): SupabaseClient {
   if (!URL_ || !KEY) throw new Error('Supabase is not configured');
   adminClient ??= createClient(URL_, KEY, {
-    auth: { storageKey: 'proven-admin', persistSession: true, autoRefreshToken: true },
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        const token = readSession()?.token;
+        if (token) headers.set('x-admin-token', token);
+        return fetch(input, { ...init, headers });
+      },
+    },
   });
   return adminClient;
 }
@@ -604,7 +641,7 @@ export function useAdminConsole() {
   const mock = useSyncExternalStore(subscribeMock, () => mockState);
   const [remote, setRemote] = useState<AdminSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [session, setSession] = useState<{ email: string; adminId: string; name: string } | null>(null);
+  const [session, setSession] = useState<{ adminId: string; name: string } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The clock the alerts and stuck checks use; it ticks with each refresh.
@@ -635,23 +672,12 @@ export function useAdminConsole() {
     const first = window.setTimeout(() => void reload(), 0);
     const timer = window.setInterval(() => void reload(), 15_000);
     const db = adminDb();
-    const whoami = async (email: string | undefined) => {
-      try {
-        const me = await rpc<{ id: string; name: string }>('admin_whoami', {});
-        if (liveRef.current) setSession({ email: email ?? '', adminId: me.id, name: me.name });
-      } catch (e) {
-        if (liveRef.current) {
-          setSession(null);
-          setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
-        }
-      }
-    };
-    void db.auth.getSession().then(({ data }) => {
-      if (data.session) void whoami(data.session.user.email);
-    });
-    const { data: sub } = db.auth.onAuthStateChange((event, s) => {
-      if (event === 'SIGNED_OUT' || !s) setSession(null);
-    });
+    // A session kept from earlier in this tab: check that the database still accepts it.
+    if (readSession()) {
+      void rpc<{ id: string; name: string }>('admin_whoami', {})
+        .then((me) => liveRef.current && setSession({ adminId: me.id, name: me.name }))
+        .catch(() => window.sessionStorage.removeItem(SESSION_KEY));
+    }
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
     if (import.meta.env.VITE_SUPABASE_REALTIME !== 'off') {
       channel = db.channel('proven-admin');
@@ -664,7 +690,6 @@ export function useAdminConsole() {
       liveRef.current = false;
       window.clearTimeout(first);
       window.clearInterval(timer);
-      sub.subscription.unsubscribe();
       if (channel) void db.removeChannel(channel);
     };
   }, [reload]);
@@ -702,28 +727,51 @@ export function useAdminConsole() {
     const mockState_ = () => mockState;
 
     return {
-      signIn: (email: string, password: string) =>
+      // The admin signs a message with their wallet. The relayer checks it and opens the session.
+      unlock: () =>
         run(
           'sign-in',
           async () => {
-            const { data: auth, error } = await adminDb().auth.signInWithPassword({ email, password });
-            if (error) throw new Error(error.message);
-            const who = await rpc<{ id: string; name: string }>('admin_whoami', {}).catch(async (e) => {
-              await adminDb().auth.signOut();
-              throw e;
+            const id = currentUser?.id;
+            if (!id || currentUser?.role !== 'admin') throw new Error('Sign in with an admin wallet first.');
+            const api = await connectWallet();
+            const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+            const tokenHash = await sha256Hex(secret);
+            const signed = await signChallenge(api, adminSignInMessage(id, tokenHash));
+            await rpc('request_admin_login', {
+              p_profile: id,
+              p_token_hash: tokenHash,
+              p_address_hex: signed.addressHex,
+              p_signature: signed.signature,
+              p_key: signed.key,
             });
-            setSession({ email: auth.user?.email ?? email, adminId: who.id, name: who.name });
+            // The relayer answers on its next pass.
+            const until = Date.now() + 90_000;
+            for (;;) {
+              await new Promise((r) => setTimeout(r, 2000));
+              const login = await rpc<{ state: string; note?: string }>('admin_login_state', { p_token_hash: tokenHash });
+              if (login.state === 'valid') break;
+              if (login.state === 'invalid') throw new Error(login.note || 'The wallet signature was not accepted.');
+              if (Date.now() > until) throw new Error('The relayer did not answer. Check that it is running, then try again.');
+            }
+            window.sessionStorage.setItem(
+              SESSION_KEY,
+              JSON.stringify({ token: secret, adminId: id, name: currentUser.name, expiresAt: Date.now() + SESSION_MS } satisfies StoredSession),
+            );
+            const me = await rpc<{ id: string; name: string }>('admin_whoami', {});
+            setSession({ adminId: me.id, name: me.name });
           },
-          'Signed in.',
+          'Admin changes are unlocked for 8 hours.',
         ),
-      signOut: () =>
+      lock: () =>
         run(
           'sign-out',
           async () => {
-            await adminDb().auth.signOut();
+            await rpc('admin_sign_out', {}).catch(() => {});
+            window.sessionStorage.removeItem(SESSION_KEY);
             setSession(null);
           },
-          'Signed out.',
+          'Admin changes are locked.',
         ),
 
       linkOwnWallet: () => run('link-wallet', async () => linkWallet(needMe().id), 'Wallet signed. The relayer checks it on its next pass.'),
@@ -960,7 +1008,7 @@ export function useAdminConsole() {
           'Reopened. The relayer settles it again on its next pass.',
         ),
     };
-  }, [me, run]);
+  }, [me, run, currentUser]);
 
   return {
     mode: remoteEnabled ? ('remote' as const) : ('mock' as const),
@@ -970,7 +1018,6 @@ export function useAdminConsole() {
     loadError,
     me,
     meKey,
-    signedInEmail: session?.email ?? null,
     canAct: Boolean(me),
     notice,
     dismissNotice: () => setNotice(null),

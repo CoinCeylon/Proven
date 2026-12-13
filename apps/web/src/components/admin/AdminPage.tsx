@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import type { AdminConsole } from '@/lib/adminData';
-import { buttonClass, fieldClass, labelClass } from './styles';
+import { buttonClass } from './styles';
 
 const SECTIONS = [
   { to: '/admin', label: 'Overview', end: true },
@@ -75,14 +75,12 @@ export function AdminPage({
 }
 
 function AdminSignInCard({ admin }: { admin: AdminConsole }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
 
   if (admin.mode === 'mock') {
     return (
       <p className="proven-surface mt-5 rounded-[20px] px-4 py-3 text-[14px] text-[var(--muted)]">
-        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, admins sign
-        in with their own account before they can change anything.
+        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, an admin
+        unlocks changes by signing with their wallet.
       </p>
     );
   }
@@ -91,49 +89,31 @@ function AdminSignInCard({ admin }: { admin: AdminConsole }) {
     return (
       <div className="proven-surface mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3">
         <p className="text-[14px]">
-          Signed in as <b>{admin.me.name}</b>
-          {admin.signedInEmail ? <span className="text-[var(--muted)]"> · {admin.signedInEmail}</span> : null}
+          Changes unlocked for <b>{admin.me.name}</b>
         </p>
-        <button type="button" onClick={() => void admin.signOut()} className={buttonClass.secondary}>
-          Sign out
+        <button type="button" onClick={() => void admin.lock()} className={buttonClass.secondary}>
+          Lock
         </button>
       </div>
     );
   }
 
   return (
-    <form
-      className="proven-surface mt-5 rounded-[24px] p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void admin.signIn(email, password);
-      }}
-    >
-      <h2 className="text-[18px] font-extrabold">Sign in to make changes</h2>
+    <section className="proven-surface mt-5 rounded-[24px] p-5">
+      <h2 className="text-[18px] font-extrabold">Unlock admin changes</h2>
       <p className="mt-1 text-[14px] text-[var(--muted)]">
-        Anyone on the team can look. Changes need an admin account, made with <code className="font-mono-code text-[13px]">supabase/add-admin.mjs</code>.
+        Anyone signed in as an admin can look. To change something, sign a message with your admin wallet. The relayer checks the
+        signature, which can take up to about 20 seconds. It costs nothing and sends no transaction.
       </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label className={labelClass}>
-          Email
-          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Password
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={fieldClass}
-          />
-        </label>
-        <button type="submit" disabled={admin.busy === 'sign-in'} className={`${buttonClass.primary} min-h-11`}>
-          {admin.busy === 'sign-in' ? 'Signing in…' : 'Sign in'}
-        </button>
-      </div>
-    </form>
+      <button
+        type="button"
+        disabled={admin.busy === 'sign-in'}
+        onClick={() => void admin.unlock()}
+        className={`${buttonClass.primary} mt-3 min-h-11`}
+      >
+        {admin.busy === 'sign-in' ? 'Waiting for the wallet and the relayer…' : 'Sign with wallet'}
+      </button>
+    </section>
   );
 }
 
