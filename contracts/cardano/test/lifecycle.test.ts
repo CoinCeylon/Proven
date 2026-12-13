@@ -15,6 +15,8 @@ import {
 import {
   ESCROW_POLICY_ID,
   ESCROW_SCRIPT_CBOR,
+  REGISTRY_POLICY_ID,
+  REGISTRY_TOKEN_NAME,
   addBacker,
   buildContributeTx,
   buildCreateCampaignTx,
@@ -30,11 +32,15 @@ import {
   escrowChain,
   keyAddress,
   refundAmounts,
+  registryAddress,
+  registryToCbor,
   releaseAmount,
   toCampaignUtxo,
   tokenNameFor,
   type CampaignUtxo,
   type EscrowDatum,
+  type RegistryDatum,
+  type RegistryUtxo,
   type Signer,
   type TxContext,
   type VoteResult,
@@ -48,6 +54,8 @@ const advisor = { pkh: pkh("2"), address: addressOf(pkh("2")) };
 const relayer = { pkh: pkh("3"), address: addressOf(pkh("3")) };
 const backerA = { pkh: pkh("4"), address: addressOf(pkh("4")) };
 const backerB = { pkh: pkh("5"), address: addressOf(pkh("5")) };
+const admin = { pkh: pkh("6"), address: addressOf(pkh("6")) };
+const outsider = { pkh: pkh("7"), address: addressOf(pkh("7")) };
 
 const offline = new OfflineFetcher("preprod");
 // Cast: Mesh 1.9 types OfflineFetcher.network as private.
@@ -107,6 +115,26 @@ function escrowOutput(
   return { utxo, datum, lovelace, tokenName };
 }
 
+/** A registry UTxO holding the real registry token. */
+function registryUtxo(datum: RegistryDatum, txHash: string, unit = REGISTRY_POLICY_ID + REGISTRY_TOKEN_NAME): RegistryUtxo {
+  const utxo: UTxO = {
+    input: { txHash, outputIndex: 0 },
+    output: {
+      address: registryAddress(),
+      amount: [
+        { unit: "lovelace", quantity: "2000000" },
+        { unit, quantity: "1" },
+      ],
+      plutusData: registryToCbor(datum),
+    },
+  };
+  offline.addUTxOs([utxo]);
+  return { utxo, datum };
+}
+
+const registryDatum: RegistryDatum = { admins: [admin.pkh], threshold: 1, relayer: relayer.pkh, advisors: [advisor.pkh] };
+const registry = registryUtxo(registryDatum, "d".repeat(64));
+
 const fundingDeadline = start + HOUR;
 const afterFunding = fundingDeadline + 60_000;
 
@@ -119,6 +147,7 @@ const campaignParams = {
   fundingDeadline,
   tranches: [30, 40, 30],
   deadlines: [start + 2 * HOUR, start + 3 * HOUR, start + 4 * HOUR],
+  registry,
 };
 
 async function create(params: Partial<typeof campaignParams> = {}): Promise<CampaignUtxo> {
@@ -357,28 +386,80 @@ describe("escrow lifecycle (offline, real validator)", () => {
     await assert.rejects(builder.complete(), /script evaluation failed/);
   });
 
-  it("refuses to mint a campaign token without the advisor", async () => {
+  /** A create tx built by hand, so the builder's own checks are skipped and only the validator decides. */
+  function handMint(options: { advisorPkh: string; signers: string[]; registryRef?: RegistryUtxo }) {
     const ctx = contextFor(club.address);
     const seed = ctx.walletUtxos[0];
     const seedRef = { txHash: seed.input.txHash, outputIndex: seed.input.outputIndex };
     const tokenName = tokenNameFor(seedRef);
-    const datum: EscrowDatum = { ...campaignParams, deposit: 3n * TADA, currentTranche: 0, backers: [] };
-    const builder = new MeshTxBuilder({ fetcher, network: "preprod" })
+    const { registry: _registry, ...params } = campaignParams;
+    const datum: EscrowDatum = { ...params, advisorPkh: options.advisorPkh, deposit: 3n * TADA, currentTranche: 0, backers: [] };
+    let builder = new MeshTxBuilder({ fetcher, network: "preprod" })
       .txIn(seed.input.txHash, seed.input.outputIndex, seed.output.amount, seed.output.address)
       .mintPlutusScriptV3()
       .mint("1", ESCROW_POLICY_ID, tokenName)
       .mintingScript(ESCROW_SCRIPT_CBOR)
-      .mintRedeemerValue(createCampaignRedeemer(seedRef), "JSON")
+      .mintRedeemerValue(createCampaignRedeemer(seedRef), "JSON");
+    if (options.registryRef) {
+      builder = builder.readOnlyTxInReference(options.registryRef.utxo.input.txHash, options.registryRef.utxo.input.outputIndex);
+    }
+    builder = builder
       .txOut(escrowAddress(), [
         { unit: "lovelace", quantity: "3000000" },
         { unit: campaignUnit(tokenName), quantity: "1" },
       ])
       .txOutInlineDatumValue(datumToData(datum), "JSON")
-      .txInCollateral(ctx.collateral!.input.txHash, 0, ctx.collateral!.output.amount, ctx.collateral!.output.address)
-      .requiredSignerHash(club.pkh)
+      .txInCollateral(ctx.collateral!.input.txHash, 0, ctx.collateral!.output.amount, ctx.collateral!.output.address);
+    for (const signer of options.signers) builder = builder.requiredSignerHash(signer);
+    return builder
       .invalidHereafter(unixTimeToEnclosingSlot(fundingDeadline, SLOT_CONFIG_NETWORK.preprod))
-      .changeAddress(club.address);
-    await assert.rejects(builder.complete(), /script evaluation failed/);
+      .changeAddress(club.address)
+      .complete();
+  }
+
+  it("mints a hand-built campaign that reads the registry", async () => {
+    await handMint({ advisorPkh: advisor.pkh, signers: [club.pkh, advisor.pkh], registryRef: registry });
+  });
+
+  it("refuses to mint a campaign token without the advisor", async () => {
+    await assert.rejects(
+      handMint({ advisorPkh: advisor.pkh, signers: [club.pkh], registryRef: registry }),
+      /script evaluation failed/
+    );
+  });
+
+  it("refuses to mint for an advisor who is not in the registry", async () => {
+    await assert.rejects(
+      handMint({ advisorPkh: outsider.pkh, signers: [club.pkh, outsider.pkh], registryRef: registry }),
+      /script evaluation failed/
+    );
+  });
+
+  it("refuses to mint without reading the registry", async () => {
+    await assert.rejects(handMint({ advisorPkh: advisor.pkh, signers: [club.pkh, advisor.pkh] }), /script evaluation failed/);
+  });
+
+  it("refuses a look-alike registry under another policy", async () => {
+    const fake = registryUtxo(
+      { ...registryDatum, advisors: [outsider.pkh] },
+      "a".repeat(63) + "1",
+      "ab".repeat(28) + REGISTRY_TOKEN_NAME
+    );
+    await assert.rejects(
+      handMint({ advisorPkh: outsider.pkh, signers: [club.pkh, outsider.pkh], registryRef: fake }),
+      /script evaluation failed/
+    );
+  });
+
+  it("builder explains an advisor outside the registry before building", async () => {
+    await assert.rejects(
+      buildCreateCampaignTx(contextFor(club.address), { ...campaignParams, advisorPkh: outsider.pkh }),
+      /not in the advisor registry/
+    );
+    await assert.rejects(
+      buildCreateCampaignTx(contextFor(club.address), { ...campaignParams, relayerPkh: outsider.pkh }),
+      /relayer from the advisor registry/
+    );
   });
 
   it("evaluator rejects a contribution that inflates the backer's amount", async () => {

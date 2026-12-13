@@ -4,7 +4,8 @@
  * releases (relayer and advisor sign), milestone 2 fails and both are refunded
  * (relayer signs alone).
  *
- * Needs contracts/.env: blockfrost_api_key, cardano_mnemonic.
+ * Needs contracts/.env: blockfrost_api_key, cardano_mnemonic, and the advisor
+ * registry on Preprod (npm run deploy-registry) listing account 2 and 3.
  * Account 0 funds the others (about 70 tADA the first time).
  * Accounts 1-5: club, advisor, relayer, backer A, backer B.
  *
@@ -18,6 +19,7 @@ import {
   buildSettlementTx,
   escrowAddress,
   findCampaignByToken,
+  findRegistry,
   lovelaceOf,
   refundAmounts,
   releaseAmount,
@@ -25,7 +27,19 @@ import {
   type CampaignUtxo,
   type VoteResult,
 } from "../src/index.ts";
-import { ACCOUNTS, ADA, MINUTE, context, mnemonic, provider, role, signAndSubmit, waitForOutput, type Role } from "./wallets.ts";
+import {
+  ACCOUNTS,
+  ADA,
+  MINUTE,
+  context,
+  mnemonic,
+  provider,
+  requireRegistry,
+  role,
+  signAndSubmit,
+  waitForOutput,
+  type Role,
+} from "./wallets.ts";
 
 const balance = (utxos: UTxO[]) => utxos.reduce((sum, utxo) => sum + lovelaceOf(utxo.output.amount), 0n);
 const hasCollateral = (utxos: UTxO[]) =>
@@ -78,6 +92,7 @@ async function main(): Promise<void> {
     return;
   }
 
+  requireRegistry();
   const words = mnemonic.split(/\s+/);
   const funder = await role("funder", ACCOUNTS.funder, words);
   const club = await role("club", ACCOUNTS.club, words);
@@ -112,6 +127,7 @@ async function main(): Promise<void> {
     fundingDeadline,
     tranches: [30, 40, 30],
     deadlines: [now + 30 * MINUTE, now + 60 * MINUTE, now + 90 * MINUTE],
+    registry: await findRegistry(provider),
   });
   const tokenName = created.tokenName!;
   console.log(`  campaign token: ${tokenName}`);

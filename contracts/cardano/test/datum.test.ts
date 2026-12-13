@@ -179,12 +179,13 @@ describe("escrow rules", () => {
     assert.match(openVoteProblem({ ...fixture, currentTranche: 0, backers: [] }, 1, 1_600_000) ?? "", /Nobody/);
   });
 
-  it("trusts only campaigns with the team relayer and an approved advisor", () => {
-    assert.equal(matchesKeys(fixture, {}), true);
-    assert.equal(matchesKeys(fixture, PROVEN_KEYS), false);
-    const trusted = { ...fixture, relayerPkh: PROVEN_KEYS.relayerPkh!, advisorPkh: PROVEN_KEYS.advisorPkhs![0] };
-    assert.equal(matchesKeys(trusted, PROVEN_KEYS), true);
-    assert.equal(matchesKeys({ ...trusted, advisorPkh: pkh("2") }, PROVEN_KEYS), false);
+  it("matches only the keys asked for", () => {
+    // The registry checks advisor and relayer at creation, so the default asks for nothing more.
+    assert.equal(matchesKeys(fixture, PROVEN_KEYS), true);
+    assert.equal(matchesKeys(fixture, { relayerPkh: fixture.relayerPkh }), true);
+    assert.equal(matchesKeys(fixture, { relayerPkh: pkh("9") }), false);
+    assert.equal(matchesKeys(fixture, { advisorPkhs: [pkh("9"), fixture.advisorPkh] }), true);
+    assert.equal(matchesKeys(fixture, { advisorPkhs: [pkh("9")] }), false);
     assert.equal(keyAddress(pkh("4")), backerA);
   });
 });

@@ -57,7 +57,7 @@ export async function listCampaigns(fetcher: IFetcher, networkId: number = NETWO
 
 /**
  * The campaign holding this token. Store the token name when the campaign is
- * created. Only campaigns that name the trusted keys count.
+ * created. `expected` narrows it to campaigns naming those keys.
  */
 export async function findCampaignByToken(
   fetcher: IFetcher,
@@ -71,15 +71,14 @@ export async function findCampaignByToken(
     throw new Error(`No open campaign holds token ${tokenName}.`);
   }
   if (!matchesKeys(campaign.datum, expected)) {
-    throw new Error(`The campaign with token ${tokenName} does not use the trusted relayer and advisor keys.`);
+    throw new Error(`The campaign with token ${tokenName} does not name the expected keys.`);
   }
   return campaign;
 }
 
 /**
- * Finds a campaign by slug. Anyone can mint a campaign with any keys, so only
- * campaigns that name the trusted relayer and advisor count (PROVEN_KEYS by
- * default). Throws unless exactly one matches.
+ * Finds a campaign by slug. The escrow only mints campaigns whose advisor and
+ * relayer are in the registry. Throws unless exactly one matches.
  */
 export async function findCampaign(
   fetcher: IFetcher,
@@ -87,7 +86,7 @@ export async function findCampaign(
   expected: CampaignKeys = PROVEN_KEYS,
   networkId: number = NETWORK_ID
 ): Promise<CampaignUtxo> {
-  const matches = await trustedCampaigns(fetcher, campaignId, expected, networkId);
+  const matches = await matchingCampaigns(fetcher, campaignId, expected, networkId);
   if (matches.length === 0) {
     throw new Error(`No escrow found for campaign "${campaignId}".`);
   }
@@ -97,7 +96,7 @@ export async function findCampaign(
   return matches[0];
 }
 
-async function trustedCampaigns(
+async function matchingCampaigns(
   fetcher: IFetcher,
   campaignId: string,
   expected: CampaignKeys,
@@ -109,8 +108,8 @@ async function trustedCampaigns(
 }
 
 /**
- * Trusted campaigns with backers that are past their current milestone
- * deadline. Anyone may refund them. One with no backers needs the club.
+ * Campaigns with backers that are past their current milestone deadline.
+ * Anyone may refund them. One with no backers needs the club.
  */
 export async function campaignsDueForRefund(
   fetcher: IFetcher,
@@ -134,7 +133,7 @@ export async function escrowStatus(
   expected: CampaignKeys = PROVEN_KEYS,
   networkId: number = NETWORK_ID
 ): Promise<EscrowStatus> {
-  const matches = await trustedCampaigns(fetcher, campaignId, expected, networkId);
+  const matches = await matchingCampaigns(fetcher, campaignId, expected, networkId);
   if (matches.length === 0) return { open: false };
   if (matches.length > 1) {
     throw new Error(`Found ${matches.length} escrows for campaign "${campaignId}".`);

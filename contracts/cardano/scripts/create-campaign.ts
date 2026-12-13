@@ -7,18 +7,12 @@
  *
  * Times are +<n>m, +<n>h, +<n>d from now, or a date such as 2027-02-10T18:00.
  * The slug must be the campaign id in Supabase. Wallets come from contracts/.env
- * (account 1 club, 2 advisor, 3 relayer). Set VOTE_SERVICE_URL and
- * VOTE_ADMIN_TOKEN to deploy the vote contract too.
+ * (account 1 club, 2 advisor, 3 relayer). The advisor and relayer must be in
+ * the advisor registry. Set VOTE_SERVICE_URL and VOTE_ADMIN_TOKEN to deploy the
+ * vote contract too.
  */
-import {
-  ESCROW_POLICY_ID,
-  PROVEN_ADVISOR_PKHS,
-  PROVEN_RELAYER_PKH,
-  buildCreateCampaignTx,
-  escrowAddress,
-  escrowStatus,
-} from "../src/index.ts";
-import { ACCOUNTS, ADA, context, mnemonic, provider, role, signAndSubmit, waitForOutput } from "./wallets.ts";
+import { ESCROW_POLICY_ID, buildCreateCampaignTx, escrowAddress, escrowStatus, findRegistry } from "../src/index.ts";
+import { ACCOUNTS, ADA, context, mnemonic, provider, requireRegistry, role, signAndSubmit, waitForOutput } from "./wallets.ts";
 
 const UNITS: Record<string, number> = { m: 60_000, h: 3_600_000, d: 86_400_000 };
 
@@ -67,6 +61,7 @@ async function main(): Promise<void> {
     throw new Error("The slug must be 1 to 64 lower-case letters, digits or dashes.");
   }
   if (!mnemonic) throw new Error("Set cardano_mnemonic in contracts/.env.");
+  requireRegistry();
 
   const now = Date.now();
   const tranches = (flags.percents ?? "30,40,30").split(",").map(Number);
@@ -80,9 +75,7 @@ async function main(): Promise<void> {
   const club = await role("club", ACCOUNTS.club, words);
   const advisor = await role("advisor", ACCOUNTS.advisor, words);
   const relayer = await role("relayer", ACCOUNTS.relayer, words);
-  if (relayer.pkh !== PROVEN_RELAYER_PKH || !PROVEN_ADVISOR_PKHS.includes(advisor.pkh)) {
-    throw new Error("These wallets are not the trusted relayer and advisor in src/keys.ts, so the app would ignore the campaign.");
-  }
+  const registry = await findRegistry(provider);
 
   const existing = await escrowStatus(provider, slug);
   if (existing.open) {
@@ -102,6 +95,7 @@ async function main(): Promise<void> {
     fundingDeadline,
     tranches,
     deadlines,
+    registry,
   });
   const txHash = await signAndSubmit("create (club and advisor sign)", created.unsignedTx, [club, advisor]);
   await waitForOutput(escrowAddress(), txHash);

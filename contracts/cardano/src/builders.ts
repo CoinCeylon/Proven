@@ -30,12 +30,13 @@ import {
 } from "./datum.ts";
 import { keyAddress } from "./keys.ts";
 import { campaignUnit, withLovelace, type CampaignUtxo } from "./query.ts";
+import type { RegistryUtxo } from "./registry.ts";
 
 /** Creation deposit, covers the minimum UTxO. */
 export const DEFAULT_DEPOSIT = 3_000_000n;
 
 /** CIP-20 message label. */
-const MESSAGE_LABEL = 674;
+export const MESSAGE_LABEL = 674;
 
 type ProvenNetwork = "preprod" | "preview";
 
@@ -69,7 +70,7 @@ export interface BuiltTx {
   requiredSigners?: string[];
 }
 
-function newBuilder(ctx: TxContext): MeshTxBuilder {
+export function newBuilder(ctx: TxContext): MeshTxBuilder {
   return new MeshTxBuilder({
     fetcher: ctx.fetcher,
     evaluator: ctx.evaluator,
@@ -77,7 +78,7 @@ function newBuilder(ctx: TxContext): MeshTxBuilder {
   });
 }
 
-function slotOf(ctx: TxContext, timeMs: number): number {
+export function slotOf(ctx: TxContext, timeMs: number): number {
   return unixTimeToEnclosingSlot(timeMs, SLOT_CONFIG_NETWORK[ctx.network ?? "preprod"]);
 }
 
@@ -96,7 +97,7 @@ export function pickCollateral(utxos: UTxO[]): UTxO {
 }
 
 /** Wallet UTxOs minus the collateral, so the collateral is not spent. */
-function fundingUtxos(ctx: TxContext): UTxO[] {
+export function fundingUtxos(ctx: TxContext): UTxO[] {
   const collateral = ctx.collateral ?? ctx.walletUtxos.find(isCollateralCandidate);
   if (!collateral) return ctx.walletUtxos;
   const others = ctx.walletUtxos.filter(
@@ -130,7 +131,7 @@ function payAtLeast(builder: MeshTxBuilder, address: string, lovelace: bigint, p
 }
 
 /** CIP-20 lines are at most 64 bytes. */
-function message(lines: string[]): { msg: string[] } {
+export function message(lines: string[]): { msg: string[] } {
   const chunks: string[] = [];
   for (const line of lines) {
     for (let i = 0; i < line.length; i += 64) {
@@ -174,11 +175,13 @@ export interface CreateCampaignParams {
   /** One per milestone (POSIX ms), after the funding deadline. */
   deadlines: number[];
   depositLovelace?: bigint;
+  /** The advisor registry (findRegistry). The tx reads it; the escrow checks the advisor and relayer in it. */
+  registry: RegistryUtxo;
 }
 
 /** Mints the campaign token and locks the deposit with it. Club and advisor sign. */
 export async function buildCreateCampaignTx(ctx: TxContext, params: CreateCampaignParams): Promise<BuiltTx> {
-  const { depositLovelace = DEFAULT_DEPOSIT, ...campaign } = params;
+  const { depositLovelace = DEFAULT_DEPOSIT, registry, ...campaign } = params;
   const datum: EscrowDatum = {
     ...campaign,
     deposit: depositLovelace,
@@ -192,6 +195,12 @@ export async function buildCreateCampaignTx(ctx: TxContext, params: CreateCampai
   const now = ctx.now ?? Date.now();
   if (datum.fundingDeadline <= now) {
     throw new Error("The funding deadline is already in the past.");
+  }
+  if (!registry.datum.advisors.includes(datum.advisorPkh)) {
+    throw new Error("The advisor is not in the advisor registry. Ask a Proven admin to add them.");
+  }
+  if (registry.datum.relayer !== datum.relayerPkh) {
+    throw new Error("The campaign must name the relayer from the advisor registry.");
   }
 
   // Spending the seed makes the token name unique.
@@ -212,6 +221,7 @@ export async function buildCreateCampaignTx(ctx: TxContext, params: CreateCampai
     .mint("1", ESCROW_POLICY_ID, tokenName)
     .mintingScript(ESCROW_SCRIPT_CBOR)
     .mintRedeemerValue(createCampaignRedeemer(seedRef), "JSON")
+    .readOnlyTxInReference(registry.utxo.input.txHash, registry.utxo.input.outputIndex)
     .txOut(escrowAddress(), [
       { unit: "lovelace", quantity: depositLovelace.toString() },
       { unit: campaignUnit(tokenName), quantity: "1" },
