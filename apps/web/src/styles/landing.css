@@ -32,6 +32,64 @@
   background-image: none;
 }
 
+/* Glossy surfaces: a lit top edge, a 1px rim and depth below. */
+.landing-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 48px -24px rgba(0, 0, 0, 0.7);
+}
+
+.landing-solid {
+  background: linear-gradient(180deg, #1b201d, #151916);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 40px -18px rgba(0, 0, 0, 0.8);
+}
+
+/* The app window in the hero. */
+.landing-window {
+  position: relative;
+  border-radius: 28px;
+  padding: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 40%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 40px 80px -30px rgba(0, 0, 0, 0.9);
+}
+.landing-window::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(180, 209, 122, 0.8), transparent);
+}
+.landing-window-screen {
+  border-radius: 21px;
+  background:
+    radial-gradient(70% 50% at 50% 0%, rgba(180, 209, 122, 0.08), transparent 70%),
+    #101411;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+/* Fades the bottom of a block into the panel behind it. */
+.landing-fade {
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+  mask-image: linear-gradient(180deg, #000 72%, transparent);
+}
+
+/* The avatar button. */
+.landing-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
 /* The paper card inside an ink panel. */
 .landing-paper {
   --text: #171a16;

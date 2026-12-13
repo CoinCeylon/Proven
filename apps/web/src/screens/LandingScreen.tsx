@@ -1,13 +1,19 @@
 import { useEffect, type ReactNode } from 'react';
+import { Avatar, AvatarStack } from '@/components/Avatar';
 import {
   ArrowRightIcon,
+  BellIcon,
   CheckIcon,
+  DashboardIcon,
+  DiscoverIcon,
   FileIcon,
   ImageIcon,
   LockIcon,
   PlusIcon,
   ProvenMark,
+  SearchIcon,
   ShieldCheckIcon,
+  VotesIcon,
   WalletIcon,
 } from '@/components/Icons';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
@@ -16,152 +22,331 @@ import '@/styles/landing.css';
 
 const REPO = 'https://github.com/CoinCeylon/Proven';
 const ESCROW = 'addr_test1wzm896sx6zxa44a9chgqadxld2trfvu423f723vdr3fyvsqekadc0';
+const short = (s: string) => `${s.slice(0, 10)}…${s.slice(-4)}`;
 
-/* Hero: the product itself, as an example campaign. */
+/* ------------------------------------------------------------------ */
+/* Hero: a window onto the app (an example campaign, labelled)          */
+/* ------------------------------------------------------------------ */
 
-const EXAMPLE_MILESTONES = [
-  { label: 'Venue booked', amount: 'Rs 90,000', state: 'Released', tone: 'lime' },
-  { label: 'Event held', amount: 'Rs 120,000', state: 'Voting', tone: 'amber' },
-  { label: 'Prizes paid', amount: 'Rs 90,000', state: 'Locked', tone: 'muted' },
+const MILESTONES = [
+  { label: 'Venue booked', amount: 'Rs 90,000', due: 'Paid 2 Nov', state: 'Released', tone: 'lime', fill: 100 },
+  { label: 'Event held', amount: 'Rs 120,000', due: 'Vote closes in 2 days', state: 'Voting', tone: 'amber', fill: 64 },
+  { label: 'Prizes paid', amount: 'Rs 90,000', due: 'Due 30 Jan', state: 'Locked', tone: 'muted', fill: 0 },
 ] as const;
 
-const TONE_PILL = {
+const PILL = {
   lime: 'bg-[var(--lime-tint)] text-[var(--lime)]',
   amber: 'bg-[var(--amber-tint)] text-[var(--amber)]',
-  muted: 'bg-[var(--surface-3)] text-[var(--muted)]',
+  muted: 'bg-white/[0.06] text-[var(--muted)]',
 };
+const BAR = { lime: 'bg-[var(--lime)]', amber: 'bg-[var(--amber)]', muted: 'bg-white/10' };
 
-function CampaignCard() {
+function SideLink({ icon, label, active, badge }: { icon: ReactNode; label: string; active?: boolean; badge?: string }) {
   return (
-    <figure
-      aria-label="Example campaign"
-      className="landing-paper w-full rounded-[28px] p-5 shadow-[0_30px_60px_-20px_rgba(0,0,0,0.6)] sm:p-6 lg:w-[360px]"
+    <span
+      className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-semibold ${
+        active ? 'landing-glass text-[var(--text)]' : 'text-[var(--muted)]'
+      }`}
     >
-      <figcaption className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#171a16] text-[13px] font-bold text-[#f1f0e9]">
-            CS
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[14px] font-bold">CompSoc</span>
-            <span className="block text-[13px] text-[var(--muted)]">Example campaign</span>
-          </span>
-        </span>
-        <span className="rounded-full border border-[var(--line)] px-2.5 py-1 text-[12px] font-semibold text-[var(--muted)]">
-          3 milestones
-        </span>
-      </figcaption>
-
-      <p className="mt-5 text-[22px] font-semibold tracking-[-0.02em]">Hackathon Night 2027</p>
-      <p className="mt-1 flex items-baseline gap-2">
-        <span className="text-[30px] font-semibold tracking-[-0.03em]">Rs 204,000</span>
-        <span className="text-[14px] text-[var(--muted)]">of Rs 300,000</span>
-      </p>
-
-      <div className="mt-4 flex h-2 gap-1" aria-hidden="true">
-        <i className="block flex-[30] rounded-full bg-[var(--lime)]" />
-        <i className="relative block flex-[40] overflow-hidden rounded-full bg-[var(--surface-3)]">
-          <i className="absolute inset-y-0 left-0 w-[64%] rounded-full bg-[var(--amber)]" />
-        </i>
-        <i className="block flex-[30] rounded-full bg-[var(--surface-3)]" />
-      </div>
-
-      <ol className="mt-4 divide-y divide-[var(--line)]">
-        {EXAMPLE_MILESTONES.map((m, i) => (
-          <li key={m.label} className="flex items-center justify-between gap-3 py-2.5">
-            <span className="min-w-0">
-              <span className="block text-[15px] font-semibold">
-                <span className="text-[var(--muted)]">{i + 1}.</span> {m.label}
-              </span>
-              <span className="block text-[13px] text-[var(--muted)]">{m.amount}</span>
-            </span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold ${TONE_PILL[m.tone]}`}>
-              {m.state}
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--line)] pt-3.5">
-        <span className="flex items-center gap-2">
-          <span className="flex -space-x-2" aria-hidden="true">
-            {['#d9e5c3', '#f0e0b8', '#d9dcf3', '#ecd6d0'].map((c, i) => (
-              <i
-                key={c}
-                className="relative block h-6 w-6 rounded-full border-2 border-[#f8f7f2]"
-                style={{ backgroundColor: c, zIndex: 4 - i }}
-              />
-            ))}
-          </span>
-          <span className="text-[13px] font-semibold">41 backers</span>
-        </span>
-        <span className="font-mono text-[12px] text-[var(--muted)]">
-          {ESCROW.slice(0, 10)}…{ESCROW.slice(-4)}
-        </span>
-      </div>
-    </figure>
+      {icon}
+      <span className="flex-1">{label}</span>
+      {badge ? (
+        <span className="rounded-full bg-[var(--amber-tint)] px-1.5 text-[11px] font-bold text-[var(--amber)]">{badge}</span>
+      ) : null}
+    </span>
   );
 }
 
-function VoteCard({ className = '' }: { className?: string }) {
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div
-      className={`w-full rounded-[24px] border border-[var(--ink-line)] bg-[var(--ink-2)] p-5 shadow-[0_24px_50px_-18px_rgba(0,0,0,0.7)] lg:w-[300px] ${className}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--periwinkle)]">
-          <ShieldCheckIcon width={15} height={15} />
+    <div className="landing-glass rounded-[14px] px-3.5 py-3">
+      <span className="block text-[12px] text-[var(--muted)]">{label}</span>
+      <span className="mt-1 flex items-baseline gap-2 whitespace-nowrap">
+        <span className="text-[16px] font-semibold sm:text-[20px] tracking-[-0.02em]">{value}</span>
+        <span className="hidden rounded-full sm:inline bg-[var(--lime-tint)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--lime)]">{note}</span>
+      </span>
+    </div>
+  );
+}
+
+function VotePanel() {
+  return (
+    <div className="landing-glass rounded-[16px] p-4">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--periwinkle)]">
+          <ShieldCheckIcon width={14} height={14} />
           Private vote
         </span>
-        <span className="text-[12px] text-[var(--muted)]">Closes in 2 days</span>
+        <span className="text-[11px] text-[var(--muted)]">2 days left</span>
       </div>
-      <p className="mt-3 text-[15px] font-semibold">Milestone 2 · Event held</p>
+      <p className="mt-2 text-[14px] font-semibold">Milestone 2 · Event held</p>
       <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-[34px] font-semibold tracking-[-0.03em]">64%</span>
-        <span className="text-[14px] text-[var(--muted)]">voted yes so far</span>
+        <span className="text-[30px] font-semibold tracking-[-0.03em]">64%</span>
+        <span className="text-[12px] text-[var(--muted)]">yes so far</span>
       </p>
-      <div className="relative mt-3 h-2 rounded-full bg-[var(--ink-3)]" aria-hidden="true">
+      <div className="relative mt-2 h-1.5 rounded-full bg-white/10" aria-hidden="true">
         <i className="absolute inset-y-0 left-0 w-[64%] rounded-full bg-[var(--lime)]" />
-        <i className="absolute -top-1.5 left-[60%] h-5 w-[2px] rounded-full bg-[var(--text)]" />
+        <i className="absolute -top-1 left-[60%] h-3.5 w-[2px] rounded-full bg-[var(--text)]" />
       </div>
-      <p className="mt-2.5 text-[12px] text-[var(--muted)]">60% needed · each vote stays secret on Midnight</p>
+      <div className="mt-3 flex items-center justify-between">
+        <span className="flex items-center gap-2">
+          <AvatarStack people={['nimali', 'dilan', 'ravindu']} size={22} ring="#161b18" />
+          <span className="text-[11px] text-[var(--muted)]">26 of 41 voted</span>
+        </span>
+      </div>
+      <span className="mt-3 flex h-9 items-center justify-center rounded-full bg-[var(--lime)] text-[13px] font-bold text-[var(--lime-ink)]">
+        Vote privately
+      </span>
     </div>
   );
 }
 
-function HeroVisual() {
+function EscrowPanel() {
   return (
-    <div className="relative mx-auto w-full max-w-[520px] lg:h-[700px] lg:max-w-none">
-      <div className="landing-rise landing-rise-2 absolute right-0 top-10 z-20 hidden items-center gap-2.5 rounded-full border border-[var(--ink-line)] bg-[var(--ink-2)] py-2 pl-2 pr-4 shadow-[0_16px_30px_-12px_rgba(0,0,0,0.7)] lg:flex">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]">
-          <LockIcon width={15} height={15} />
+    <div className="landing-glass rounded-[16px] p-4">
+      <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--muted)]">
+        <LockIcon width={13} height={13} />
+        Escrow on Cardano
+      </span>
+      <p className="mt-2 text-[22px] font-semibold tracking-[-0.02em]">Rs 114,000</p>
+      <p className="text-[11px] text-[var(--muted)]">still locked for milestones 2 and 3</p>
+      <div className="mt-3 flex flex-col gap-1.5 border-t border-white/[0.07] pt-3 text-[12px]">
+        <span className="flex items-center justify-between">
+          <span className="text-[var(--muted)]">Club treasurer</span>
+          <span className="flex items-center gap-1 font-semibold text-[var(--lime)]">
+            <CheckIcon width={11} height={11} /> Signed
+          </span>
         </span>
-        <span className="leading-tight">
-          <span className="block text-[13px] font-semibold">Escrow locked</span>
-          <span className="block text-[12px] text-[var(--muted)]">Club and advisor signed</span>
+        <span className="flex items-center justify-between">
+          <span className="text-[var(--muted)]">Staff advisor</span>
+          <span className="flex items-center gap-1 font-semibold text-[var(--lime)]">
+            <CheckIcon width={11} height={11} /> Signed
+          </span>
         </span>
+        <span className="mt-1 font-mono text-[11px] text-[var(--muted)]">{short(ESCROW)}</span>
       </div>
-
-      <div className="landing-rise relative z-10 lg:absolute lg:left-0 lg:top-20">
-        <CampaignCard />
-      </div>
-
-      <div className="landing-rise landing-rise-3 absolute left-0 top-0 z-20 hidden items-center gap-3 rounded-[18px] border border-[var(--ink-line)] bg-[var(--ink-2)] p-3 pr-5 shadow-[0_16px_30px_-12px_rgba(0,0,0,0.7)] lg:flex">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--lime-tint)] text-[var(--lime)]">
-          <CheckIcon width={16} height={16} />
-        </span>
-        <span className="leading-tight">
-          <span className="block text-[14px] font-semibold">Rs 90,000 released</span>
-          <span className="block text-[12px] text-[var(--muted)]">Milestone 1 · 78% voted yes</span>
-        </span>
-      </div>
-
-      <VoteCard className="landing-rise landing-rise-3 relative z-20 mt-3 lg:absolute lg:bottom-0 lg:right-0 lg:mt-0" />
     </div>
   );
 }
 
-/* Sections */
+function AppWindow() {
+  return (
+    <div className="landing-window">
+      <div className="landing-window-screen">
+        {/* Top bar */}
+        <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
+          <span className="flex items-center gap-2 text-[14px] font-bold">
+            <ProvenMark className="w-[22px]" />
+            Proven
+            <span className="hidden font-medium text-[var(--muted)] sm:inline">/ Campaigns</span>
+          </span>
+          <span className="landing-glass mx-auto hidden h-9 w-full max-w-[340px] items-center gap-2 rounded-full px-3.5 text-[12px] text-[var(--muted)] md:flex">
+            <SearchIcon width={14} height={14} />
+            Search campaigns and clubs
+            <span className="ml-auto rounded-md border border-white/10 px-1.5 font-mono text-[10px]">⌘K</span>
+          </span>
+          <span className="ml-auto flex items-center gap-2 md:ml-0">
+            <span className="landing-glass relative flex h-9 w-9 items-center justify-center rounded-full">
+              <BellIcon width={15} height={15} />
+              <i className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[var(--amber)]" />
+            </span>
+            <Avatar who="nimali" size={34} ring="#101411" />
+          </span>
+        </div>
+
+        <div className="grid lg:grid-cols-[196px_minmax(0,1fr)_256px]">
+          {/* Sidebar */}
+          <aside className="hidden flex-col gap-1 border-r border-white/[0.06] p-3 lg:flex">
+            <SideLink icon={<DiscoverIcon width={15} height={15} />} label="Discover" active />
+            <SideLink icon={<DashboardIcon width={15} height={15} />} label="Dashboard" />
+            <SideLink icon={<VotesIcon width={15} height={15} />} label="Votes" badge="1" />
+            <SideLink icon={<BellIcon width={15} height={15} />} label="Updates" />
+            <span className="mt-4 px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--muted)] opacity-70">
+              Backing
+            </span>
+            {['CompSoc', 'Robotics Club', 'Rotaract'].map((c) => (
+              <span key={c} className="flex items-center gap-2 px-2.5 py-1.5 text-[13px] text-[var(--muted)]">
+                <span className="text-[var(--lime)]">#</span>
+                {c}
+              </span>
+            ))}
+            <span className="landing-glass mt-6 rounded-[12px] p-3">
+              <span className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                <WalletIcon width={12} height={12} /> Lace · Preprod
+              </span>
+              <span className="mt-1 block text-[15px] font-semibold">412 tADA</span>
+            </span>
+          </aside>
+
+          {/* Campaign */}
+          <div className="min-w-0 p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="flex items-center gap-2 text-[12px] text-[var(--muted)]">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-[#f1f0e9] text-[9px] font-bold text-[#101411]">
+                    CS
+                  </span>
+                  CompSoc · Example campaign
+                </span>
+                <p className="mt-1.5 text-[22px] font-semibold tracking-[-0.025em] sm:text-[24px]">Hackathon Night 2027</p>
+              </div>
+              <span className="hidden h-9 shrink-0 items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-bold text-[var(--lime-ink)] sm:flex">
+                + Back this
+              </span>
+            </div>
+
+            <div className="mt-3 flex gap-4 border-b border-white/[0.06] text-[13px] font-semibold">
+              <span className="border-b-2 border-[var(--lime)] pb-2">Milestones</span>
+              <span className="pb-2 text-[var(--muted)]">Proof</span>
+              <span className="pb-2 text-[var(--muted)]">Backers</span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2.5">
+              <Tile label="Raised" value="Rs 204k" note="68%" />
+              <Tile label="Backers" value="41" note="+6" />
+              <Tile label="Released" value="Rs 90k" note="1 of 3" />
+            </div>
+
+            <div className="landing-glass mt-3 rounded-[16px] p-4">
+              <div className="flex h-2 gap-1" aria-hidden="true">
+                {MILESTONES.map((m) => (
+                  <i key={m.label} className="relative block flex-1 overflow-hidden rounded-full bg-white/10">
+                    <i className={`absolute inset-y-0 left-0 rounded-full ${BAR[m.tone]}`} style={{ width: `${m.fill}%` }} />
+                  </i>
+                ))}
+              </div>
+              <ol className="mt-2 divide-y divide-white/[0.06]">
+                {MILESTONES.map((m, i) => (
+                  <li key={m.label} className="flex items-center gap-3 py-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[12px] font-bold text-[var(--muted)]">
+                      {i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-semibold">{m.label}</span>
+                      <span className="block text-[12px] text-[var(--muted)]">
+                        {m.amount} · {m.due}
+                      </span>
+                    </span>
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${PILL[m.tone]}`}>{m.state}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="mt-3 lg:hidden">
+              <VotePanel />
+            </div>
+          </div>
+
+          {/* Right rail */}
+          <aside className="hidden flex-col gap-3 border-l border-white/[0.06] p-3 lg:flex">
+            <VotePanel />
+            <EscrowPanel />
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Toast({ icon, title, meta, className }: { icon: ReactNode; title: string; meta: string; className: string }) {
+  return (
+    <div className={`landing-solid absolute z-20 hidden items-center gap-3 rounded-[16px] p-3 pr-5 lg:flex ${className}`}>
+      {icon}
+      <span className="leading-tight">
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="block text-[12px] text-[var(--muted)]">{meta}</span>
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Pieces shared by the sections                                       */
+/* ------------------------------------------------------------------ */
+
+/** devs.lk-style call to action: faces of the three roles, then the button. */
+function JoinPill({ onClick }: { onClick: () => void }) {
+  return (
+    <span className="landing-pill inline-flex items-center gap-2 rounded-full p-1.5 pl-2">
+      <AvatarStack people={['kasun', 'nimali', 'sachini']} size={36} ring="#1a1f1c" />
+      <button
+        type="button"
+        onClick={onClick}
+        className="group inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-[var(--lime)] pl-5 pr-1.5 text-[15px] font-bold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+      >
+        Connect wallet
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--lime-ink)] text-[var(--lime)] transition-transform group-hover:translate-x-0.5">
+          <ArrowRightIcon width={15} height={15} />
+        </span>
+      </button>
+    </span>
+  );
+}
+
+function Tag({ children, tone = 'lime' }: { children: ReactNode; tone?: 'lime' | 'periwinkle' | 'amber' }) {
+  const c = { lime: 'text-[var(--lime)]', periwinkle: 'text-[var(--periwinkle)]', amber: 'text-[var(--amber)]' }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 font-mono text-[12px] ${c}`}>
+      <i className="block h-1.5 w-1.5 rounded-full bg-current" />
+      {children}
+    </span>
+  );
+}
+
+function BentoCard({
+  tag,
+  tone,
+  title,
+  body,
+  children,
+  className = '',
+  wide = false,
+}: {
+  tag: string;
+  tone?: 'lime' | 'periwinkle' | 'amber';
+  title: string;
+  body: string;
+  children: ReactNode;
+  className?: string;
+  wide?: boolean;
+}) {
+  return (
+    <li
+      className={`landing-glass flex flex-col overflow-hidden rounded-[28px] ${wide ? 'lg:col-span-2 lg:flex-row lg:items-center' : ''} ${className}`}
+    >
+      <div className={`p-6 sm:p-7 ${wide ? 'lg:w-[44%] lg:shrink-0' : ''}`}>
+        <Tag tone={tone}>{tag}</Tag>
+        <h3 className="mt-4 text-[22px] font-semibold tracking-[-0.025em]">{title}</h3>
+        <p className="mt-2 max-w-[420px] text-[15px] leading-relaxed text-[var(--muted)]">{body}</p>
+      </div>
+      <div
+        className={`mt-auto flex items-end justify-center px-6 pb-6 sm:px-7 sm:pb-7 ${wide ? 'lg:mt-0 lg:flex-1 lg:items-center lg:py-7 lg:pl-0' : ''}`}
+      >
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function SignerRow({ who, role, meta }: { who: 'kasun' | 'sachini'; role: string; meta: string }) {
+  return (
+    <div className="landing-solid flex items-center gap-3 rounded-[14px] px-3 py-2.5">
+      <Avatar who={who} size={34} ring="#1b201d" />
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-[14px] font-semibold">{role}</span>
+        <span className="block text-[12px] text-[var(--muted)]">{meta}</span>
+      </span>
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]">
+        <CheckIcon width={12} height={12} />
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Copy                                                                */
+/* ------------------------------------------------------------------ */
 
 const FACTS = [
   { value: '2 of 2', label: 'signatures, club and staff advisor, to open an escrow' },
@@ -172,45 +357,17 @@ const FACTS = [
 
 const STACK = ['Cardano', 'Midnight', 'Aiken', 'Mesh', 'Lace', 'Supabase'];
 
-function Step({ n, title, body, children }: { n: number; title: string; body: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-col rounded-[28px] border border-[var(--border-subtle)] bg-[var(--surface)] p-2 shadow-[var(--card-shadow)]">
-      <div className="flex min-h-[176px] flex-col justify-center rounded-[22px] bg-[var(--surface-2)] p-4">{children}</div>
-      <div className="px-3 pb-3 pt-4">
-        <span className="text-[13px] font-bold text-[var(--muted)]">Step {n}</span>
-        <h3 className="mt-1 text-[20px] font-semibold tracking-[-0.02em]">{title}</h3>
-        <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--muted)]">{body}</p>
-      </div>
-    </li>
-  );
-}
-
-function MiniRow({ icon, title, meta }: { icon: ReactNode; title: string; meta: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-[14px] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--card-shadow)]">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--surface-2)] text-[var(--muted)]">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[14px] font-semibold">{title}</span>
-        <span className="block text-[12px] text-[var(--muted)]">{meta}</span>
-      </span>
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]">
-        <CheckIcon width={12} height={12} />
-      </span>
-    </div>
-  );
-}
-
 const AUDIENCES = [
   {
     who: 'For backers',
+    face: 'nimali' as const,
     title: 'See where every rupee goes',
     body: 'Alumni, students and parents back a project and approve each payment. If the club does not deliver, what is left comes back to you.',
     points: ['Pay from your Lace wallet', 'Vote on each milestone', 'Refund if a vote fails'],
   },
   {
     who: 'For club treasurers',
+    face: 'kasun' as const,
     title: 'Raise money people trust',
     body: 'Split your goal into milestones, show receipts as you go, and build a public record the next committee can point to.',
     points: ['Approved by your staff advisor', 'Paid out as you deliver', 'A record that follows the club'],
@@ -218,6 +375,7 @@ const AUDIENCES = [
   },
   {
     who: 'For staff advisors',
+    face: 'sachini' as const,
     title: 'Sign off, not chase up',
     body: 'Approve campaigns and check the proof before backers vote. No escrow opens without your signature.',
     points: ['Co-sign each escrow', 'Check receipts in one queue', 'Full audit trail'],
@@ -247,22 +405,12 @@ const FAQ = [
   },
 ];
 
-function PrimaryButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group inline-flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-full bg-[var(--lime)] py-2 pl-6 pr-2 text-[16px] font-bold text-[var(--lime-ink)] transition-transform active:scale-[0.98]"
-    >
-      {children}
-      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--lime-ink)] text-[var(--lime)] transition-transform group-hover:translate-x-0.5">
-        <ArrowRightIcon />
-      </span>
-    </button>
-  );
-}
-
 const display = 'font-semibold leading-[1.05] tracking-[-0.035em]';
+const serif = 'landing-serif text-[1.1em] text-[var(--lime)]';
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 /** Public front page. Signing in (the wallet is the account) opens the app. */
 export function LandingScreen() {
@@ -281,10 +429,7 @@ export function LandingScreen() {
               <ProvenMark className="w-[30px]" />
               <span className="text-[20px] font-bold tracking-[-0.02em]">Proven</span>
             </a>
-            <nav
-              aria-label="Page sections"
-              className="hidden items-center gap-1 rounded-full border border-[var(--ink-line)] bg-[var(--ink-2)] p-1 md:flex"
-            >
+            <nav aria-label="Page sections" className="landing-pill hidden items-center gap-1 rounded-full p-1 md:flex">
               {[
                 ['How it works', '#how-it-works'],
                 ['Who it’s for', '#who'],
@@ -309,40 +454,52 @@ export function LandingScreen() {
             </button>
           </header>
 
-          <div className="mx-auto grid max-w-[1240px] items-center gap-10 px-5 pb-8 pt-6 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-6 lg:pb-4 lg:pt-4">
-            <div className="landing-rise">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--ink-line)] bg-[var(--ink-2)] py-1.5 pl-2.5 pr-3.5 text-[13px] font-semibold text-[var(--muted)]">
-                <i className="block h-2 w-2 rounded-full bg-[var(--lime)]" />
-                Live on Cardano Preprod · test ADA only
-              </span>
-              <h1 className="mt-6 text-[46px] font-semibold leading-[1] tracking-[-0.045em] sm:text-[62px] xl:text-[70px]">
-                Fund the progress,
-                <br />
-                not the <span className="landing-serif text-[1.12em] text-[var(--lime)]">promise.</span>
-              </h1>
-              <p className="mt-6 max-w-[500px] text-[18px] leading-relaxed text-[var(--muted)]">
-                Crowdfunding for university clubs. Your money waits in a Cardano escrow and is paid out one milestone at
-                a time, only after backers vote yes in private.
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <PrimaryButton onClick={openSignIn}>Connect wallet</PrimaryButton>
-                <a
-                  href="#how-it-works"
-                  className="inline-flex min-h-14 items-center justify-center rounded-full border border-[var(--ink-line)] px-6 text-[16px] font-semibold transition-colors hover:bg-[var(--hover-tint)]"
-                >
-                  See how it works
-                </a>
-              </div>
-              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-[var(--muted)]">
-                {['No email or password', 'Your wallet is your account', 'Open source'].map((t) => (
-                  <li key={t} className="flex items-center gap-1.5">
-                    <CheckIcon width={13} height={13} className="text-[var(--lime)]" />
-                    {t}
-                  </li>
-                ))}
-              </ul>
+          <div className="landing-rise mx-auto flex max-w-[900px] flex-col items-center px-5 pt-8 text-center sm:px-8 sm:pt-14">
+            <span className="landing-pill inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[var(--muted)]">
+              <span className="rounded-full bg-[var(--lime)] px-2 py-0.5 text-[11px] font-bold text-[var(--lime-ink)]">Live</span>
+              On Cardano Preprod · test ADA only
+            </span>
+            <h1 className="mt-6 text-[44px] font-semibold leading-[1] tracking-[-0.045em] sm:text-[64px] xl:text-[76px]">
+              Fund the progress,
+              <br />
+              not the <span className="landing-serif text-[1.12em] text-[var(--lime)]">promise.</span>
+            </h1>
+            <p className="mt-6 max-w-[600px] text-[18px] leading-relaxed text-[var(--muted)]">
+              Crowdfunding for university clubs. Your money waits in a Cardano escrow and is paid out one milestone at a
+              time, <b className="font-semibold text-[var(--text)]">only after backers vote yes in private.</b>
+            </p>
+            <div className="mt-8">
+              <JoinPill onClick={openSignIn} />
             </div>
-            <HeroVisual />
+            <p className="mt-4 text-[14px] text-[var(--muted)]">
+              Backers, treasurers and advisors all sign in with a wallet · No email, no password
+            </p>
+          </div>
+
+          <div className="relative mx-auto mt-12 max-w-[1180px] px-3 sm:mt-16 sm:px-8">
+            <Toast
+              className="-left-1 top-[46%] landing-rise landing-rise-2"
+              icon={
+                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--lime)] text-[var(--lime-ink)]">
+                  <CheckIcon width={16} height={16} />
+                </span>
+              }
+              title="Rs 90,000 released"
+              meta="Milestone 1 · 78% voted yes"
+            />
+            <Toast
+              className="-right-1 bottom-2 landing-rise landing-rise-3"
+              icon={
+                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--periwinkle)] text-[#0f1311]">
+                  <ShieldCheckIcon width={16} height={16} />
+                </span>
+              }
+              title="Your vote stays private"
+              meta="Proof checked on Midnight"
+            />
+            <div className="landing-rise landing-rise-2 landing-fade h-[560px] overflow-hidden sm:h-[600px]">
+              <AppWindow />
+            </div>
           </div>
 
           <dl className="mx-auto grid max-w-[1240px] grid-cols-2 border-t border-[var(--ink-line)] md:grid-cols-4">
@@ -378,83 +535,131 @@ export function LandingScreen() {
           </div>
         </section>
 
-        <section id="how-it-works" className="mx-auto max-w-[1240px] scroll-mt-6 px-5 py-14 sm:px-8 md:py-20">
-          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] md:items-end">
-            <h2 className={`text-[36px] sm:text-[50px] ${display}`}>
-              Four steps, one rule:
-              <br />
-              <span className="landing-serif text-[1.1em] text-[var(--lime)]">no proof, no payout.</span>
-            </h2>
-            <p className="max-w-[440px] text-[17px] leading-relaxed text-[var(--muted)] md:justify-self-end">
-              Every campaign follows the same path, enforced by a smart contract rather than by trust in whoever holds
-              the bank card.
-            </p>
-          </div>
+        {/* How it works: glossy cards on an ink panel, in both themes. */}
+        <section id="how-it-works" className="scroll-mt-4 px-2 sm:px-3">
+          <div className="landing-ink landing-plain rounded-[28px] sm:rounded-[36px]">
+            <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 md:py-20">
+              <div className="flex flex-col items-center text-center">
+                <Tag>How it works</Tag>
+                <h2 className={`mt-5 text-[36px] sm:text-[52px] ${display}`}>
+                  Four steps, one rule:
+                  <br />
+                  <span className={serif}>no proof, no payout.</span>
+                </h2>
+                <p className="mt-4 max-w-[560px] text-[17px] leading-relaxed text-[var(--muted)]">
+                  Every campaign follows the same path, enforced by a smart contract rather than by trust in whoever holds
+                  the bank card.
+                </p>
+              </div>
 
-          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Step
-              n={1}
-              title="A club proposes"
-              body="The treasurer sets a goal and milestones with deadlines. A staff advisor approves, and both sign the escrow."
-            >
-              <div className="flex flex-col gap-2">
-                <MiniRow icon={<span className="text-[12px] font-bold">CT</span>} title="Club treasurer" meta="Signed the escrow" />
-                <MiniRow icon={<span className="text-[12px] font-bold">SA</span>} title="Staff advisor" meta="Approved and co-signed" />
-              </div>
-            </Step>
-            <Step
-              n={2}
-              title="You back it"
-              body="Pay test ADA from your wallet straight into the escrow. Nobody can take it out alone, not even the club."
-            >
-              <div className="rounded-[16px] bg-[var(--surface)] p-4 shadow-[var(--card-shadow)]">
-                <span className="text-[12px] font-semibold text-[var(--muted)]">You back</span>
-                <p className="mt-0.5 text-[30px] font-semibold tracking-[-0.03em]">50 tADA</p>
-                <div className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-[var(--muted)]">
-                  <span className="rounded-full bg-[var(--surface-2)] px-2.5 py-1">Lace</span>
-                  <ArrowRightIcon width={14} height={14} />
-                  <span className="flex items-center gap-1 rounded-full bg-[var(--lime-tint)] px-2.5 py-1 text-[var(--lime)]">
-                    <LockIcon width={12} height={12} />
-                    Escrow
-                  </span>
-                </div>
-              </div>
-            </Step>
-            <Step
-              n={3}
-              title="The club shows proof"
-              body="Receipts and photos for each milestone. The advisor checks them before any vote opens."
-            >
-              <div className="flex flex-col gap-2">
-                <MiniRow icon={<FileIcon width={15} height={15} />} title="venue-invoice.pdf" meta="Checked by advisor" />
-                <MiniRow icon={<ImageIcon width={15} height={15} />} title="Event photos" meta="12 images" />
-              </div>
-            </Step>
-            <Step
-              n={4}
-              title="Backers decide"
-              body="A private vote on Midnight. 60% yes pays the milestone; otherwise backers get the rest back."
-            >
-              <div className="rounded-[16px] bg-[var(--surface)] p-4 shadow-[var(--card-shadow)]">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[30px] font-semibold tracking-[-0.03em]">78%</span>
-                  <span className="rounded-full bg-[var(--lime-tint)] px-2.5 py-1 text-[12px] font-bold text-[var(--lime)]">
-                    Released
-                  </span>
-                </div>
-                <div className="relative mt-3 h-2 rounded-full bg-[var(--surface-3)]" aria-hidden="true">
-                  <i className="absolute inset-y-0 left-0 w-[78%] rounded-full bg-[var(--lime)]" />
-                  <i className="absolute -top-1.5 left-[60%] h-5 w-[2px] rounded-full bg-[var(--text)]" />
-                </div>
-                <p className="mt-2 text-[12px] text-[var(--muted)]">60% needed</p>
-              </div>
-            </Step>
-          </ol>
+              <ol className="mt-12 grid gap-4 lg:grid-cols-3">
+                <BentoCard
+                  wide
+                  tag="Step 1 · Approve"
+                  title="A club proposes, an advisor signs off"
+                  body="The treasurer sets a goal and milestones with deadlines. A staff advisor approves it, and both sign the escrow before anyone can pay in."
+                >
+                  <div className="grid w-full max-w-[420px] gap-2">
+                    <SignerRow who="kasun" role="Club treasurer" meta="Signed in Lace" />
+                    <SignerRow who="sachini" role="Staff advisor" meta="Approved and co-signed" />
+                    <div className="landing-solid flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5">
+                      <span className="flex items-center gap-2 text-[13px] font-semibold">
+                        <LockIcon width={14} height={14} className="text-[var(--lime)]" />
+                        Escrow opened on Cardano
+                      </span>
+                      <span className="hidden font-mono text-[12px] sm:inline text-[var(--muted)]">{short(ESCROW)}</span>
+                    </div>
+                  </div>
+                </BentoCard>
+
+                <BentoCard
+                  tag="Step 2 · Back"
+                  title="You back it"
+                  body="Pay test ADA from your wallet straight into the escrow. Nobody can take it out alone, not even the club."
+                >
+                  <div className="landing-solid w-full rounded-[18px] p-4">
+                    <span className="text-[12px] text-[var(--muted)]">You back</span>
+                    <p className="mt-0.5 text-[34px] font-semibold tracking-[-0.03em]">
+                      50 <span className="text-[18px] text-[var(--muted)]">tADA</span>
+                    </p>
+                    <div className="mt-3 flex items-center gap-2 text-[12px] font-semibold">
+                      <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[var(--muted)]">Lace</span>
+                      <ArrowRightIcon width={13} height={13} className="text-[var(--muted)]" />
+                      <span className="flex items-center gap-1 rounded-full bg-[var(--lime-tint)] px-2.5 py-1 text-[var(--lime)]">
+                        <LockIcon width={11} height={11} /> Escrow
+                      </span>
+                    </div>
+                    <span className="mt-4 flex h-10 items-center justify-center rounded-full bg-[var(--lime)] text-[14px] font-bold text-[var(--lime-ink)]">
+                      Sign in wallet
+                    </span>
+                  </div>
+                </BentoCard>
+
+                <BentoCard
+                  tag="Step 3 · Prove"
+                  tone="amber"
+                  title="The club shows proof"
+                  body="Receipts and photos for each milestone. The advisor checks them before any vote opens."
+                >
+                  <div className="flex w-full flex-col gap-2">
+                    {[
+                      { icon: <FileIcon width={15} height={15} />, name: 'venue-invoice.pdf', meta: '1.2 MB' },
+                      { icon: <ImageIcon width={15} height={15} />, name: 'Event photos', meta: '12 images' },
+                    ].map((f) => (
+                      <div key={f.name} className="landing-solid flex items-center gap-3 rounded-[14px] px-3 py-2.5">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--amber-tint)] text-[var(--amber)]">
+                          {f.icon}
+                        </span>
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <span className="block truncate text-[14px] font-semibold">{f.name}</span>
+                          <span className="block text-[12px] text-[var(--muted)]">{f.meta}</span>
+                        </span>
+                      </div>
+                    ))}
+                    <span className="flex items-center gap-2 px-1 pt-1 text-[12px] text-[var(--muted)]">
+                      <Avatar who="sachini" size={20} ring="#171c19" /> Checked by the advisor
+                    </span>
+                  </div>
+                </BentoCard>
+
+                <BentoCard
+                  wide
+                  tag="Step 4 · Decide"
+                  tone="periwinkle"
+                  title="Backers decide, in private"
+                  body="A vote on Midnight. 60% yes pays the milestone; otherwise the rest goes back to backers. Everyone sees the total, nobody sees your choice."
+                >
+                  <div className="landing-solid w-full max-w-[560px] rounded-[18px] p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex items-baseline gap-2">
+                        <span className="text-[40px] font-semibold tracking-[-0.04em]">78%</span>
+                        <span className="text-[13px] text-[var(--muted)]">voted yes</span>
+                      </span>
+                      <span className="rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
+                        Rs 90,000 released
+                      </span>
+                    </div>
+                    <div className="relative mt-3 h-2 rounded-full bg-white/10" aria-hidden="true">
+                      <i className="absolute inset-y-0 left-0 w-[78%] rounded-full bg-[var(--lime)]" />
+                      <i className="absolute -top-1.5 left-[60%] h-5 w-[2px] rounded-full bg-[var(--text)]" />
+                    </div>
+                    <div className="mt-4 flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-2.5">
+                        <AvatarStack people={['nimali', 'dilan', 'tharushi', 'ravindu']} size={28} ring="#191e1b" />
+                        <span className="text-[13px] text-[var(--muted)]">32 of 41 backers voted</span>
+                      </span>
+                      <span className="hidden text-[12px] text-[var(--muted)] sm:block">60% needed</span>
+                    </div>
+                  </div>
+                </BentoCard>
+              </ol>
+            </div>
+          </div>
         </section>
 
         <section id="who" className="mx-auto max-w-[1240px] scroll-mt-6 px-5 py-14 sm:px-8 md:py-20">
           <h2 className={`text-[36px] sm:text-[50px] ${display}`}>
-            One campaign, <span className="landing-serif text-[1.1em] text-[var(--lime)]">three people</span>
+            One campaign, <span className={serif}>three people</span>
             <br className="hidden sm:block" /> who can check it.
           </h2>
           <ul className="mt-12 grid gap-4 md:grid-cols-3">
@@ -467,7 +672,10 @@ export function LandingScreen() {
                     : 'border border-[var(--border-subtle)] bg-[var(--surface)] shadow-[var(--card-shadow)]'
                 }`}
               >
-                <span className={`text-[14px] font-bold ${a.highlight ? 'opacity-75' : 'text-[var(--muted)]'}`}>{a.who}</span>
+                <span className="flex items-center justify-between">
+                  <span className={`text-[14px] font-bold ${a.highlight ? 'opacity-75' : 'text-[var(--muted)]'}`}>{a.who}</span>
+                  <Avatar who={a.face} size={44} ring={a.highlight ? 'var(--lime)' : 'var(--surface)'} />
+                </span>
                 <h3 className="mt-6 text-[26px] font-semibold leading-tight tracking-[-0.03em]">{a.title}</h3>
                 <p className={`mb-6 mt-3 text-[16px] leading-relaxed ${a.highlight ? 'opacity-85' : 'text-[var(--muted)]'}`}>
                   {a.body}
@@ -495,7 +703,7 @@ export function LandingScreen() {
         >
           <div>
             <h2 className={`text-[36px] sm:text-[50px] ${display}`}>
-              Good <span className="landing-serif text-[1.1em] text-[var(--lime)]">questions.</span>
+              Good <span className={serif}>questions.</span>
             </h2>
             <p className="mt-4 max-w-[360px] text-[17px] leading-relaxed text-[var(--muted)]">
               Something else on your mind? The code and the contracts are open on{' '}
@@ -525,13 +733,16 @@ export function LandingScreen() {
 
         <section className="px-2 sm:px-3">
           <div className="landing-ink landing-plain rounded-[28px] sm:rounded-[36px]">
-            <div className="mx-auto flex max-w-[1240px] flex-col items-start gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-end md:justify-between md:py-16">
-              <h2 className="max-w-[640px] text-[38px] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-[56px]">
-                Back your first
-                <br />
-                <span className="landing-serif text-[1.1em] text-[var(--lime)]">campus project.</span>
-              </h2>
-              <PrimaryButton onClick={openSignIn}>Connect wallet</PrimaryButton>
+            <div className="mx-auto flex max-w-[1240px] flex-col items-start gap-8 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between md:py-16">
+              <div>
+                <h2 className="max-w-[640px] text-[38px] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-[56px]">
+                  Back your first
+                  <br />
+                  <span className={serif}>campus project.</span>
+                </h2>
+                <p className="mt-4 text-[16px] text-[var(--muted)]">Connect Lace on the Preprod network to get started.</p>
+              </div>
+              <JoinPill onClick={openSignIn} />
             </div>
           </div>
         </section>
@@ -544,11 +755,12 @@ export function LandingScreen() {
               <ProvenMark className="w-[26px]" />
               <span className="text-[18px] font-bold tracking-[-0.02em]">Proven</span>
             </span>
-            <p className="mt-3 max-w-[460px] text-[14px] leading-relaxed text-[var(--muted)]">
+            <p className="mt-3 max-w-[520px] text-[14px] leading-relaxed text-[var(--muted)]">
               Runs on the Cardano Preprod and Midnight test networks. Test ADA has no value. Built for UniHack 2026 ·{' '}
               <a href={REPO} className="font-semibold text-[var(--text)] underline-offset-4 hover:underline">
                 Source on GitHub
               </a>
+              . Illustrations: Notionists by Zoish (CC0).
             </p>
           </div>
           <ThemeSwitch className="w-full max-w-[280px]" />
