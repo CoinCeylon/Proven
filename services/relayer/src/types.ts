@@ -22,6 +22,8 @@ export interface Votes {
   open(campaignId: string, milestoneId: string): Promise<VoteStatus>;
   /** Closes the open vote (organizer action) and returns the final status. */
   close(campaignId: string): Promise<VoteStatus>;
+  /** Deploys the campaign's vote contract, or returns the one already deployed. */
+  deploy?(campaignId: string): Promise<string>;
 }
 
 /** What the Cardano side needs to settle one milestone. */
@@ -56,6 +58,8 @@ export interface EscrowChain {
   openVoteProblem?(campaignId: string, milestoneNumber: number): Promise<string | null>;
   /** Where the escrow stands, in words. */
   status?(campaignId: string): Promise<string>;
+  /** True when the campaign has an open escrow on chain. */
+  hasEscrow?(campaignId: string): Promise<boolean>;
 
   // For the admin console (contracts/cardano escrowChain). The dry run has none of these.
   health?(): Promise<{ address: string; lovelace: bigint; collateral: boolean }>;
@@ -167,4 +171,7 @@ export interface OpsData {
   claimRequest(): Promise<OpsRequest | null>;
   finishRequest(id: string, ok: boolean, result: Record<string, unknown>): Promise<void>;
   recordDeadlineRefund(campaignId: string, milestoneNumber: number, cardanoTxHash: string): Promise<void>;
+  /** Campaigns the app put on Cardano that have no Midnight vote contract yet. */
+  campaignsWithoutVoteContract?(): Promise<string[]>;
+  recordVoteContract?(campaignId: string, address: string): Promise<void>;
 }

@@ -6,6 +6,7 @@ export interface Cip30Api {
   getChangeAddress(): Promise<string>;
   signData(address: string, payload: string): Promise<{ signature: string; key: string }>;
   signTx(tx: string, partialSign?: boolean): Promise<string>;
+  submitTx(tx: string): Promise<string>;
 }
 
 interface Cip30Wallet {

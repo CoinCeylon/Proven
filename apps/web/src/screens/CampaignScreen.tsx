@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CopyButton } from '@/components/CopyButton';
+import { EscrowSignCard } from '@/components/EscrowSignCard';
 import { FundingProgress } from '@/components/FundingProgress';
 import { ChevronLeftIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
@@ -88,6 +89,7 @@ export function CampaignScreen() {
                         Review in Approvals
                       </Link>
                     ) : null}
+                    <EscrowSignCard campaign={campaign} />
                   </>
                 ) : (
                   <>

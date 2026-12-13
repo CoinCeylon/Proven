@@ -3,6 +3,17 @@ import { activeWallet } from './wallet';
 
 export class ContributeError extends Error {}
 
+/** Reads Preprod. Blockfrost also evaluates scripts; with Koios, Mesh's built-in evaluator does it. */
+export async function chainProvider() {
+  const mesh = await import('@meshsdk/core');
+  const provider = cardanoProvider === 'blockfrost'
+    ? new mesh.BlockfrostProvider(blockfrostKey)
+    : koiosToken
+      ? new mesh.KoiosProvider('preprod', koiosToken)
+      : new mesh.KoiosProvider('https://preprod.koios.rest/api/v1');
+  return { provider, evaluator: cardanoProvider === 'blockfrost' ? provider : undefined };
+}
+
 /**
  * Pays `lovelace` into the campaign's escrow from the connected wallet and returns the tx hash.
  * The campaign is found on chain by its slug, so the escrow's datum must carry the app's campaign id.
@@ -11,14 +22,8 @@ export async function contributeToCampaign(campaignId: string, lovelace: bigint)
   const wallet = activeWallet();
   if (!wallet) throw new ContributeError('Connect your wallet first.');
 
-  const [mesh, escrow] = await Promise.all([import('@meshsdk/core'), import('@proven/escrow')]);
-  // Blockfrost also evaluates scripts. With Koios, Mesh's built-in evaluator does it.
-  const provider = cardanoProvider === 'blockfrost'
-    ? new mesh.BlockfrostProvider(blockfrostKey)
-    : koiosToken
-      ? new mesh.KoiosProvider('preprod', koiosToken)
-      : new mesh.KoiosProvider('https://preprod.koios.rest/api/v1');
-  const evaluator = cardanoProvider === 'blockfrost' ? provider : undefined;
+  const escrow = await import('@proven/escrow');
+  const { provider, evaluator } = await chainProvider();
 
   let campaign;
   try {
