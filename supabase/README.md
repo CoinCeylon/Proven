@@ -60,6 +60,12 @@ Admin database functions read the signed-in user from the JWT (`sub`) and refuse
 Every admin change is written to `admin_actions`, which anyone can read. Admins cannot move money,
 approve campaigns or see votes. The advisor list itself lives on Cardano (the advisor registry);
 the `registry_state` table is the relayer's copy of it, for display.
+## Backings paid from a wallet
+
+`back_campaign` takes an optional `p_tx_hash`, and `backings.tx_hash` keeps it. The web app sends it when
+a backing was paid from Lace (`VITE_CARDANO_PROVIDER=koios` or `VITE_BLOCKFROST_KEY` in `apps/web/.env.local`).
+The database only checks that it looks like a transaction hash (64 hex characters). It does not look it up
+on Cardano, so treat it as a link to the payment, not proof of it.
 
 ## Security note
 
