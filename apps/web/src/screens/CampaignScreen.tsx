@@ -176,7 +176,15 @@ export function CampaignScreen() {
                 <ChevronLeftIcon className="-rotate-90 transition-transform group-open:rotate-90" width={16} height={16} /> Verification details
               </summary>
               <dl className="space-y-2 text-[var(--muted)]">
-                <div><dt>Staff advisor</dt><dd className="font-bold text-[var(--text)]">{campaign.advisorName}</dd></div>
+                <div>
+                  <dt>Staff advisor</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[var(--text)]">{campaign.advisorName}</span>
+                    <Link to="/advisors" className="text-xs font-bold text-[var(--periwinkle)] hover:underline">
+                      Registered advisors ›
+                    </Link>
+                  </dd>
+                </div>
                 <div>
                   <dt>Sample escrow address</dt>
                   <dd className="flex flex-wrap items-center gap-2">

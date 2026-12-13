@@ -61,6 +61,19 @@ export const DEMO_USERS: UserAccount[] = [
     midnightCommitmentReady: true,
     nullifiersUsed: 0,
   },
+  {
+    id: 'user-admin',
+    name: 'Sahan Rajapaksa',
+    initials: 'SR',
+    email: 'ops@proven.lk',
+    role: 'admin',
+    affiliation: 'Proven team · Operations',
+    walletProvider: 'Lace',
+    walletAddress: 'addr_test1qq7r52k8d3m9x4n6p2w5c8v1b3f',
+    balanceAda: 0,
+    midnightCommitmentReady: true,
+    nullifiersUsed: 0,
+  },
 ];
 
 export const INITIAL_CLUBS: Record<string, Club> = {

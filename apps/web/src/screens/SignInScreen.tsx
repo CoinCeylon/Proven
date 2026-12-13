@@ -20,6 +20,10 @@ const ROLE_BADGES: Record<UserRole, { label: string; color: string }> = {
     label: 'Auditor',
     color: 'bg-[var(--surface-3)] text-[var(--text)]',
   },
+  admin: {
+    label: 'Proven Admin',
+    color: 'bg-[var(--coral-tint)] text-[var(--coral)]',
+  },
 };
 
 export function SignInScreen() {
@@ -35,7 +39,7 @@ export function SignInScreen() {
           </Link>
           <h1 className="mt-3 text-4xl font-extrabold tracking-tight">Choose a demo account</h1>
           <p className="mt-3 max-w-lg text-[var(--muted)]">
-            Explore Proven as a backer, club treasurer, staff advisor, or auditor. Each role uses sample data.
+            Explore Proven as a backer, club treasurer, staff advisor, auditor, or Proven admin. Each role uses sample data.
           </p>
         </div>
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">

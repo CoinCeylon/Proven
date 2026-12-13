@@ -1,0 +1,982 @@
+// Data and actions for the admin console (/admin), the advisor wallet card and /advisors.
+//
+// With Supabase configured, admins sign in with email and password on their own client (its own
+// stored session), and every change goes through an admin database function that checks the
+// signed-in user. Without Supabase, the console runs on src/data/adminMockData.ts and changes stay
+// in this browser tab.
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { mockAdminSnapshot } from '@/data/adminMockData';
+import type { Campaign, MilestoneStatus, UserRole } from '@/data/types';
+import { useAppState } from '@/state/useAppState';
+import { connectWallet, signChallenge, signPartially } from './cip30';
+import { remoteEnabled } from './remoteData';
+
+// ---- Shapes -----------------------------------------------------------------
+
+export interface RegistryState {
+  utxoRef: string;
+  admins: string[];
+  threshold: number;
+  relayer: string;
+  advisors: string[];
+  syncedAt: string;
+}
+
+export type ProofState = 'waiting' | 'unchecked' | 'valid' | 'invalid';
+
+export interface WalletProofView {
+  profileId: string;
+  checkState: ProofState;
+  note: string | null;
+  keyHash: string | null;
+  /** The key the relayer checked. Kept while a newer attempt is checked. */
+  provenKeyHash: string | null;
+  submittedAt: string | null;
+  provenAt: string | null;
+}
+
+export type ChangeState = 'queued' | 'signing' | 'submitted' | 'done' | 'failed' | 'cancelled';
+
+export interface RegistryChangeView {
+  id: string;
+  kind: 'add' | 'remove';
+  profileId: string | null;
+  keyHash: string;
+  signers: string[];
+  state: ChangeState;
+  unsignedTx: string | null;
+  validUntil: string | null;
+  witnesses: Record<string, string>;
+  txHash: string | null;
+  error: string | null;
+  requestedBy: string;
+  createdAt: string;
+}
+
+export type RequestKind = 'recheck_settlement' | 'refund_missed_deadline' | 'open_vote' | 'close_vote';
+
+export interface OpsRequestView {
+  id: string;
+  kind: RequestKind;
+  campaignId: string;
+  milestoneId: string | null;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  result: Record<string, unknown> | null;
+  requestedBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface RelayerStatusView {
+  seenAt: string;
+  chain: string;
+  address: string | null;
+  lovelace: number | null;
+  collateral: boolean | null;
+  voteServiceOk: boolean | null;
+  dueForRefund: { campaignId: string; milestoneNumber: number; lovelace: number; backerCount: number }[];
+  lastError: string | null;
+}
+
+export interface AdminActionView {
+  id: number;
+  adminId: string;
+  action: string;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface PersonView {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  clubId: string | null;
+  isDemo: boolean;
+}
+
+export interface PipelineMilestone {
+  campaignId: string;
+  campaignTitle: string;
+  approval: NonNullable<Campaign['approval']>;
+  milestoneId: string;
+  number: number;
+  title: string;
+  status: MilestoneStatus;
+  votingDays: number;
+  votingOpenedAt: string | null;
+  settlementState: 'pending' | 'done' | null;
+  settlementPassed: boolean | null;
+  settlementStartedAt: string | null;
+  midnightTxId: string | null;
+  cardanoTxHash: string | null;
+  settledAt: string | null;
+}
+
+export interface AdminSnapshot {
+  people: PersonView[];
+  clubs: { id: string; name: string }[];
+  registry: RegistryState | null;
+  proofs: WalletProofView[];
+  changes: RegistryChangeView[];
+  requests: OpsRequestView[];
+  relayer: RelayerStatusView | null;
+  actions: AdminActionView[];
+  pipeline: PipelineMilestone[];
+}
+
+// ---- Derived views ----------------------------------------------------------
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+export const STUCK_AFTER_MS = 10 * MINUTE;
+export const RELAYER_OFFLINE_AFTER_MS = 2 * MINUTE;
+
+export type Stage = 'Awaiting approval' | 'Rejected' | 'Locked' | 'Voting' | 'Settling' | 'Released' | 'Refunded';
+
+export function stageOf(m: PipelineMilestone): Stage {
+  if (m.approval === 'pending') return 'Awaiting approval';
+  if (m.approval === 'rejected') return 'Rejected';
+  if (m.settlementState === 'pending') return 'Settling';
+  if (m.status === 'released') return 'Released';
+  if (m.status === 'failed') return 'Refunded';
+  if (m.status === 'voting') return 'Voting';
+  return 'Locked';
+}
+
+export const isStuck = (m: PipelineMilestone, now: number) =>
+  m.settlementState === 'pending' && (!m.settlementStartedAt || now - Date.parse(m.settlementStartedAt) > STUCK_AFTER_MS);
+
+export const voteOverdue = (m: PipelineMilestone, now: number) =>
+  m.status === 'voting' &&
+  m.settlementState === null &&
+  m.votingOpenedAt !== null &&
+  now - Date.parse(m.votingOpenedAt) > m.votingDays * DAY;
+
+export const proofOf = (data: AdminSnapshot, profileId: string) => data.proofs.find((p) => p.profileId === profileId);
+
+export const openChangeFor = (data: AdminSnapshot, keyHash: string | null | undefined) =>
+  keyHash ? data.changes.find((c) => c.keyHash === keyHash && ['queued', 'signing', 'submitted'].includes(c.state)) : undefined;
+
+export function inRegistry(data: AdminSnapshot, keyHash: string | null | undefined): boolean {
+  return Boolean(keyHash && data.registry?.advisors.includes(keyHash));
+}
+
+export interface AdminAlert {
+  id: string;
+  tone: 'coral' | 'amber' | 'periwinkle';
+  title: string;
+  detail: string;
+  href?: string;
+}
+
+/** What needs an admin now, most urgent first. */
+export function adminAlerts(data: AdminSnapshot, meKey: string | null, now = Date.now()): AdminAlert[] {
+  const alerts: AdminAlert[] = [];
+  const seen = data.relayer ? now - Date.parse(data.relayer.seenAt) : Infinity;
+  if (seen > RELAYER_OFFLINE_AFTER_MS) {
+    alerts.push({
+      id: 'relayer-offline',
+      tone: 'coral',
+      title: data.relayer ? 'The relayer is not answering' : 'The relayer has not reported yet',
+      detail: 'Votes are not settled and requests wait until it runs again (pnpm start watch in services/relayer).',
+    });
+  }
+  for (const m of data.pipeline.filter((m) => isStuck(m, now))) {
+    alerts.push({
+      id: `stuck-${m.campaignId}-${m.milestoneId}`,
+      tone: 'coral',
+      title: `Settlement left pending: ${m.campaignTitle}, milestone ${m.number}`,
+      detail: 'Re-check the escrow, then record the Cardano transaction or reopen the milestone.',
+      href: `#pipeline-${m.campaignId}`,
+    });
+  }
+  for (const due of data.relayer?.dueForRefund ?? []) {
+    alerts.push({
+      id: `due-${due.campaignId}`,
+      tone: 'coral',
+      title: `Milestone ${due.milestoneNumber} of ${due.campaignId} missed its deadline`,
+      detail: `${due.backerCount} backer(s) can be refunded ${(due.lovelace / 1e6).toFixed(2)} tADA.`,
+      href: `#pipeline-${due.campaignId}`,
+    });
+  }
+  for (const m of data.pipeline.filter((m) => voteOverdue(m, now))) {
+    alerts.push({
+      id: `overdue-${m.campaignId}-${m.milestoneId}`,
+      tone: 'amber',
+      title: `Vote open past its ${m.votingDays} days: ${m.campaignTitle}, milestone ${m.number}`,
+      detail: 'Close it so the relayer can settle it.',
+      href: `#pipeline-${m.campaignId}`,
+    });
+  }
+  const mine = data.changes.filter(
+    (c) => c.state === 'signing' && meKey && c.signers.includes(meKey) && !c.witnesses[meKey],
+  );
+  for (const c of mine) {
+    alerts.push({
+      id: `sign-${c.id}`,
+      tone: 'periwinkle',
+      title: `A registry change waits for your signature`,
+      detail: `${c.kind === 'add' ? 'Add' : 'Remove'} advisor ${c.keyHash.slice(0, 8)}…`,
+      href: '/admin/people#registry-changes',
+    });
+  }
+  const waiting = data.people.filter((p) => {
+    if (p.role !== 'advisor') return false;
+    const key = proofOf(data, p.id)?.provenKeyHash;
+    return key && !inRegistry(data, key) && !openChangeFor(data, key);
+  });
+  if (waiting.length > 0 && data.registry) {
+    alerts.push({
+      id: 'advisors-waiting',
+      tone: 'periwinkle',
+      title: `${waiting.length} advisor${waiting.length === 1 ? '' : 's'} linked a wallet and wait${waiting.length === 1 ? 's' : ''} for the registry`,
+      detail: waiting.map((p) => p.name).join(', '),
+      href: '/admin/people#advisors',
+    });
+  }
+  const slowProofs = data.proofs.filter((p) => p.checkState === 'unchecked' && p.submittedAt && now - Date.parse(p.submittedAt) > 5 * MINUTE);
+  if (slowProofs.length > 0) {
+    alerts.push({
+      id: 'proofs-unchecked',
+      tone: 'amber',
+      title: `${slowProofs.length} wallet check${slowProofs.length === 1 ? '' : 's'} not done yet`,
+      detail: 'The relayer checks signed wallets on each pass.',
+    });
+  }
+  const failed = data.requests.filter((r) => r.state === 'failed' && r.finishedAt && now - Date.parse(r.finishedAt) < DAY);
+  if (failed.length > 0) {
+    alerts.push({
+      id: 'requests-failed',
+      tone: 'amber',
+      title: `${failed.length} request${failed.length === 1 ? '' : 's'} failed today`,
+      detail: failed.map((r) => String(r.result?.error ?? r.kind)).slice(0, 2).join(' · '),
+      href: '/admin/activity',
+    });
+  }
+  return alerts;
+}
+
+/** Result of the latest re-check of a milestone in the last 30 minutes, like recent_recheck in SQL. */
+export function recentRecheck(data: AdminSnapshot, campaignId: string, milestoneId: string, now = Date.now()) {
+  const latest = data.requests
+    .filter(
+      (r) =>
+        r.kind === 'recheck_settlement' &&
+        r.campaignId === campaignId &&
+        r.milestoneId === milestoneId &&
+        r.state === 'done' &&
+        r.finishedAt &&
+        now - Date.parse(r.finishedAt) < 30 * MINUTE,
+    )
+    .sort((a, b) => Date.parse(b.finishedAt!) - Date.parse(a.finishedAt!))[0];
+  return latest?.result as { settled: boolean; detail: string } | undefined;
+}
+
+export const explorerTx = (hash: string) => `https://preprod.cardanoscan.io/transaction/${hash}`;
+
+// ---- Supabase ---------------------------------------------------------------
+
+const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+let adminClient: SupabaseClient | null = null;
+/** Its own client, so the admin session does not mix with the app's demo sign-in. */
+function adminDb(): SupabaseClient {
+  if (!URL_ || !KEY) throw new Error('Supabase is not configured');
+  adminClient ??= createClient(URL_, KEY, {
+    auth: { storageKey: 'proven-admin', persistSession: true, autoRefreshToken: true },
+  });
+  return adminClient;
+}
+
+async function rows<T>(q: PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+async function rpc<T = void>(fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await adminDb().rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows are mapped field by field below */
+async function loadRemote(): Promise<AdminSnapshot> {
+  const s = adminDb();
+  const [people, clubs, registry, proofs, changes, requests, relayer, actions, campaigns] = await Promise.all([
+    rows<any>(s.from('profiles').select('id, name, email, role, club_id, is_demo').order('sort').order('created_at')),
+    rows<any>(s.from('clubs').select('id, name').order('name')),
+    rows<any>(s.from('registry_state').select('*')),
+    rows<any>(s.from('wallet_proofs').select('profile_id, check_state, note, key_hash, proven_key_hash, submitted_at, proven_at')),
+    rows<any>(s.from('registry_changes').select('*').order('created_at', { ascending: false }).limit(50)),
+    rows<any>(s.from('ops_requests').select('*').order('created_at', { ascending: false }).limit(50)),
+    rows<any>(s.from('relayer_status').select('*')),
+    rows<any>(s.from('admin_actions').select('*').order('created_at', { ascending: false }).limit(100)),
+    rows<any>(
+      s
+        .from('campaigns')
+        .select(
+          'id, title, approval, milestones(id, number, title, status, voting_days, voting_opened_at, settlement_state, settlement_passed, settlement_started_at, midnight_tx_id, cardano_tx_hash, settled_at)',
+        )
+        .order('created_at', { ascending: false }),
+    ),
+  ]);
+  const r = registry[0];
+  const st = relayer[0];
+  return {
+    people: people.map((p) => ({ id: p.id, name: p.name, email: p.email, role: p.role, clubId: p.club_id, isDemo: p.is_demo })),
+    clubs,
+    registry: r
+      ? { utxoRef: r.utxo_ref, admins: r.admins, threshold: r.threshold, relayer: r.relayer, advisors: r.advisors, syncedAt: r.synced_at }
+      : null,
+    proofs: proofs.map((p) => ({
+      profileId: p.profile_id,
+      checkState: p.check_state,
+      note: p.note,
+      keyHash: p.key_hash,
+      provenKeyHash: p.proven_key_hash,
+      submittedAt: p.submitted_at,
+      provenAt: p.proven_at,
+    })),
+    changes: changes.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      profileId: c.profile_id,
+      keyHash: c.key_hash,
+      signers: c.signers,
+      state: c.state,
+      unsignedTx: c.unsigned_tx,
+      validUntil: c.valid_until,
+      witnesses: c.witnesses ?? {},
+      txHash: c.tx_hash,
+      error: c.error,
+      requestedBy: c.requested_by,
+      createdAt: c.created_at,
+    })),
+    requests: requests.map((q) => ({
+      id: q.id,
+      kind: q.kind,
+      campaignId: q.campaign_id,
+      milestoneId: q.milestone_id,
+      state: q.state,
+      result: q.result,
+      requestedBy: q.requested_by,
+      createdAt: q.created_at,
+      finishedAt: q.finished_at,
+    })),
+    relayer: st
+      ? {
+          seenAt: st.seen_at,
+          chain: st.chain,
+          address: st.address,
+          lovelace: st.lovelace === null ? null : Number(st.lovelace),
+          collateral: st.collateral,
+          voteServiceOk: st.vote_service_ok,
+          dueForRefund: st.due_for_refund ?? [],
+          lastError: st.last_error,
+        }
+      : null,
+    actions: actions.map((a) => ({
+      id: a.id,
+      adminId: a.admin_id,
+      action: a.action,
+      target: a.target,
+      detail: a.detail,
+      createdAt: a.created_at,
+    })),
+    pipeline: campaigns.flatMap((c) =>
+      [...(c.milestones ?? [])]
+        .sort((a: any, b: any) => a.number - b.number)
+        .map((m: any) => ({
+          campaignId: c.id,
+          campaignTitle: c.title,
+          approval: c.approval ?? 'live',
+          milestoneId: m.id,
+          number: m.number,
+          title: m.title,
+          status: m.status,
+          votingDays: m.voting_days,
+          votingOpenedAt: m.voting_opened_at,
+          settlementState: m.settlement_state,
+          settlementPassed: m.settlement_passed,
+          settlementStartedAt: m.settlement_started_at,
+          midnightTxId: m.midnight_tx_id,
+          cardanoTxHash: m.cardano_tx_hash,
+          settledAt: m.settled_at,
+        })),
+    ),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+// ---- Demo store (no Supabase) ----------------------------------------------
+
+let mockState: AdminSnapshot = mockAdminSnapshot();
+const mockListeners = new Set<() => void>();
+let mockActionId = 100;
+
+function setMock(update: (s: AdminSnapshot) => AdminSnapshot) {
+  mockState = update(mockState);
+  mockListeners.forEach((l) => l());
+}
+
+/** Starts the demo data again (tests). */
+export function resetAdminMock() {
+  mockState = mockAdminSnapshot();
+  mockListeners.forEach((l) => l());
+}
+
+function subscribeMock(listener: () => void) {
+  mockListeners.add(listener);
+  return () => mockListeners.delete(listener);
+}
+
+function logMock(adminId: string, action: string, target: string | null, detail: Record<string, unknown> | null = null) {
+  setMock((s) => ({
+    ...s,
+    actions: [{ id: ++mockActionId, adminId, action, target, detail, createdAt: new Date().toISOString() }, ...s.actions],
+  }));
+}
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+// ---- Wallet proofs (advisors use the demo sign-in, so these need no admin session) ----
+
+/** Signs a fresh challenge with the browser wallet and sends it for the relayer to check. */
+export async function linkWallet(profileId: string): Promise<void> {
+  if (!remoteEnabled) {
+    // Demo: pretend the wallet signed and the relayer checked it.
+    const key = Array.from(profileId.padEnd(28, '0').slice(0, 28), (c) => c.charCodeAt(0).toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 56);
+    setMock((s) => ({
+      ...s,
+      proofs: [
+        ...s.proofs.filter((p) => p.profileId !== profileId),
+        {
+          profileId,
+          checkState: 'valid',
+          note: null,
+          keyHash: key,
+          provenKeyHash: key,
+          submittedAt: new Date().toISOString(),
+          provenAt: new Date().toISOString(),
+        },
+      ],
+    }));
+    return;
+  }
+  const api = await connectWallet();
+  const challenge = await rpc<string>('wallet_challenge', { p_user: profileId });
+  const signed = await signChallenge(api, challenge);
+  await rpc('submit_wallet_proof', {
+    p_user: profileId,
+    p_address_hex: signed.addressHex,
+    p_signature: signed.signature,
+    p_key: signed.key,
+  });
+}
+
+export interface AdvisorRegistryStatus {
+  loading: boolean;
+  /** False until the relayer has read the registry from Cardano. */
+  registryKnown: boolean;
+  proof: WalletProofView | null;
+  inRegistry: boolean;
+  /** A registry change for this advisor is in progress. */
+  pending: boolean;
+  refresh: () => void;
+}
+
+/** The registry state for one advisor, for the Approvals screen. */
+export function useAdvisorRegistry(profileId: string | null | undefined): AdvisorRegistryStatus {
+  const mock = useSyncExternalStore(subscribeMock, () => mockState);
+  const [remote, setRemote] = useState<{ registry: RegistryState | null; proof: WalletProofView | null; pending: boolean } | null>(
+    null,
+  );
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    if (!remoteEnabled || !profileId) return;
+    let live = true;
+    const load = async () => {
+      const s = adminDb();
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      const [registry, proof] = await Promise.all([
+        rows<any>(s.from('registry_state').select('*')),
+        rows<any>(s.from('wallet_proofs').select('*').eq('profile_id', profileId)),
+      ]);
+      const key = proof[0]?.proven_key_hash;
+      const changes = key
+        ? await rows<any>(s.from('registry_changes').select('id').eq('key_hash', key).in('state', ['queued', 'signing', 'submitted']))
+        : [];
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+      if (!live) return;
+      setRemote({
+        registry: registry[0]
+          ? {
+              utxoRef: registry[0].utxo_ref,
+              admins: registry[0].admins,
+              threshold: registry[0].threshold,
+              relayer: registry[0].relayer,
+              advisors: registry[0].advisors,
+              syncedAt: registry[0].synced_at,
+            }
+          : null,
+        proof: proof[0]
+          ? {
+              profileId,
+              checkState: proof[0].check_state,
+              note: proof[0].note,
+              keyHash: proof[0].key_hash,
+              provenKeyHash: proof[0].proven_key_hash,
+              submittedAt: proof[0].submitted_at,
+              provenAt: proof[0].proven_at,
+            }
+          : null,
+        pending: changes.length > 0,
+      });
+    };
+    load().catch((e) => console.error('[proven] could not load the advisor registry', e));
+    // The relayer checks a proof within a pass; look again while one is waiting.
+    const timer = window.setInterval(() => void load().catch(() => {}), 10_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [profileId, tick]);
+
+  if (!remoteEnabled) {
+    const proof = (profileId && proofOf(mock, profileId)) || null;
+    return {
+      loading: false,
+      registryKnown: Boolean(mock.registry),
+      proof,
+      inRegistry: inRegistry(mock, proof?.provenKeyHash),
+      pending: Boolean(openChangeFor(mock, proof?.provenKeyHash)),
+      refresh,
+    };
+  }
+  return {
+    loading: remote === null,
+    registryKnown: Boolean(remote?.registry),
+    proof: remote?.proof ?? null,
+    inRegistry: Boolean(remote?.proof?.provenKeyHash && remote.registry?.advisors.includes(remote.proof.provenKeyHash)),
+    pending: Boolean(remote?.pending),
+    refresh,
+  };
+}
+
+/** The registry and who is in it, for the public /advisors page. */
+export function usePublicRegistry() {
+  const mock = useSyncExternalStore(subscribeMock, () => mockState);
+  const [remote, setRemote] = useState<Pick<AdminSnapshot, 'registry' | 'people' | 'proofs'> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!remoteEnabled) return;
+    let live = true;
+    loadRemote()
+      .then((s) => live && setRemote({ registry: s.registry, people: s.people, proofs: s.proofs }))
+      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return remoteEnabled ? { data: remote, error } : { data: mock, error: null };
+}
+
+// ---- The console ------------------------------------------------------------
+
+export interface Notice {
+  tone: 'ok' | 'error';
+  text: string;
+}
+
+export function useAdminConsole() {
+  const { currentUser } = useAppState();
+  const mock = useSyncExternalStore(subscribeMock, () => mockState);
+  const [remote, setRemote] = useState<AdminSnapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [session, setSession] = useState<{ email: string; adminId: string; name: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  // The clock the alerts and stuck checks use; it ticks with each refresh.
+  const [now, setNow] = useState(() => Date.now());
+  const liveRef = useRef(true);
+
+  const reload = useCallback(async () => {
+    if (!remoteEnabled) return;
+    try {
+      const snap = await loadRemote();
+      if (liveRef.current) {
+        setNow(Date.now());
+        setRemote(snap);
+        setLoadError(null);
+      }
+    } catch (e) {
+      if (liveRef.current) setLoadError(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  // Load, refresh every 15 s (the local database has no Realtime), and follow the admin session.
+  useEffect(() => {
+    liveRef.current = true;
+    if (!remoteEnabled) {
+      const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+      return () => window.clearInterval(timer);
+    }
+    const first = window.setTimeout(() => void reload(), 0);
+    const timer = window.setInterval(() => void reload(), 15_000);
+    const db = adminDb();
+    const whoami = async (email: string | undefined) => {
+      try {
+        const me = await rpc<{ id: string; name: string }>('admin_whoami', {});
+        if (liveRef.current) setSession({ email: email ?? '', adminId: me.id, name: me.name });
+      } catch (e) {
+        if (liveRef.current) {
+          setSession(null);
+          setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
+        }
+      }
+    };
+    void db.auth.getSession().then(({ data }) => {
+      if (data.session) void whoami(data.session.user.email);
+    });
+    const { data: sub } = db.auth.onAuthStateChange((event, s) => {
+      if (event === 'SIGNED_OUT' || !s) setSession(null);
+    });
+    let channel: ReturnType<SupabaseClient['channel']> | null = null;
+    if (import.meta.env.VITE_SUPABASE_REALTIME !== 'off') {
+      channel = db.channel('proven-admin');
+      for (const table of ['milestones', 'registry_state', 'registry_changes', 'ops_requests', 'relayer_status', 'wallet_proofs']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => void reload());
+      }
+      channel.subscribe();
+    }
+    return () => {
+      liveRef.current = false;
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      sub.subscription.unsubscribe();
+      if (channel) void db.removeChannel(channel);
+    };
+  }, [reload]);
+
+  const data = remoteEnabled ? remote : mock;
+  const demoAdmin = !remoteEnabled && currentUser?.role === 'admin';
+  const meId = remoteEnabled ? (session?.adminId ?? null) : demoAdmin ? (currentUser?.id ?? null) : null;
+  const meName = remoteEnabled ? (session?.name ?? null) : demoAdmin ? (currentUser?.name ?? null) : null;
+  const me = useMemo(() => (meId ? { id: meId, name: meName ?? '' } : null), [meId, meName]);
+  const meKey = (me && data && proofOf(data, me.id)?.provenKeyHash) || null;
+
+  /** Runs an action, shows how it went, and reloads. */
+  const run = useCallback(
+    async (label: string, action: () => Promise<unknown> | unknown, done: string) => {
+      setBusy(label);
+      setNotice(null);
+      try {
+        await action();
+        setNotice({ tone: 'ok', text: done });
+      } catch (e) {
+        setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
+      } finally {
+        setBusy(null);
+        void reload();
+      }
+    },
+    [reload],
+  );
+
+  const actions = useMemo(() => {
+    const needMe = () => {
+      if (!me) throw new Error(remoteEnabled ? 'Sign in as an administrator first.' : 'Choose the admin demo account first.');
+      return me;
+    };
+    const mockState_ = () => mockState;
+
+    return {
+      signIn: (email: string, password: string) =>
+        run(
+          'sign-in',
+          async () => {
+            const { data: auth, error } = await adminDb().auth.signInWithPassword({ email, password });
+            if (error) throw new Error(error.message);
+            const who = await rpc<{ id: string; name: string }>('admin_whoami', {}).catch(async (e) => {
+              await adminDb().auth.signOut();
+              throw e;
+            });
+            setSession({ email: auth.user?.email ?? email, adminId: who.id, name: who.name });
+          },
+          'Signed in.',
+        ),
+      signOut: () =>
+        run(
+          'sign-out',
+          async () => {
+            await adminDb().auth.signOut();
+            setSession(null);
+          },
+          'Signed out.',
+        ),
+
+      linkOwnWallet: () => run('link-wallet', async () => linkWallet(needMe().id), 'Wallet signed. The relayer checks it on its next pass.'),
+
+      setRole: (profileId: string, role: UserRole, clubId: string | null) =>
+        run(
+          `role-${profileId}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_set_role', { p_profile: profileId, p_role: role, p_club: clubId });
+            if (role === 'admin') throw new Error('Admin accounts are managed with the add-admin script');
+            const person = mockState_().people.find((p) => p.id === profileId);
+            if (!person) throw new Error('Unknown profile');
+            if (person.role === 'admin') throw new Error('Admin accounts are managed with the add-admin script');
+            if (role === 'officer' && !clubId) throw new Error('An officer needs a club');
+            setMock((s) => ({
+              ...s,
+              people: s.people.map((p) =>
+                p.id === profileId ? { ...p, role, clubId: role === 'officer' || role === 'advisor' ? clubId : null } : p,
+              ),
+            }));
+            logMock(admin.id, 'set_role', profileId, { from: person.role, to: role, club: clubId });
+          },
+          'Role saved.',
+        ),
+
+      addPerson: (p: { name: string; email: string; role: UserRole; clubId: string | null; affiliation: string }) =>
+        run(
+          'add-person',
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_add_person', { p });
+            if (p.name.trim().length < 2) throw new Error('Give a name');
+            if (!/^[^@\s]+@[^@\s]+$/.test(p.email.trim())) throw new Error('Bad email');
+            if (mockState_().people.some((x) => x.email === p.email.trim().toLowerCase())) {
+              throw new Error('This email already has a profile');
+            }
+            if (p.role === 'officer' && !p.clubId) throw new Error('An officer needs a club');
+            const id = `user-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)}-${newId().slice(0, 6)}`;
+            setMock((s) => ({
+              ...s,
+              people: [
+                ...s.people,
+                {
+                  id,
+                  name: p.name.trim(),
+                  email: p.email.trim().toLowerCase(),
+                  role: p.role,
+                  clubId: p.role === 'officer' || p.role === 'advisor' ? p.clubId : null,
+                  isDemo: true,
+                },
+              ],
+            }));
+            logMock(admin.id, 'add_person', id, { role: p.role, club: p.clubId });
+          },
+          `${p.name.trim() || 'Person'} added.`,
+        ),
+
+      addClub: (c: { id: string; name: string; facultyLine: string; committeeTerm: string }) =>
+        run(
+          'add-club',
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_add_club', { p: c });
+            if (!/^[a-z0-9-]{2,40}$/.test(c.id)) throw new Error('Club id must be 2 to 40 lower-case letters, digits or dashes');
+            if (c.name.trim().length < 2) throw new Error('Give the club a name');
+            if (mockState_().clubs.some((x) => x.id === c.id)) throw new Error('A club with this id exists');
+            setMock((s) => ({ ...s, clubs: [...s.clubs, { id: c.id, name: c.name.trim() }] }));
+            logMock(admin.id, 'add_club', c.id);
+          },
+          `${c.name.trim() || 'Club'} added.`,
+        ),
+
+      proposeChange: (kind: 'add' | 'remove', profileId: string | null, keyHash?: string) =>
+        run(
+          `propose-${profileId ?? keyHash}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) {
+              return rpc('admin_propose_registry_change', { p_kind: kind, p_profile: profileId, p_key_hash: keyHash ?? null });
+            }
+            const s = mockState_();
+            if (!s.registry) throw new Error('The advisor registry has not been read from Cardano yet');
+            const adminKey = proofOf(s, admin.id)?.provenKeyHash;
+            if (!adminKey || !s.registry.admins.includes(adminKey)) throw new Error('Link a wallet that is a registry admin first');
+            const person = profileId ? s.people.find((p) => p.id === profileId) : undefined;
+            const key = keyHash ?? (profileId ? proofOf(s, profileId)?.provenKeyHash : null);
+            if (kind === 'add') {
+              if (person?.role !== 'advisor') throw new Error('Only a profile with the advisor role can be added');
+              if (!key) throw new Error('This advisor has not linked a wallet yet');
+              if (inRegistry(s, key)) throw new Error('This advisor is already in the registry');
+            } else if (!key || !inRegistry(s, key)) {
+              throw new Error('This key is not in the registry');
+            }
+            if (openChangeFor(s, key)) throw new Error('A change for this key is already in progress');
+            const id = `change-${newId()}`;
+            setMock((st) => ({
+              ...st,
+              changes: [
+                {
+                  id,
+                  kind,
+                  profileId,
+                  keyHash: key!,
+                  signers: [adminKey],
+                  // The relayer builds the transaction on its next pass; the demo skips that wait.
+                  state: 'signing',
+                  unsignedTx: 'demo',
+                  validUntil: new Date(Date.now() + 25 * MINUTE).toISOString(),
+                  witnesses: {},
+                  txHash: null,
+                  error: null,
+                  requestedBy: admin.id,
+                  createdAt: new Date().toISOString(),
+                },
+                ...st.changes,
+              ],
+            }));
+            logMock(admin.id, `registry_${kind}`, profileId, { key_hash: key, change: id });
+          },
+          kind === 'add'
+            ? 'Proposed. Sign it with your wallet once the relayer has built the transaction.'
+            : 'Removal proposed. Sign it with your wallet once the relayer has built the transaction.',
+        ),
+
+      signChange: (change: RegistryChangeView) =>
+        run(
+          `sign-${change.id}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) {
+              if (!change.unsignedTx) throw new Error('The relayer has not built this transaction yet.');
+              const witness = await signPartially(await connectWallet(), change.unsignedTx);
+              return rpc('admin_sign_registry_change', { p_id: change.id, p_witness: witness });
+            }
+            const key = proofOf(mockState_(), admin.id)?.provenKeyHash;
+            if (!key || !change.signers.includes(key)) throw new Error('Your wallet is not a signer of this change');
+            // Demo: the relayer sends it and the chain shows it at once.
+            setMock((s) => ({
+              ...s,
+              changes: s.changes.map((c) =>
+                c.id === change.id ? { ...c, witnesses: { ...c.witnesses, [key]: 'demo' }, state: 'done', txHash: 'demo' } : c,
+              ),
+              registry: s.registry && {
+                ...s.registry,
+                advisors:
+                  change.kind === 'add'
+                    ? [...s.registry.advisors, change.keyHash]
+                    : s.registry.advisors.filter((k) => k !== change.keyHash),
+                syncedAt: new Date().toISOString(),
+              },
+            }));
+            logMock(admin.id, 'registry_sign', change.profileId, { change: change.id });
+          },
+          remoteEnabled ? 'Signed. The relayer sends it once every admin has signed.' : 'Signed. The registry is updated (demo).',
+        ),
+
+      cancelChange: (id: string) =>
+        run(
+          `cancel-${id}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_cancel_registry_change', { p_id: id });
+            setMock((s) => ({ ...s, changes: s.changes.map((c) => (c.id === id ? { ...c, state: 'cancelled' } : c)) }));
+            logMock(admin.id, 'registry_cancel', null, { change: id });
+          },
+          'Change cancelled.',
+        ),
+
+      request: (kind: RequestKind, campaignId: string, milestoneId: string | null) =>
+        run(
+          `${kind}-${campaignId}-${milestoneId ?? ''}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_request', { p_kind: kind, p_campaign: campaignId, p_milestone: milestoneId });
+            const s = mockState_();
+            if (s.requests.some((r) => r.kind === kind && r.campaignId === campaignId && r.milestoneId === milestoneId && ['queued', 'running'].includes(r.state))) {
+              throw new Error('The same request is already waiting for the relayer');
+            }
+            const m = s.pipeline.find((p) => p.campaignId === campaignId && p.milestoneId === milestoneId);
+            // Demo: the relayer answers at once.
+            const result: Record<string, unknown> =
+              kind === 'recheck_settlement'
+                ? { settled: false, detail: `Demo data: the escrow still waits on milestone ${m?.number ?? 1}.` }
+                : kind === 'refund_missed_deadline'
+                  ? { txHash: 'demo', milestoneNumber: m?.number ?? 1 }
+                  : { demo: true };
+            const now = new Date().toISOString();
+            setMock((st) => ({
+              ...st,
+              requests: [
+                { id: `req-${newId()}`, kind, campaignId, milestoneId, state: 'done', result, requestedBy: admin.id, createdAt: now, finishedAt: now },
+                ...st.requests,
+              ],
+            }));
+            logMock(admin.id, kind, `${campaignId}${milestoneId ? `/${milestoneId}` : ''}`);
+          },
+          remoteEnabled ? 'Sent to the relayer. The result shows here after its next pass.' : 'Done (demo data).',
+        ),
+
+      finishSettlement: (campaignId: string, milestoneId: string, txHash: string) =>
+        run(
+          `finish-${campaignId}-${milestoneId}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_finish_settlement', { p_campaign: campaignId, p_milestone: milestoneId, p_cardano_tx: txHash });
+            if (!recentRecheck(mockState_(), campaignId, milestoneId)?.settled) {
+              throw new Error('Re-check the escrow first: it must show the milestone as settled');
+            }
+            logMock(admin.id, 'finish_settlement', `${campaignId}/${milestoneId}`, { cardano_tx: txHash });
+          },
+          'Settlement recorded.',
+        ),
+
+      reopenSettlement: (campaignId: string, milestoneId: string) =>
+        run(
+          `reopen-${campaignId}-${milestoneId}`,
+          async () => {
+            const admin = needMe();
+            if (remoteEnabled) return rpc('admin_reopen_settlement', { p_campaign: campaignId, p_milestone: milestoneId });
+            if (recentRecheck(mockState_(), campaignId, milestoneId)?.settled !== false) {
+              throw new Error('Re-check the escrow first: it must show the milestone as not settled');
+            }
+            setMock((s) => ({
+              ...s,
+              pipeline: s.pipeline.map((m) =>
+                m.campaignId === campaignId && m.milestoneId === milestoneId
+                  ? { ...m, settlementState: null, settlementPassed: null, midnightTxId: null, settlementStartedAt: null }
+                  : m,
+              ),
+            }));
+            logMock(admin.id, 'reopen_settlement', `${campaignId}/${milestoneId}`);
+          },
+          'Reopened. The relayer settles it again on its next pass.',
+        ),
+    };
+  }, [me, run]);
+
+  return {
+    mode: remoteEnabled ? ('remote' as const) : ('mock' as const),
+    data,
+    now,
+    loading: remoteEnabled && remote === null && !loadError,
+    loadError,
+    me,
+    meKey,
+    signedInEmail: session?.email ?? null,
+    canAct: Boolean(me),
+    notice,
+    dismissNotice: () => setNotice(null),
+    busy,
+    ...actions,
+  };
+}
+
+export type AdminConsole = ReturnType<typeof useAdminConsole>;

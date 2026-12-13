@@ -52,7 +52,7 @@ Testnet only. Not audited.
 
 ### End-to-end run on Preprod (13 Dec 2026)
 
-One app campaign, "Code Camp for Rural Schools": goal 20 tADA, two milestones (40% and 60%), two backers. Milestone 1 passed and was paid to the club; milestone 2 failed and the rest went back to the backers. Every Cardano step below is a real Preprod transaction; the votes ran on a local Midnight network with real zero-knowledge proofs (about 20 s per vote).
+One app campaign, "Code Camp for Rural Schools": goal 20 tADA, two milestones (40% and 60%), two backers. Milestone 1 passed and was paid to the club; milestone 2 failed and the rest went back to the backers. Every Cardano step below is a real Preprod transaction (escrow v5, before the advisor registry); the votes ran on a local Midnight network with real zero-knowledge proofs (about 20 s per vote).
 
 | Step | What happened | Transaction |
 |---|---|---|
@@ -105,6 +105,7 @@ cd services/relayer && pnpm install && pnpm start watch
 - **One backer, one vote:** a milestone passes when at least 60% of all registered backers approve, whatever each one gave. Not voting counts against.
 - **The organizer key on Midnight** can register backers and open or close votes. It cannot see or change votes.
 - **The vote service sees the backer's key:** today the browser sends it to the vote service, which builds the proof. The votes are anonymous on-chain, but whoever runs the service could link a vote to a backer. Building the proof on the backer's own device is the next step.
+- **Who can be an advisor:** the list of staff advisors lives on Cardano, in the advisor registry. The escrow refuses to create a campaign whose advisor is not on it. Only the Proven admins' wallets can change the list, every change is a public transaction, and the admin console (`/admin`) shows it. Admins cannot move money, approve campaigns or see votes.
 - **Demo shortcuts:** the relayer also holds the advisor's key so it can sign releases; the advisor approves campaigns in the app, not yet in Lace.
 
 ## Team

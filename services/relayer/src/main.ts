@@ -1,6 +1,6 @@
 // Proven relayer (R1).
 //
-//   pnpm start watch                          # settle every closed vote, checking every RELAYER_INTERVAL_S seconds
+//   pnpm start watch                          # settle every closed vote and run admin console jobs, every RELAYER_INTERVAL_S seconds
 //   pnpm start once                           # one pass, then exit
 //   pnpm start open <campaign> <milestone>    # open the vote on Midnight, once the escrow can settle it
 //   pnpm start close <campaign> <milestone>   # close the vote on Midnight now, then settle it
@@ -8,8 +8,9 @@
 //
 // Env (see .env.example): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VOTE_SERVICE_URL, VOTE_ADMIN_TOKEN,
 // RELAYER_CHAIN=dry-run|cardano and, for cardano, the CARDANO_* keys.
-import { cardanoChain, dryRunChain, supabaseData, voteServiceClient } from './adapters.ts';
-import { settle, tick, type Deps } from './relayer.ts';
+import { cardanoChain, dryRunChain, supabaseData, supabaseOps, voteServiceClient } from './adapters.ts';
+import { closeVote, openVote, opsTick, type OpsDeps } from './ops.ts';
+import { tick } from './relayer.ts';
 import type { EscrowChain } from './types.ts';
 
 function need(name: string): string {
@@ -37,11 +38,12 @@ async function chainFromEnv(): Promise<EscrowChain> {
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
-async function deps(): Promise<Deps> {
+async function deps(): Promise<OpsDeps> {
   return {
     votes: voteServiceClient(need('VOTE_SERVICE_URL'), process.env['VOTE_ADMIN_TOKEN']),
     chain: await chainFromEnv(),
     data: supabaseData(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')),
+    ops: supabaseOps(need('SUPABASE_URL'), need('SUPABASE_SERVICE_ROLE_KEY')),
     log,
   };
 }
@@ -54,6 +56,8 @@ async function main(args: string[]) {
     const results = await tick(d);
     for (const [where, r] of results) log(`${where}: ${r instanceof Error ? `error: ${r.message}` : r.kind === 'skipped' ? `skipped (${r.reason})` : r.kind}`);
     if (results.size === 0) log('no milestones open for voting');
+    const errors = await opsTick(d);
+    log(errors.length ? `admin jobs: ${errors.join('; ')}` : 'admin jobs: ok');
     return;
   }
 
@@ -62,6 +66,7 @@ async function main(args: string[]) {
     log(`watching (chain: ${d.chain.name}, every ${every / 1000}s)`);
     for (;;) {
       await tick(d).catch((e) => log(`pass failed: ${e instanceof Error ? e.message : e}`));
+      await opsTick(d).catch((e) => log(`admin jobs failed: ${e instanceof Error ? e.message : e}`));
       await new Promise((r) => setTimeout(r, every));
     }
   }
@@ -71,21 +76,15 @@ async function main(args: string[]) {
     return;
   }
 
-  if ((cmd === 'open' || cmd === 'close') && campaignId && milestoneId) {
-    const m = await d.data.milestone(campaignId, milestoneId);
-    if (!m) throw new Error(`No milestone ${milestoneId} in campaign ${campaignId}`);
+  if (cmd === 'open' && campaignId && milestoneId) {
+    const { backerCount } = await openVote(d, campaignId, milestoneId);
+    log(`opened ${campaignId}/${milestoneId} for ${backerCount} registered backers`);
+    return;
+  }
 
-    if (cmd === 'open') {
-      const problem = await d.chain.openVoteProblem?.(campaignId, m.number);
-      if (problem) throw new Error(`Not opening the vote: ${problem}`);
-      const status = await d.votes.open(campaignId, milestoneId);
-      log(`opened ${campaignId}/${milestoneId} for ${status.backerCount} registered backers`);
-      return;
-    }
-
-    const status = await d.votes.close(campaignId);
-    log(`closed ${campaignId}: ${status.yesVotes} yes / ${status.noVotes} no → ${status.passed ? 'passed' : 'failed'}`);
-    const outcome = await settle(d, m);
+  if (cmd === 'close' && campaignId && milestoneId) {
+    const { yesVotes, noVotes, passed, outcome } = await closeVote(d, campaignId, milestoneId);
+    log(`closed ${campaignId}: ${yesVotes} yes / ${noVotes} no → ${passed ? 'passed' : 'failed'}`);
     log(`${campaignId}/${milestoneId}: ${outcome.kind === 'skipped' ? `skipped (${outcome.reason})` : outcome.kind}`);
     return;
   }

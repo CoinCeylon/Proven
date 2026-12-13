@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdvisorEvidenceQueue } from '@/components/AdvisorEvidenceQueue';
+import { AdvisorWalletCard } from '@/components/AdvisorWalletCard';
 import { AppShell } from '@/components/AppShell';
 import type { Campaign } from '@/data/types';
+import { useAdvisorRegistry } from '@/lib/adminData';
 import { formatRs } from '@/lib/format';
+import { remoteEnabled } from '@/lib/remoteData';
 import { useAppState } from '@/state/useAppState';
 
 /** The advisor's tab: new campaigns to approve, then evidence to co-sign. */
 export function ApprovalsScreen() {
-  const { campaigns, clubs } = useAppState();
+  const { campaigns, clubs, currentUser } = useAppState();
+  const registry = useAdvisorRegistry(currentUser?.id);
+  // The escrow refuses a campaign whose advisor is not in the registry, so wait for it.
+  const blocked = remoteEnabled && registry.registryKnown && !registry.inRegistry;
   const pending = campaigns.filter((c) => c.approval === 'pending');
   const reviewed = campaigns.filter((c) => c.approval === 'rejected');
 
@@ -21,6 +27,12 @@ export function ApprovalsScreen() {
         </p>
       </header>
 
+      {currentUser ? (
+        <div className="mt-6">
+          <AdvisorWalletCard profileId={currentUser.id} />
+        </div>
+      ) : null}
+
       <section className="mt-6" aria-labelledby="pending-campaigns">
         <h2 id="pending-campaigns" className="text-[20px] font-extrabold tracking-[-0.02em]">
           Campaigns to approve
@@ -32,7 +44,7 @@ export function ApprovalsScreen() {
         ) : (
           <ul className="mt-3.5 flex flex-col gap-3">
             {pending.map((c) => (
-              <PendingCampaign key={c.id} campaign={c} clubName={clubs[c.clubId]?.name ?? c.clubName} />
+              <PendingCampaign key={c.id} campaign={c} clubName={clubs[c.clubId]?.name ?? c.clubName} blocked={blocked} />
             ))}
           </ul>
         )}
@@ -63,7 +75,7 @@ export function ApprovalsScreen() {
   );
 }
 
-function PendingCampaign({ campaign, clubName }: { campaign: Campaign; clubName: string }) {
+function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; clubName: string; blocked: boolean }) {
   const { reviewCampaign } = useAppState();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
@@ -148,8 +160,10 @@ function PendingCampaign({ campaign, clubName }: { campaign: Campaign; clubName:
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
+            disabled={blocked}
+            title={blocked ? 'Your wallet must be in the advisor registry first' : undefined}
             onClick={() => reviewCampaign(campaign.id, true, '')}
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
+            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             Approve and publish
           </button>
