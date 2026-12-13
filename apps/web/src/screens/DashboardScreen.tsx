@@ -24,6 +24,7 @@ export function DashboardScreen() {
     currentUser,
     role,
     claimRefund,
+    openSignIn,
   } = useAppState();
 
   if (!currentUser) {
@@ -40,12 +41,13 @@ export function DashboardScreen() {
             Track projects you backed, review ballots, submit milestone
             receipts, or review advisor and auditor records.
           </p>
-          <Link
-            to="/signin"
-            className="mt-6 inline-flex h-[54px] items-center justify-center rounded-full bg-[var(--lime)] px-8 text-[16px] font-extrabold text-[var(--lime-ink)]"
+          <button
+            type="button"
+            onClick={openSignIn}
+            className="mt-6 inline-flex h-[54px] cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] px-8 text-[16px] font-extrabold text-[var(--lime-ink)]"
           >
             Sign in or connect wallet
-          </Link>
+          </button>
         </section>
       </AppShell>
     );
@@ -216,12 +218,6 @@ export function DashboardScreen() {
               Open audit ledger ›
             </Link>
           ) : null}
-          <Link
-            to="/profile"
-            className="inline-flex min-h-[46px] items-center rounded-full bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
-          >
-            Profile &amp; wallet
-          </Link>
         </div>
       </header>
 
@@ -496,9 +492,9 @@ export function DashboardScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Demo activity"
+            title="Test activity"
           >
-            Backing, votes, and refunds use sample data for this session.
+            Backing, votes and refunds run on test networks, so no real money moves.
           </CalloutCard>
         </aside>
       </div>

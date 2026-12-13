@@ -81,7 +81,7 @@ function AdminSignInCard({ admin }: { admin: AdminConsole }) {
   if (admin.mode === 'mock') {
     return (
       <p className="proven-surface mt-5 rounded-[20px] px-4 py-3 text-[14px] text-[var(--muted)]">
-        <b className="text-[var(--text)]">Demo data.</b> Changes stay in this browser tab. With Supabase set up, admins sign
+        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, admins sign
         in with their own account before they can change anything.
       </p>
     );

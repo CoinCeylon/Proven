@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { UserRole } from '@/data/types';
+import { shortAddress, testAccountsEnabled } from '@/lib/accounts';
 import { useAppState } from '@/state/useAppState';
 import { LogOutIcon, UserIcon, WalletIcon } from './Icons';
 
@@ -13,7 +14,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export function UserMenu() {
-  const { currentUser, availableUsers, signInAsPersona, signOut } =
+  const { currentUser, availableUsers, signInAsPersona, signOut, openSignIn } =
     useAppState();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -50,13 +51,14 @@ export function UserMenu() {
 
   if (!currentUser) {
     return (
-      <Link
-        to="/signin"
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
+      <button
+        type="button"
+        onClick={openSignIn}
+        className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97]"
       >
         <WalletIcon width={16} height={16} />
         <span>Sign in</span>
-      </Link>
+      </button>
     );
   }
 
@@ -72,20 +74,12 @@ export function UserMenu() {
       >
         <span
           aria-hidden="true"
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--lime)] text-[11px] font-extrabold text-[var(--lime-ink)]"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]"
         >
-          {currentUser.initials}
+          <WalletIcon width={15} height={15} />
         </span>
-        <span className="hidden sm:block">
-          <span className="block text-[13px] font-extrabold leading-tight text-[var(--text)]">
-            {currentUser.name.split(' ')[0]}
-          </span>
-          <span className="block text-[11px] font-semibold leading-tight text-[var(--muted)]">
-            {ROLE_LABELS[currentUser.role]}
-          </span>
-        </span>
-        <span className="text-[12px] font-bold text-[var(--text)] sm:hidden">
-          {ROLE_LABELS[currentUser.role].split(' ')[0]}
+        <span className="font-mono text-[12px] font-bold text-[var(--text)]">
+          {shortAddress(currentUser.walletAddress)}
         </span>
       </button>
 
@@ -107,26 +101,19 @@ export function UserMenu() {
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
               <span>{currentUser.walletProvider} connected</span>
             </div>
+            <div className="mt-1 break-all font-mono text-[11px] text-[var(--muted)]">
+              {shortAddress(currentUser.walletAddress)}
+            </div>
           </div>
 
           <div className="mt-2 flex flex-col gap-0.5">
-            <Link
-              to="/dashboard"
-              onClick={() => setOpen(false)}
-              className="flex min-h-[40px] items-center justify-between rounded-[12px] px-3 text-[13px] font-bold text-[var(--text)] hover:bg-[rgba(255,255,255,0.06)]"
-            >
-              <span>My Dashboard</span>
-              <span className="text-[11px] text-[var(--muted)]">
-                {ROLE_LABELS[currentUser.role]}
-              </span>
-            </Link>
             <Link
               to="/profile"
               onClick={() => setOpen(false)}
               className="flex min-h-[40px] items-center gap-2 rounded-[12px] px-3 text-[13px] font-bold text-[var(--text)] hover:bg-[rgba(255,255,255,0.06)]"
             >
               <UserIcon width={15} height={15} className="text-[var(--muted)]" />
-              <span>Profile &amp; Wallet</span>
+              <span>Profile</span>
             </Link>
             {currentUser.role === 'officer' ? (
               <Link
@@ -157,9 +144,10 @@ export function UserMenu() {
             ) : null}
           </div>
 
+          {testAccountsEnabled() ? (
           <div className="mt-2 border-t border-[var(--border-subtle)] pt-2">
             <div className="px-3 pb-1 text-[12px] font-bold text-[var(--muted)]">
-              Switch account
+              Test accounts
             </div>
             <div className="grid grid-cols-2 gap-1">
               {availableUsers.map((user) => {
@@ -185,15 +173,19 @@ export function UserMenu() {
               })}
             </div>
           </div>
+          ) : null}
 
           <div className="mt-2 border-t border-[var(--border-subtle)] pt-1.5">
-            <Link
-              to="/signin"
-              onClick={() => setOpen(false)}
-              className="flex min-h-[38px] items-center rounded-[12px] px-3 text-[13px] font-semibold text-[var(--muted)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text)]"
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                openSignIn();
+              }}
+              className="flex min-h-[38px] w-full cursor-pointer items-center rounded-[12px] px-3 text-left text-[13px] font-semibold text-[var(--muted)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--text)]"
             >
-              Choose a demo account
-            </Link>
+              Switch wallet
+            </button>
             <button
               type="button"
               onClick={() => {

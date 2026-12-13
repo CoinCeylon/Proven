@@ -415,4 +415,11 @@ export const remote = {
   },
   setWallet: (userId: string, provider: string, address: string) =>
     call('set_wallet', { p_user: userId, p_provider: provider, p_address: address }),
+  /** The profile that already uses this wallet address, if any. */
+  profileByWallet: async (address: string): Promise<UserAccount | null> => {
+    const found = await rows<ProfileRow>(
+      db().from('profiles').select('*').eq('wallet_address', address).order('sort').order('created_at').limit(1),
+    );
+    return found[0] ? toUser(found[0]) : null;
+  },
 };

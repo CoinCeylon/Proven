@@ -92,6 +92,7 @@ export default defineConfig({
       VITE_VOTE_SERVICE_URL: '',
       VITE_CARDANO_PROVIDER: '',
       VITE_BLOCKFROST_KEY: '',
+      VITE_TEST_ACCOUNTS: 'on',
     },
     css: false,
   },

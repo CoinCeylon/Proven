@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAppState } from '@/state/useAppState';
 import { BottomNav } from './BottomNav';
 import { BellIcon, ProvenMark } from './Icons';
@@ -21,6 +22,8 @@ export function AppShell({
   hideMobileBrandHeader = false,
 }: AppShellProps) {
   const { unreadCount } = useAppState();
+  // Wide screens have a sidebar, so the account sits in a bar at the top right of the page.
+  const sidebar = useMediaQuery('(min-width: 64rem)');
 
   useEffect(() => {
     document.title = `${title} | Proven`;
@@ -51,25 +54,26 @@ export function AppShell({
 
           <BottomNav showOnMobile={showBottomNav} />
 
-          <div className="proven-account flex items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--muted)]">Demo</span>
-            <UserMenu />
-            <Link
-              to="/updates"
-              aria-label={
-                unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
-              }
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
-            >
-              <BellIcon width={20} height={20} />
-              {unreadCount > 0 ? (
-                <i
-                  aria-hidden="true"
-                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
-                />
-              ) : null}
-            </Link>
-          </div>
+          {sidebar ? null : (
+            <div className="proven-account flex items-center gap-2">
+              <UserMenu />
+              <Link
+                to="/updates"
+                aria-label={
+                  unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
+                }
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
+              >
+                <BellIcon width={20} height={20} />
+                {unreadCount > 0 ? (
+                  <i
+                    aria-hidden="true"
+                    className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
+                  />
+                ) : null}
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -86,6 +90,11 @@ export function AppShell({
             : 'max-md:pb-[calc(var(--safe-bottom)+28px)]',
         ].join(' ')}
       >
+        {sidebar ? (
+          <div className="proven-topbar no-print mb-4 flex justify-end">
+            <UserMenu />
+          </div>
+        ) : null}
         {children}
       </main>
 

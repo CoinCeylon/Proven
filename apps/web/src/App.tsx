@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { RouteMessage } from '@/components/RouteMessage';
+import { SignInDialog } from '@/components/SignInDialog';
 import type { UserRole } from '@/data/types';
 import { AdminActivityScreen } from '@/screens/admin/AdminActivityScreen';
 import { AdminOverviewScreen } from '@/screens/admin/AdminOverviewScreen';
@@ -16,7 +17,6 @@ import { DashboardScreen } from '@/screens/DashboardScreen';
 import { DiscoverScreen } from '@/screens/DiscoverScreen';
 import { MilestoneVoteScreen } from '@/screens/MilestoneVoteScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
-import { SignInScreen } from '@/screens/SignInScreen';
 import { SubmitMilestoneScreen } from '@/screens/SubmitMilestoneScreen';
 import { UpdatesScreen } from '@/screens/UpdatesScreen';
 import { VotesScreen } from '@/screens/VotesScreen';
@@ -24,16 +24,19 @@ import { AppStateProvider } from '@/state/AppStateContext';
 import { useAppState } from '@/state/useAppState';
 
 function RoleRoute({ roles, children }: { roles: UserRole[]; children: ReactNode }) {
-  const { currentUser } = useAppState();
+  const { currentUser, openSignIn } = useAppState();
 
   if (currentUser && roles.includes(currentUser.role)) return children;
 
   return (
     <RouteMessage
       title="This page requires a different role"
-      message="Choose a demo account with access to this page."
-      returnTo="/signin"
-      returnLabel="Choose a demo account"
+      message={
+        currentUser
+          ? 'Your wallet account does not have access to this page.'
+          : 'Sign in with a wallet that has access to this page.'
+      }
+      action={{ label: currentUser ? 'Switch wallet' : 'Sign in', onClick: openSignIn }}
     />
   );
 }
@@ -53,12 +56,13 @@ export function AppRoutes() {
   }, [navigation, pathname]);
 
   return (
+    <>
+    <SignInDialog />
     <Routes>
       <Route path="/" element={<DiscoverScreen />} />
       <Route path="/backed" element={<DiscoverScreen backedOnly />} />
       <Route path="/dashboard" element={<DashboardScreen />} />
       <Route path="/profile" element={<ProfileScreen />} />
-      <Route path="/signin" element={<SignInScreen />} />
       <Route
         path="/campaigns/new"
         element={
@@ -130,6 +134,7 @@ export function AppRoutes() {
         element={<RouteMessage title="Page unavailable" message="This address does not match a page in Proven." />}
       />
     </Routes>
+    </>
   );
 }
 

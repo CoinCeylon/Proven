@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { ChevronLeftIcon, PlusIcon, SearchIcon } from '@/components/Icons';
@@ -36,12 +36,40 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
     });
   }, [backedOnly, campaigns, category, query]);
 
+  const spotlightRef = useRef<HTMLElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+
   const spotlight = campaigns.find((campaign) => campaign.id === 'compsoc-hackathon-2027');
   const spotlightMilestone = spotlight?.milestones.find((milestone) => milestone.status === 'voting' && milestone.voteSummary);
   const backedCampaigns = currentUser?.role === 'backer'
     ? campaigns.filter((campaign) => campaign.userBackedLkr > 0)
     : [];
   const totalBacked = backedCampaigns.reduce((total, campaign) => total + campaign.userBackedLkr, 0);
+
+  // On wide screens, start the side panels level with the spotlight card (the open vote).
+  const hasSpotlight = Boolean(!backedOnly && spotlight && spotlightMilestone);
+  useLayoutEffect(() => {
+    const aside = asideRef.current;
+    const card = spotlightRef.current;
+    const workspace = aside?.parentElement;
+    if (!aside || !workspace) return;
+    const align = () => {
+      aside.style.marginBlockStart = '';
+      if (!card || card.offsetParent === null) return;
+      const side = aside.getBoundingClientRect();
+      const cardBox = card.getBoundingClientRect();
+      // Stacked below the list (narrower screens): nothing to align.
+      if (side.left <= cardBox.right) return;
+      const offset = cardBox.top - side.top;
+      if (offset > 0) aside.style.marginBlockStart = `${offset}px`;
+    };
+    align();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(align);
+    observer.observe(workspace);
+    if (card) observer.observe(card);
+    return () => observer.disconnect();
+  }, [hasSpotlight]);
 
   return (
     <AppShell title={backedOnly ? 'Backed' : 'Discover'} showBottomNav>
@@ -60,7 +88,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
             </div>
 
             {!backedOnly && spotlight && spotlightMilestone ? (
-              <section className="discovery-spotlight hidden lg:grid" aria-labelledby="spotlight-title">
+              <section ref={spotlightRef} className="discovery-spotlight hidden lg:grid" aria-labelledby="spotlight-title">
                 <div className="discovery-spotlight-photo" aria-hidden="true" />
                 <div className="discovery-spotlight-copy">
                   <p className="text-sm font-bold text-[var(--amber)]">Open for voting</p>
@@ -207,7 +235,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
           )}
         </div>
 
-        <aside className="discovery-context hidden lg:grid" aria-label="Project activity">
+        <aside ref={asideRef} className="discovery-context hidden lg:grid" aria-label="Project activity">
           {backedCampaigns.length > 0 ? (
             <section className="desktop-context-panel">
               <h2 className="text-lg font-extrabold tracking-tight">Your backing</h2>

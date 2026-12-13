@@ -22,6 +22,34 @@ export function disconnectWallet(): void {
   active = null;
 }
 
+/**
+ * Sign-in check: the wallet signs a one-time message (CIP-30 signData) and the signature is
+ * checked against the wallet's address. No transaction is sent and there is no fee. It proves
+ * the person holds the wallet's key, not just that they know the address.
+ */
+export async function confirmWalletOwnership(): Promise<void> {
+  if (!active) throw new Error('Connect your wallet first.');
+  const { wallet } = active;
+  try {
+    const address = await wallet.getChangeAddress();
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const message = `Proven sign-in. Address: ${address}. Nonce: ${nonce}. Issued: ${new Date().toISOString()}`;
+    let signed;
+    try {
+      signed = await wallet.signData(message, address);
+    } catch {
+      throw new Error('Sign-in was cancelled in your wallet.');
+    }
+    const { checkSignature } = await import('@meshsdk/core');
+    if (!(await checkSignature(message, signed, address))) {
+      throw new Error('The wallet signature did not match its address.');
+    }
+  } catch (error) {
+    active = null;
+    throw error;
+  }
+}
+
 /** Connects a CIP-30 wallet (Lace or Eternl) and checks it is on Preprod. */
 export async function connectCardanoWallet(name: CardanoWalletName): Promise<ConnectedWallet> {
   const { BrowserWallet } = await import('@meshsdk/core');

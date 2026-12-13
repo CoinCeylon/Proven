@@ -16,6 +16,11 @@ function renderAt(initialEntry: string, nextPath?: string) {
   );
 }
 
+async function switchAccount(user: ReturnType<typeof userEvent.setup>, role: string) {
+  await user.click(screen.getByRole('button', { name: /account menu/i }));
+  await user.click(screen.getByRole('button', { name: role }));
+}
+
 describe('Proven Web Application', () => {
   it('Screen 1: renders Discover with search and category filtering', async () => {
     const user = userEvent.setup();
@@ -71,21 +76,21 @@ describe('Proven Web Application', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Demo backing recorded' }),
+      await screen.findByRole('heading', { name: 'Backing recorded' }),
     ).toBeInTheDocument();
   });
 
-  it('Screen 4: reviews and records a demo vote', async () => {
+  it('Screen 4: reviews and records a vote', async () => {
     const user = userEvent.setup();
     renderAt('/campaigns/compsoc-hackathon-2027/milestones/m1/vote');
 
     expect(screen.getByText(/9f3a…7c21/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(screen.getByText('Approve 64%')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cast demo vote' }));
+    await user.click(screen.getByRole('button', { name: 'Cast vote' }));
 
     expect(
-      await screen.findByText('Demo vote recorded'),
+      await screen.findByText('Vote recorded'),
     ).toBeInTheDocument();
     expect(screen.getByText('Approve 66%')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Back to Updates' }));
@@ -125,8 +130,8 @@ describe('Proven Web Application', () => {
 
   it('Screen 7: saves evidence, gets advisor approval, and opens the matching ballot', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/compsoc-hackathon-2027/milestones/m2/submit');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/compsoc-hackathon-2027/milestones/m2/submit');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
     expect(screen.getByRole('heading', { name: 'Submit milestone' })).toBeInTheDocument();
     expect(screen.queryByText('venue_invoice.pdf')).not.toBeInTheDocument();
@@ -166,8 +171,8 @@ describe('Proven Web Application', () => {
 
   it('Screen 8: renders Auditor access with semantic backer table and money trail', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/auditor');
-    await user.click(screen.getByRole('button', { name: /dilhani jayawardena/i }));
+    renderAt('/', '/auditor');
+    await switchAccount(user, 'Auditor');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     expect(
@@ -189,22 +194,10 @@ describe('Proven Web Application', () => {
     expect(within(table).getByText('Alumni Assoc.')).toBeInTheDocument();
   });
 
-  it('Screen 9: chooses a sample account without requesting credentials', async () => {
-    const user = userEvent.setup();
-    renderAt('/signin');
-    expect(screen.getByRole('heading', { name: 'Choose a demo account' })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
-    await user.click(within(screen.getByRole('main')).getByRole('button', { name: /kavindu perera/i }));
-    expect(await screen.findByRole('heading', { name: /welcome back, kavindu/i })).toBeInTheDocument();
-  });
-
   it('Screen 10: renders role-aware Dashboard and Advisor signature queue', async () => {
     const user = userEvent.setup();
-    renderAt('/signin');
-
-    await user.click(
-      screen.getByRole('button', { name: /dr\. roshan fernando/i }),
-    );
+    renderAt('/');
+    await switchAccount(user, 'Staff Advisor');
 
     expect(
       await screen.findByRole('heading', { name: /welcome back, dr\./i }),
@@ -214,14 +207,14 @@ describe('Proven Web Application', () => {
     ).toBeInTheDocument();
   });
 
-  it('Screen 11: renders Profile & Wallet with notification toggles', async () => {
+  it('Screen 11: renders Profile with notification toggles', async () => {
     const user = userEvent.setup();
     renderAt('/profile');
 
     expect(
       screen.getByRole('heading', { name: 'Kavindu Perera' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Demo wallet')).toBeInTheDocument();
+    expect(screen.getByText('Test wallet')).toBeInTheDocument();
 
     const notifSwitch = screen.getByRole('switch', {
       name: /milestone votes open/i,
@@ -233,8 +226,8 @@ describe('Proven Web Application', () => {
 
   it('Screen 12: lets Club Officer create a new campaign with milestone tranches', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/new');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/new');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     await user.type(
@@ -273,8 +266,8 @@ describe('Proven Web Application', () => {
 
   it('lets the advisor reject a campaign only with a reason', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/approvals');
-    await user.click(screen.getByRole('button', { name: /roshan fernando/i }));
+    renderAt('/', '/approvals');
+    await switchAccount(user, 'Staff Advisor');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
     expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
 
@@ -290,8 +283,8 @@ describe('Proven Web Application', () => {
   });
   it('balances milestone shares and reconciles displayed payments to the funding goal', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/new');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/new');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     await user.type(screen.getByLabelText('Project title'), 'Campus workshop');

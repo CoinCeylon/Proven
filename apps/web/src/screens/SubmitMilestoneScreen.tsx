@@ -224,7 +224,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           </div>
 
           <CalloutCard variant="midnight" icon="lock" className="mt-3">
-            Demo evidence is available to review and download during this session. Use sample files.
+            Evidence is available to review and download during this session.
           </CalloutCard>
 
           <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em]">

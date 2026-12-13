@@ -196,12 +196,12 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
               className="proven-midnight-surface mt-3 flex items-center gap-3.5 rounded-[24px] p-5"
             >
               <progress
-                aria-label="Recording demo vote"
+                aria-label="Recording vote"
                 className="loading-spinner flex-none"
               />
               <div>
                 <div className="text-[15px] font-extrabold text-[var(--periwinkle)]">
-                  Recording demo vote…
+                  Recording vote…
                 </div>
                 <div className="text-[13px] text-[var(--muted)]">
                   Saving your{' '}
@@ -218,26 +218,26 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
             >
               <div className="flex items-center gap-2 text-[16px] font-extrabold text-[var(--periwinkle)]">
                 <CheckIcon width={18} height={18} />
-                <span>Demo vote recorded</span>
+                <span>Vote recorded</span>
               </div>
               <p className="mt-1.5 text-[14px] leading-[1.4] text-[var(--muted)]">
                 Your{' '}
                 <b className="text-[var(--text)]">
                   {summary.userVote === 'approve' ? 'Approve' : 'Reject'}
                 </b>{' '}
-                ballot was added to the demo tally.
+                ballot was added to the tally.
               </p>
               {summary.proofId ? (
                 <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--muted)]">
                   <span>
-                    Demo receipt{' '}
+                    Receipt{' '}
                     <code className="font-mono-code text-[var(--text)]">
                       {summary.proofId}
                     </code>
                   </span>
                   <CopyButton
                     value={summary.proofId}
-                    label="Copy demo receipt ID"
+                    label="Copy receipt ID"
                   />
                 </div>
               ) : null}
@@ -257,16 +257,16 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
               </div>
             </section>
           ) : !eligible ? (
-            <p className="mt-3 text-[var(--muted)]">Only backers of this project can cast a demo vote.</p>
+            <p className="mt-3 text-[var(--muted)]">Only backers of this project can cast a vote.</p>
           ) : choice ? (
             <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4">
               <p className="text-sm text-[var(--muted)]">
                 You selected <strong className="text-[var(--text)]">{choice}</strong> for {milestone.title}.
-                This records a demo vote.
+                This records a test vote.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => handleVote(choice)} className="desktop-flow-action min-h-11 rounded-xl bg-[var(--lime)] px-4 font-bold text-[var(--lime-ink)]">
-                  Cast demo vote
+                  Cast vote
                 </button>
                 <button type="button" onClick={() => setChoice(null)} className="min-h-11 rounded-xl bg-[var(--surface-2)] px-4 font-bold">
                   Change choice
@@ -304,7 +304,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
 
           <div className="mt-[22px] flex items-baseline justify-between">
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-              Demo tally
+              Tally
             </h2>
             <span className="text-[13px] font-semibold text-[var(--muted)]">
               Simulated
