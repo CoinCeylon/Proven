@@ -14,7 +14,7 @@ const CATEGORIES: ('All' | CampaignCategory)[] = [
   'Final-year',
 ];
 
-export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean }) {
+export function DiscoverScreen() {
   const { campaigns, currentUser, role, updates } = useAppState();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'All' | CampaignCategory>('All');
@@ -22,7 +22,6 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return campaigns.filter((c) => {
-      if (backedOnly && c.userBackedLkr <= 0) return false;
       if (category !== 'All') {
         const matchesCategory =
           c.category === category || c.subtitle === category;
@@ -34,7 +33,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
         c.clubName.toLowerCase().includes(normalized)
       );
     });
-  }, [backedOnly, campaigns, category, query]);
+  }, [campaigns, category, query]);
 
   const spotlightRef = useRef<HTMLElement>(null);
   const asideRef = useRef<HTMLElement>(null);
@@ -47,7 +46,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
   const totalBacked = backedCampaigns.reduce((total, campaign) => total + campaign.userBackedLkr, 0);
 
   // On wide screens, start the side panels level with the spotlight card (the open vote).
-  const hasSpotlight = Boolean(!backedOnly && spotlight && spotlightMilestone);
+  const hasSpotlight = Boolean(spotlight && spotlightMilestone);
   useLayoutEffect(() => {
     const aside = asideRef.current;
     const card = spotlightRef.current;
@@ -72,22 +71,20 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
   }, [hasSpotlight]);
 
   return (
-    <AppShell title={backedOnly ? 'Backed' : 'Discover'} showBottomNav>
+    <AppShell title="Discover" showBottomNav>
       <div className="discovery-workspace">
         <div className="min-w-0">
           <header className="discovery-header grid items-end gap-4 border-b border-[var(--border-subtle)] pb-4">
             <div>
               <h1 className="text-4xl font-extrabold leading-[1.03] tracking-tight lg:text-5xl">
-                {backedOnly ? 'Your backed projects' : 'Discover student projects'}
+                Discover student projects
               </h1>
               <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--muted)]">
-                {backedOnly
-                  ? 'Follow what you backed and see the next milestone for each project.'
-                  : 'Back university clubs and follow what they deliver, milestone by milestone.'}
+                Contribute to university clubs and follow what they deliver, milestone by milestone.
               </p>
             </div>
 
-            {!backedOnly && spotlight && spotlightMilestone ? (
+            {spotlight && spotlightMilestone ? (
               <section ref={spotlightRef} className="discovery-spotlight hidden lg:grid" aria-labelledby="spotlight-title">
                 <div className="discovery-spotlight-photo" aria-hidden="true" />
                 <div className="discovery-spotlight-copy">
@@ -96,7 +93,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
                     {spotlightMilestone.title}
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                    {spotlight.title} can release {formatRs(spotlightMilestone.amountLkr)} if backers approve this milestone.
+                    {spotlight.title} can release {formatRs(spotlightMilestone.amountLkr)} if contributors approve this milestone.
                   </p>
                   <Link
                     to={`/campaigns/${spotlight.id}/milestones/${spotlightMilestone.id}/vote`}
@@ -201,7 +198,7 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
                           <div className="mt-0.5 font-bold">{next?.title ?? 'No upcoming milestones'}</div>
                           {campaign.userBackedLkr > 0 ? (
                             <p className="mt-2 text-sm text-[var(--periwinkle)]">
-                              You backed {formatRs(campaign.userBackedLkr)}
+                              You contributed {formatRs(campaign.userBackedLkr)}
                             </p>
                           ) : null}
                         </div>
@@ -226,10 +223,6 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
                 >
                   Clear search and filters
                 </button>
-              ) : backedOnly ? (
-                <Link to="/" className="mt-2 inline-flex min-h-11 items-center font-bold text-[var(--lime)]">
-                  Discover projects
-                </Link>
               ) : null}
             </section>
           )}
@@ -238,13 +231,13 @@ export function DiscoverScreen({ backedOnly = false }: { backedOnly?: boolean })
         <aside ref={asideRef} className="discovery-context hidden lg:grid" aria-label="Project activity">
           {backedCampaigns.length > 0 ? (
             <section className="desktop-context-panel">
-              <h2 className="text-lg font-extrabold tracking-tight">Your backing</h2>
+              <h2 className="text-lg font-extrabold tracking-tight">Your contributions</h2>
               <p className="mt-2 text-3xl font-extrabold tracking-tight">{formatRs(totalBacked)}</p>
               <p className="mt-1 text-sm text-[var(--muted)]">
                 Across {backedCampaigns.length} {backedCampaigns.length === 1 ? 'project' : 'projects'}
               </p>
-              <Link to={backedOnly ? '/dashboard' : '/backed'} className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[var(--lime)] hover:underline">
-                {backedOnly ? 'Open your dashboard' : 'See your backing'}
+              <Link to="/dashboard" className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[var(--lime)] hover:underline">
+                See your contributions
                 <ChevronLeftIcon className="rotate-180" width={16} height={16} />
               </Link>
             </section>

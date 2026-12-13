@@ -18,6 +18,8 @@ const walletMock = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/cardano/wallet', () => walletMock);
 
+const lockedCard = () => screen.getByRole('heading', { name: 'Sign in to access this page' }).closest('section')!;
+
 function renderAt(path = '/') {
   return render(
     <AppStateProvider>
@@ -61,7 +63,7 @@ describe('wallet sign-in popup', () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    await user.click(screen.getByRole('button', { name: 'Sign in or connect wallet' }));
+    await user.click(within(lockedCard()).getByRole('button', { name: 'Sign in' }));
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
   });
 
@@ -88,7 +90,7 @@ describe('wallet sign-in popup', () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    await user.click(screen.getByRole('button', { name: 'Sign in or connect wallet' }));
+    await user.click(within(lockedCard()).getByRole('button', { name: 'Sign in' }));
     await user.click(screen.getByRole('button', { name: 'Connect Eternl' }));
 
     expect(walletMock.connectCardanoWallet).toHaveBeenCalledWith('eternl');

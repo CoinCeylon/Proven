@@ -59,7 +59,7 @@ describe('Proven Web Application', () => {
       screen.getByRole('progressbar', { name: /funded 68 percent/i }),
     ).toHaveAttribute('value', '68');
     expect(screen.getByText('Venue booked')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back this project' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Contribute to this project' })).toHaveAttribute(
       'href',
       '/campaigns/compsoc-hackathon-2027/back',
     );
@@ -72,11 +72,11 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: '10,000' }));
     await user.click(screen.getByLabelText(/campus wallet/i));
     await user.click(
-      screen.getByRole('button', { name: /simulate backing Rs 10,000/i }),
+      screen.getByRole('button', { name: /simulate contribution Rs 10,000/i }),
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Backing recorded' }),
+      await screen.findByRole('heading', { name: 'Contribution recorded' }),
     ).toBeInTheDocument();
   });
 
@@ -157,7 +157,7 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Club Treasurer' }));
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
-    await user.click(screen.getByRole('button', { name: 'Open vote for backers' }));
+    await user.click(screen.getByRole('button', { name: 'Open vote for contributors' }));
 
     expect(screen.getByRole('heading', { name: 'Milestone 2 vote' })).toBeInTheDocument();
     expect(screen.getByText('Approve 0%')).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('Proven Web Application', () => {
       screen.getByRole('button', { name: /print or save pdf/i }),
     ).toBeInTheDocument();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Filter backers' }), 'no matching record');
+    await user.type(screen.getByRole('searchbox', { name: 'Filter contributors' }), 'no matching record');
     expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 5 ledger rows');
     expect(within(table).getByText('No ledger rows match this filter.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filter' }));
@@ -242,7 +242,7 @@ describe('Proven Web Application', () => {
       await screen.findByRole('heading', { name: 'Robotics Lab Expansion' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Waiting for advisor approval')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Back this project' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Contribute to this project' })).not.toBeInTheDocument();
 
     // The advisor approves it in the Approvals tab, and then it can be backed.
     await user.click(screen.getByRole('button', { name: /account menu/i }));
@@ -253,10 +253,10 @@ describe('Proven Web Application', () => {
     expect(screen.queryByRole('link', { name: 'Robotics Lab Expansion' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
-    await user.click(screen.getByRole('button', { name: 'Backer' }));
+    await user.click(screen.getByRole('button', { name: 'Contributor' }));
     await user.click(screen.getByRole('link', { name: 'Discover' }));
     await user.click(screen.getByRole('link', { name: /robotics lab expansion/i }));
-    expect(screen.getByRole('link', { name: 'Back this project' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contribute to this project' })).toBeInTheDocument();
   });
 
   it('hides a campaign waiting for its advisor from backers', () => {

@@ -21,10 +21,10 @@ export function BackProjectScreen() {
   const campaign = campaigns.find((item) => item.id === id);
 
   if (!campaign) {
-    return <RouteMessage title="Campaign unavailable" message="This backing link does not match a campaign." />;
+    return <RouteMessage title="Campaign unavailable" message="This contribution link does not match a campaign." />;
   }
   if (campaign.approval && campaign.approval !== 'live') {
-    return <RouteMessage title="Not open for backing" message="This campaign is waiting for its staff advisor's approval." />;
+    return <RouteMessage title="Not open for contributions" message="This campaign is waiting for its staff advisor's approval." />;
   }
   return <BackingForm key={campaign.id} campaign={campaign} />;
 }
@@ -95,7 +95,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
     setSubmitting(true);
     setBackError(null);
     if (liveVotingEnabled) {
-      // Until the relayer watches Cardano deposits, backing registers the voter directly.
+      // Until the relayer watches Cardano deposits, contributing registers the voter directly.
       try {
         await registerAsBacker(campaign.id);
       } catch (e) {
@@ -121,7 +121,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
 
   return (
     <AppShell
-      title="Back this project"
+      title="Contribute to this project"
       hideMobileBrandHeader
       hasMobileActionBar
     >
@@ -135,7 +135,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
         </Link>
         <div>
           <h1 className="text-[22px] font-extrabold tracking-[-0.02em] lg:text-[28px]">
-            Back this project
+            Contribute to this project
           </h1>
           <div className="mt-0.5 text-[14px] text-[var(--muted)]">
             {campaign.title}
@@ -153,7 +153,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
-            {txHash ? 'Payment submitted' : 'Backing recorded'}
+            {txHash ? 'Payment submitted' : 'Contribution recorded'}
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
             {txHash
@@ -231,7 +231,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
 
             <div
               role="group"
-              aria-label="Preset backing amounts"
+              aria-label="Preset contribution amounts"
               className="mt-4 flex gap-2"
             >
               {PRESET_AMOUNTS.map((preset) => {
@@ -333,7 +333,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
           <aside className="desktop-flow-panel proven-surface rounded-[28px] p-5">
             <div className="mb-4 border-b border-[var(--border-subtle)] pb-4">
               <div className="text-[13px] font-semibold text-[var(--muted)]">
-                Review your backing
+                Review your contribution
               </div>
               <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">
                 {formatRs(amount)}
@@ -355,12 +355,12 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                 icon="shield"
                 title="Test transaction"
               >
-                This records a test backing. No funds will move.
+                This records a test contribution. No funds will move.
               </CalloutCard>
             )}
             {belowMinimum ? (
               <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--amber)]">
-                The escrow takes at least {MIN_CONTRIBUTION_ADA} tADA. Back at least {formatRs(minimumLkr(rate!.lkrPerAda))}.
+                The escrow takes at least {MIN_CONTRIBUTION_ADA} tADA. Contribute at least {formatRs(minimumLkr(rate!.lkrPerAda))}.
               </p>
             ) : null}
 
@@ -382,15 +382,15 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                 {submitting ? (
                   <>
                     <progress
-                      aria-label="Recording backing"
+                      aria-label="Recording contribution"
                       className="loading-spinner"
                     />
-                    <span>{payOnChain ? 'Waiting for Lace…' : 'Recording backing…'}</span>
+                    <span>{payOnChain ? 'Waiting for Lace…' : 'Recording contribution…'}</span>
                   </>
                 ) : payOnChain ? (
                   <span>Pay {formatRs(amount)} with Lace</span>
                 ) : (
-                  <span>Simulate backing {formatRs(amount)}</span>
+                  <span>Simulate contribution {formatRs(amount)}</span>
                 )}
               </button>
             </StickyActionBar>

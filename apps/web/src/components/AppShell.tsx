@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAppState } from '@/state/useAppState';
 import { BottomNav } from './BottomNav';
@@ -21,7 +21,8 @@ export function AppShell({
   hasMobileActionBar = false,
   hideMobileBrandHeader = false,
 }: AppShellProps) {
-  const { unreadCount } = useAppState();
+  const { currentUser, unreadCount } = useAppState();
+  const inAdmin = useLocation().pathname.startsWith('/admin');
   // Wide screens have a sidebar, so the account sits in a bar at the top right of the page.
   const sidebar = useMediaQuery('(min-width: 64rem)');
 
@@ -47,8 +48,13 @@ export function AppShell({
         <div className="proven-header-content mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
           <Link to="/" className="proven-brand flex items-center gap-2.5">
             <ProvenMark />
-            <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
-              Proven
+            <span className="flex flex-col leading-none">
+              <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">Proven</span>
+              {inAdmin ? (
+                <span className="ml-4 mt-0.5 text-[18px] font-extrabold tracking-[-0.035em] text-[var(--lime)] md:text-[16px]">
+                  Admin
+                </span>
+              ) : null}
             </span>
           </Link>
 
@@ -57,6 +63,7 @@ export function AppShell({
           {sidebar ? null : (
             <div className="proven-account flex items-center gap-2">
               <UserMenu />
+              {currentUser ? (
               <Link
                 to="/updates"
                 aria-label={
@@ -72,6 +79,7 @@ export function AppShell({
                   />
                 ) : null}
               </Link>
+              ) : null}
             </div>
           )}
         </div>

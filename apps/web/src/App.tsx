@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { SignInRequired } from '@/components/SignInRequired';
 import { RouteMessage } from '@/components/RouteMessage';
 import { SignInDialog } from '@/components/SignInDialog';
 import type { UserRole } from '@/data/types';
@@ -60,8 +61,17 @@ export function AppRoutes() {
     <SignInDialog />
     <Routes>
       <Route path="/" element={<DiscoverScreen />} />
-      <Route path="/backed" element={<DiscoverScreen backedOnly />} />
-      <Route path="/dashboard" element={<DashboardScreen />} />
+      <Route
+        path="/dashboard"
+        element={
+          <SignInRequired
+            title="Dashboard"
+            description="Track projects you contributed to, review ballots, submit milestone receipts, or review advisor and auditor records."
+          >
+            <DashboardScreen />
+          </SignInRequired>
+        }
+      />
       <Route path="/profile" element={<ProfileScreen />} />
       <Route
         path="/campaigns/new"
@@ -77,8 +87,22 @@ export function AppRoutes() {
         path="/campaigns/:id/milestones/:milestoneId/vote"
         element={<MilestoneVoteScreen />}
       />
-      <Route path="/votes" element={<VotesScreen />} />
-      <Route path="/updates" element={<UpdatesScreen />} />
+      <Route
+        path="/votes"
+        element={
+          <SignInRequired title="Votes" description="Review milestone evidence and decide whether a project should receive its next payment.">
+            <VotesScreen />
+          </SignInRequired>
+        }
+      />
+      <Route
+        path="/updates"
+        element={
+          <SignInRequired title="Updates" description="Votes, refunds and news about the projects you follow.">
+            <UpdatesScreen />
+          </SignInRequired>
+        }
+      />
       <Route path="/clubs/:clubId" element={<ClubRecordScreen />} />
       <Route
         path="/campaigns/:id/milestones/:milestoneId/submit"
@@ -104,9 +128,13 @@ export function AppRoutes() {
       <Route
         path="/auditor"
         element={
-          <RoleRoute roles={['auditor', 'advisor']}>
+          <SignInRequired
+            title="Auditor access"
+            description="Read-only money trail and contributor ledger, with a CSV download."
+            roles={['auditor', 'advisor']}
+          >
             <AuditorScreen />
-          </RoleRoute>
+          </SignInRequired>
         }
       />
       <Route

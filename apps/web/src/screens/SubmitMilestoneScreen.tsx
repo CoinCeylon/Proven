@@ -137,7 +137,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           <div className="mt-1 text-[15px] text-[var(--muted)]">
             Unlocks{' '}
             <b className="text-[var(--text)]">{formatRs(milestone.amountLkr)}</b>{' '}
-            if backers approve
+            if contributors approve
           </div>
 
           <label
@@ -262,7 +262,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
               disabled={uploading || files.length === 0 || (!canOpenVote && files === milestone.evidenceFiles && votingDays === milestone.votingDays)}
               className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {canOpenVote ? 'Open vote for backers' : 'Save evidence for advisor'}
+              {canOpenVote ? 'Open vote for contributors' : 'Save evidence for advisor'}
             </button>
           </StickyActionBar>
         </aside>

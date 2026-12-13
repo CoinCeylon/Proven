@@ -180,7 +180,7 @@ function Pipeline({ data, admin, now }: { data: AdminSnapshot; admin: AdminConso
                     onClick={() => void admin.request('refund_missed_deadline', c.campaignId, null)}
                     className={buttonClass.danger}
                   >
-                    Refund backers (milestone {due.milestoneNumber} missed)
+                    Refund contributors (milestone {due.milestoneNumber} missed)
                   </button>
                 ) : null}
               </div>

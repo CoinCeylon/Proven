@@ -198,7 +198,7 @@ export function adminAlerts(data: AdminSnapshot, meKey: string | null, now = Dat
       id: `due-${due.campaignId}`,
       tone: 'coral',
       title: `Milestone ${due.milestoneNumber} of ${due.campaignId} missed its deadline`,
-      detail: `${due.backerCount} backer(s) can be refunded ${(due.lovelace / 1e6).toFixed(2)} tADA.`,
+      detail: `${due.backerCount} contributor(s) can be refunded ${(due.lovelace / 1e6).toFixed(2)} tADA.`,
       href: `#pipeline-${due.campaignId}`,
     });
   }
@@ -696,8 +696,10 @@ export function useAdminConsole() {
 
   const data = remoteEnabled ? remote : mock;
   const demoAdmin = !remoteEnabled && currentUser?.role === 'admin';
-  const meId = remoteEnabled ? (session?.adminId ?? null) : demoAdmin ? (currentUser?.id ?? null) : null;
-  const meName = remoteEnabled ? (session?.name ?? null) : demoAdmin ? (currentUser?.name ?? null) : null;
+  // A kept session only counts while its own wallet is the one signed in.
+  const sessionIsMine = session && currentUser?.role === 'admin' && currentUser.id === session.adminId;
+  const meId = remoteEnabled ? (sessionIsMine ? session.adminId : null) : demoAdmin ? (currentUser?.id ?? null) : null;
+  const meName = remoteEnabled ? (sessionIsMine ? session.name : null) : demoAdmin ? (currentUser?.name ?? null) : null;
   const me = useMemo(() => (meId ? { id: meId, name: meName ?? '' } : null), [meId, meName]);
   const meKey = (me && data && proofOf(data, me.id)?.provenKeyHash) || null;
 

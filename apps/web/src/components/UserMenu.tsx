@@ -6,7 +6,7 @@ import { useAppState } from '@/state/useAppState';
 import { LogOutIcon, UserIcon, WalletIcon } from './Icons';
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  backer: 'Backer',
+  backer: 'Contributor',
   officer: 'Club Treasurer',
   advisor: 'Staff Advisor',
   auditor: 'Auditor',
