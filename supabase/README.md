@@ -37,6 +37,13 @@ node supabase/local/dev.mjs reset                         # back to clean demo d
 
 There is no Realtime locally, so reload to see changes made on another phone.
 
+## Backings paid from a wallet
+
+`back_campaign` takes an optional `p_tx_hash`, and `backings.tx_hash` keeps it. The web app sends it when
+a backing was paid from Lace (`VITE_CARDANO_PROVIDER=koios` or `VITE_BLOCKFROST_KEY` in `apps/web/.env.local`).
+The database only checks that it looks like a transaction hash (64 hex characters). It does not look it up
+on Cardano, so treat it as a link to the payment, not proof of it.
+
 ## Security note
 
 Sign-in is still the demo persona picker, so there is no Supabase Auth yet. The browser key can
