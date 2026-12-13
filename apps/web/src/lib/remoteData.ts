@@ -362,7 +362,8 @@ export const remote = {
       p_user: userId,
       p_amount: amountLkr,
       p_method: method,
-      p_tx_hash: txHash ?? null,
+      // Sent only for a real payment, so simulated backing also works on a database without the column.
+      ...(txHash ? { p_tx_hash: txHash } : {}),
     }),
   castVote: (
     campaignId: string,
