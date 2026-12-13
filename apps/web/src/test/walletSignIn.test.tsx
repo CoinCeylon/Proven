@@ -61,8 +61,8 @@ describe('wallet sign-in popup', () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    expect(screen.getByRole('heading', { level: 1, name: /back campus projects/i })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Connect wallet to start' }));
+    expect(screen.getByRole('heading', { level: 1, name: /fund the progress/i })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Connect wallet' })[0]);
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe('wallet sign-in popup', () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    await user.click(screen.getByRole('button', { name: 'Connect wallet to start' }));
+    await user.click(screen.getAllByRole('button', { name: 'Connect wallet' })[0]);
     await user.click(screen.getByRole('button', { name: 'Connect Eternl' }));
 
     expect(walletMock.connectCardanoWallet).toHaveBeenCalledWith('eternl');
