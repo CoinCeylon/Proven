@@ -65,7 +65,7 @@ export function EscrowSignCard({ campaign }: { campaign: Campaign }) {
           type="button"
           onClick={() => void sign()}
           disabled={busy}
-          className="mt-3 min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] disabled:cursor-wait disabled:opacity-60"
+          className="mt-3 min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[14px] font-extrabold text-[var(--lime-ink)] disabled:cursor-wait disabled:opacity-60"
         >
           {busy ? 'Waiting for your wallet…' : 'Sign the escrow in your wallet'}
         </button>

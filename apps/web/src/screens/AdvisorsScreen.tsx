@@ -47,8 +47,8 @@ export function AdvisorsScreen() {
               {registry.advisors.map((key) => (
                 <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <b className="text-[15px]">{nameOf(key) ?? 'Staff advisor'}</b>
-                  <span className="flex items-center gap-2 text-[13px] text-[var(--muted)]">
-                    <code className="font-mono-code text-[12px]">{shortKey(key)}</code>
+                  <span className="flex items-center gap-2 text-[14px] text-[var(--muted)]">
+                    <code className="font-mono-code text-[13px]">{shortKey(key)}</code>
                     <CopyButton value={key} label="Copy advisor key hash" />
                   </span>
                 </li>

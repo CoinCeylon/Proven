@@ -44,7 +44,7 @@ export function ClubRecordScreen() {
         {canOpenAudit ? (
           <Link
             to="/auditor"
-            className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
           >
             Auditor view
           </Link>
@@ -67,14 +67,14 @@ export function ClubRecordScreen() {
               <div className="mt-1 text-[14px] text-[var(--muted)]">
                 {club.facultyLine}
               </div>
-              <div className="mt-1.5 inline-flex rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--muted)]">
+              <div className="mt-1.5 inline-flex rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--muted)]">
                 {club.committeeTerm}
               </div>
             </div>
           </div>
 
           <section className="proven-surface mt-6 rounded-2xl border border-[var(--border-subtle)] p-5">
-            <div className="text-[13px] font-semibold text-[var(--muted)]">
+            <div className="text-[14px] font-semibold text-[var(--muted)]">
               Track record
             </div>
             <div className="mt-1 flex items-baseline gap-2">
@@ -97,13 +97,13 @@ export function ClubRecordScreen() {
               <b className="block text-[22px] font-extrabold tracking-[-0.02em]">
                 {club.totalRaisedLabel}
               </b>
-              <span className="text-[13px] text-[var(--muted)]">raised</span>
+              <span className="text-[14px] text-[var(--muted)]">raised</span>
             </div>
             <div className="flex-1 border-b border-[var(--border-subtle)] px-3 py-3.5">
               <b className="block text-[22px] font-extrabold tracking-[-0.02em]">
                 {club.refundsCount}
               </b>
-              <span className="text-[13px] text-[var(--muted)]">refunds</span>
+              <span className="text-[14px] text-[var(--muted)]">refunds</span>
             </div>
           </div>
 
@@ -144,17 +144,17 @@ export function ClubRecordScreen() {
                   <span className="block text-[16px] font-extrabold">
                     {project.title}
                   </span>
-                  <span className="text-[12px] text-[var(--muted)]">
+                  <span className="text-[13px] text-[var(--muted)]">
                     {project.year} · {project.raisedLabel}
                   </span>
                 </div>
                 {project.status === 'Delivered' ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[13px] font-bold text-[var(--lime)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[14px] font-bold text-[var(--lime)]">
                     <CheckIcon width={15} height={15} />
                     Delivered
                   </span>
                 ) : (
-                  <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[13px] font-bold text-[var(--coral)]">
+                  <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[14px] font-bold text-[var(--coral)]">
                     Refunded
                   </span>
                 )}
@@ -193,7 +193,7 @@ export function ClubRecordScreen() {
         <p className="mt-2 text-[14px] text-[var(--muted)]">
           Example of a club track-record token for Cardano Preprod.
         </p>
-        <dl className="mt-3 flex flex-col gap-3 rounded-[20px] bg-[var(--bg)] p-4 text-[13px]">
+        <dl className="mt-3 flex flex-col gap-3 rounded-[20px] bg-[var(--bg)] p-4 text-[14px]">
           <div>
             <dt className="text-[var(--muted)]">Policy ID</dt>
             <dd className="mt-1 flex items-center justify-between gap-2">

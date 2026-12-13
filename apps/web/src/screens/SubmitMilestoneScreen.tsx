@@ -183,7 +183,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
                   <span className="font-mono-code block truncate text-[14px]">
                     {file.name}
                   </span>
-                  <span className="font-mono-code text-[11px] text-[var(--muted)]">
+                  <span className="font-mono-code text-[12px] text-[var(--muted)]">
                     SHA-256 {shortFingerprint(file.fingerprint)}
                     {file.sizeLabel ? ` · ${file.sizeLabel}` : ''}
                   </span>
@@ -214,7 +214,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
               <span className="block text-[15px] font-extrabold">
                 Advisor approval
               </span>
-              <span className="block text-[12px] text-[var(--muted)]">
+              <span className="block text-[13px] text-[var(--muted)]">
                 {campaign.advisorName}
               </span>
             </div>

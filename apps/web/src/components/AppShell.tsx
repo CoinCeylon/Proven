@@ -45,9 +45,9 @@ export function AppShell({
         ].join(' ')}
       >
         <div className="proven-header-content mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
-          <Link to="/" className="proven-brand flex items-center gap-2.5">
+          <Link to="/" className="proven-brand flex shrink-0 items-center gap-2.5">
             <ProvenMark />
-            <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
+            <span className="whitespace-nowrap text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
               Proven
             </span>
           </Link>

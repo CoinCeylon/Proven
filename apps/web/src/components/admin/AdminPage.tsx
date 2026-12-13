@@ -57,7 +57,7 @@ export function AdminPage({
           }`}
         >
           <span className="break-words">{admin.notice.text}</span>
-          <button type="button" onClick={admin.dismissNotice} className="cursor-pointer text-[13px] font-bold opacity-80 hover:opacity-100">
+          <button type="button" onClick={admin.dismissNotice} className="cursor-pointer text-[14px] font-bold opacity-80 hover:opacity-100">
             Dismiss
           </button>
         </div>
@@ -111,7 +111,7 @@ function AdminSignInCard({ admin }: { admin: AdminConsole }) {
     >
       <h2 className="text-[18px] font-extrabold">Sign in to make changes</h2>
       <p className="mt-1 text-[14px] text-[var(--muted)]">
-        Anyone on the team can look. Changes need an admin account, made with <code className="font-mono-code text-[13px]">supabase/add-admin.mjs</code>.
+        Anyone on the team can look. Changes need an admin account, made with <code className="font-mono-code text-[14px]">supabase/add-admin.mjs</code>.
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <label className={labelClass}>

@@ -2,7 +2,7 @@ import type { EvidenceFile } from '@/data/types';
 
 export function EvidenceDownload({ evidence }: { evidence: EvidenceFile }) {
   if (!evidence.file) {
-    return <span className="text-xs text-[var(--muted)]">Sample record</span>;
+    return <span className="text-[13px] text-[var(--muted)]">Sample record</span>;
   }
 
   const file = evidence.file;

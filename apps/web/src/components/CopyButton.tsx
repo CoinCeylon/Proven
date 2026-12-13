@@ -34,7 +34,7 @@ export function CopyButton({ value, label, className = '' }: CopyButtonProps) {
         type="button"
         onClick={handleCopy}
         aria-label={label}
-        className="inline-flex min-h-[32px] min-w-[32px] cursor-pointer items-center justify-center rounded-full bg-[var(--surface-2)] px-2.5 text-[12px] font-bold text-[var(--muted)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--text)]"
+        className="inline-flex min-h-[32px] min-w-[32px] cursor-pointer items-center justify-center rounded-full bg-[var(--surface-2)] px-2.5 text-[13px] font-bold text-[var(--muted)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--text)]"
       >
         {status === 'copied' ? (
           <CheckIcon className="text-[var(--lime)]" />
@@ -45,7 +45,7 @@ export function CopyButton({ value, label, className = '' }: CopyButtonProps) {
       <span
         role="status"
         aria-live="polite"
-        className={`text-[12px] font-bold transition-opacity duration-150 ${
+        className={`text-[13px] font-bold transition-opacity duration-150 ${
           status === 'idle'
             ? 'pointer-events-none w-0 overflow-hidden opacity-0'
             : status === 'copied'

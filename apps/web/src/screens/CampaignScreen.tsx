@@ -182,7 +182,7 @@ export function CampaignScreen() {
                   <dt>Staff advisor</dt>
                   <dd className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[var(--text)]">{campaign.advisorName}</span>
-                    <Link to="/advisors" className="text-xs font-bold text-[var(--periwinkle)] hover:underline">
+                    <Link to="/advisors" className="text-[13px] font-bold text-[var(--periwinkle)] hover:underline">
                       Registered advisors ›
                     </Link>
                   </dd>
@@ -190,7 +190,7 @@ export function CampaignScreen() {
                 <div>
                   <dt>Sample escrow address</dt>
                   <dd className="flex flex-wrap items-center gap-2">
-                    <code className="font-mono-code text-xs text-[var(--text)]">{campaign.escrowAddress}</code>
+                    <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
                     <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
                   </dd>
                 </div>

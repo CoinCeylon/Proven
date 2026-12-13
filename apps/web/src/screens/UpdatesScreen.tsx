@@ -83,7 +83,7 @@ export function UpdatesScreen() {
                     <div className="flex flex-wrap items-center gap-x-3 text-sm">
                       <span className={`font-bold ${statusColors[item.kind]}`}>{item.kind === 'Vote' ? 'Ballot' : item.kind}</span>
                       <span className="text-[var(--muted)]">{item.timeAgo}</span>
-                      {item.unread ? <span className="text-xs text-[var(--lime)]">Unread</span> : null}
+                      {item.unread ? <span className="text-[13px] text-[var(--lime)]">Unread</span> : null}
                     </div>
                     <h2 className="mt-1 text-lg font-extrabold">{item.title}</h2>
                     <p className="max-w-2xl text-sm leading-relaxed text-[var(--muted)]">{item.subtitle}</p>

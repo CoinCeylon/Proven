@@ -92,8 +92,8 @@ function OwnWallet({ data, admin }: { data: AdminSnapshot; admin: AdminConsole }
               : 'Link your wallet to sign registry changes. Its key must be one of the registry admins.'}
           </p>
           {admin.meKey ? (
-            <p className="mt-1.5 text-[13px] text-[var(--muted)]">
-              Key <code className="font-mono-code text-[12px] text-[var(--text)]">{shortKey(admin.meKey)}</code>
+            <p className="mt-1.5 text-[14px] text-[var(--muted)]">
+              Key <code className="font-mono-code text-[13px] text-[var(--text)]">{shortKey(admin.meKey)}</code>
             </p>
           ) : null}
         </div>
@@ -128,7 +128,7 @@ function Advisors({ data, admin }: { data: AdminSnapshot; admin: AdminConsole })
         id="advisors-title"
         aside={
           data.registry ? (
-            <span className="text-[13px] text-[var(--muted)]">
+            <span className="text-[14px] text-[var(--muted)]">
               {data.registry.threshold} of {data.registry.admins.length} admin signature{data.registry.admins.length === 1 ? '' : 's'} per change
             </span>
           ) : null
@@ -165,12 +165,12 @@ function Advisors({ data, admin }: { data: AdminSnapshot; admin: AdminConsole })
                     <StatusChip tone="neutral">Not in registry</StatusChip>
                   )}
                 </div>
-                <div className="mt-0.5 text-[13px] text-[var(--muted)]">
+                <div className="mt-0.5 text-[14px] text-[var(--muted)]">
                   {p.email}
                   {key ? (
                     <>
                       {' · '}
-                      <code className="font-mono-code text-[12px]">{shortKey(key)}</code>
+                      <code className="font-mono-code text-[13px]">{shortKey(key)}</code>
                     </>
                   ) : null}
                 </div>
@@ -202,8 +202,8 @@ function Advisors({ data, admin }: { data: AdminSnapshot; admin: AdminConsole })
                 <b className="text-[15px]">Key without a profile</b>
                 <StatusChip tone="lime">In registry</StatusChip>
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[13px] text-[var(--muted)]">
-                <code className="font-mono-code text-[12px]">{shortKey(key)}</code>
+              <div className="mt-0.5 flex items-center gap-2 text-[14px] text-[var(--muted)]">
+                <code className="font-mono-code text-[13px]">{shortKey(key)}</code>
                 <CopyButton value={key} label="Copy key hash" />
               </div>
             </div>
@@ -244,7 +244,7 @@ function Changes({ data, admin }: { data: AdminSnapshot; admin: AdminConsole }) 
                   </b>
                   <StatusChip tone={CHANGE_TONES[c.state]}>{CHANGE_LABELS[c.state]}</StatusChip>
                 </div>
-                <div className="mt-0.5 break-words text-[13px] text-[var(--muted)]">
+                <div className="mt-0.5 break-words text-[14px] text-[var(--muted)]">
                   {c.state === 'queued'
                     ? 'The relayer builds the transaction on its next pass.'
                     : c.state === 'signing'
@@ -307,7 +307,7 @@ function PersonRow({ person, data, admin }: { person: PersonView; data: AdminSna
     <li className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <b className="text-[15px]">{person.name}</b>
-        <div className="truncate text-[13px] text-[var(--muted)]">{person.email}</div>
+        <div className="truncate text-[14px] text-[var(--muted)]">{person.email}</div>
       </div>
       {person.role === 'admin' ? (
         <StatusChip tone="coral">Proven Admin</StatusChip>
