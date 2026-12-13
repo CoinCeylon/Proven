@@ -30,9 +30,10 @@ describe('Admin console (preview data)', () => {
     resetAdminMock();
   });
 
-  it('keeps other roles out', () => {
+  it('lets anyone look but signs in no one by default', () => {
     renderAt('/admin');
-    expect(screen.getByText('This page requires a different role')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Admin console' })).toBeInTheDocument();
+    expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
   });
 
   it('shows health and alerts to the admin', async () => {

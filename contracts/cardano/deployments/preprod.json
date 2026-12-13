@@ -1,4 +1,13 @@
 {
   "network": "preprod",
-  "registrySeed": null
+  "registrySeed": {
+    "txHash": "348aeef80c1487b46759e066dd4d70de64f6d7ae80f26ab4de51c01587c93262",
+    "outputIndex": 2
+  },
+  "registryPolicyId": "6f9f29549eaabf593b766a54abe940338c59ef1412ef524c89e88323",
+  "registryAddress": "addr_test1wphe7225n64t7kfmwe49f2lfgqecck00zsfw75jv385gxgcaxfxcw",
+  "escrowHash": "b672ea06d08ddad7a5c5d00eb4df6a9634b3955453e5458d1c524640",
+  "escrowAddress": "addr_test1wzm896sx6zxa44a9chgqadxld2trfvu423f723vdr3fyvsqekadc0",
+  "deployTx": "8d47400e056cd0b2c3509629ea6087362e0e4b00a1fb1edc1a65f8f6d5fa9ff5",
+  "deployedAt": "2026-12-13T19:00:33.317Z"
 }

@@ -25,7 +25,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@proven/escrow": ["../../contracts/cardano/src/index.ts"],
-      "@meshsdk/core": ["./node_modules/@meshsdk/core"]
+      "@meshsdk/core": ["./node_modules/@meshsdk/core"],
+      "@meshsdk/core-cst": ["./node_modules/@meshsdk/core-cst"]
     }
   },
   "include": ["src"]

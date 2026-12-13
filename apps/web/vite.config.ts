@@ -75,7 +75,7 @@ export default defineConfig({
     },
   },
   resolve: {
-    dedupe: ['@meshsdk/core'],
+    dedupe: ['@meshsdk/core', '@meshsdk/core-cst'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@proven/escrow': fileURLToPath(new URL('../../contracts/cardano/src/index.ts', import.meta.url)),

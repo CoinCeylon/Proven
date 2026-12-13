@@ -97,30 +97,10 @@ export function AppRoutes() {
         }
       />
       <Route path="/advisors" element={<AdvisorsScreen />} />
-      <Route
-        path="/admin"
-        element={
-          <RoleRoute roles={['admin']}>
-            <AdminOverviewScreen />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/admin/people"
-        element={
-          <RoleRoute roles={['admin']}>
-            <AdminPeopleScreen />
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/admin/activity"
-        element={
-          <RoleRoute roles={['admin']}>
-            <AdminActivityScreen />
-          </RoleRoute>
-        }
-      />
+      {/* Admin pages sign in with their own Supabase account (AdminPage), not the app's user. */}
+      <Route path="/admin" element={<AdminOverviewScreen />} />
+      <Route path="/admin/people" element={<AdminPeopleScreen />} />
+      <Route path="/admin/activity" element={<AdminActivityScreen />} />
       <Route
         path="/auditor"
         element={
