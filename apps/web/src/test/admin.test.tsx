@@ -24,7 +24,7 @@ async function switchTo(user: ReturnType<typeof userEvent.setup>, role: string) 
 // The advisors list comes before the people list, so the first match is the advisor row.
 const rowOf = (text: string) => screen.getAllByText(text)[0].closest('li')!;
 
-describe('Admin console (demo data)', () => {
+describe('Admin console (preview data)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     resetAdminMock();
@@ -43,7 +43,7 @@ describe('Admin console (demo data)', () => {
     await user.click(screen.getByRole('link', { name: 'Open admin console ›' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Admin console' })).toBeInTheDocument();
-    expect(screen.getByText('Demo data.')).toBeInTheDocument();
+    expect(screen.getByText('Preview data.')).toBeInTheDocument();
     expect(screen.getByText('Online')).toBeInTheDocument();
     expect(screen.getByText('1 advisor linked a wallet and waits for the registry')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Campaigns and milestones' })).toBeInTheDocument();
@@ -64,11 +64,11 @@ describe('Admin console (demo data)', () => {
     const change = rowOf('Add Dr. Nadeesha Perera');
     expect(within(change).getByText('Needs signatures')).toBeInTheDocument();
     await user.click(within(change).getByRole('button', { name: 'Sign with wallet' }));
-    expect(screen.getByText('Signed. The registry is updated (demo).')).toBeInTheDocument();
+    expect(screen.getByText('Signed. The registry is updated (preview).')).toBeInTheDocument();
     expect(within(rowOf('Dr. Nadeesha Perera')).getByText('In registry')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Activity' }));
-    // The demo log already holds one earlier proposal.
+    // The preview log already holds one earlier proposal.
     expect(screen.getAllByText('Proposed adding an advisor')).toHaveLength(2);
     expect(screen.getByText('Signed a registry change')).toBeInTheDocument();
   });

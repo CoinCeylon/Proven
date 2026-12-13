@@ -696,7 +696,7 @@ export function useAdminConsole() {
 
   const actions = useMemo(() => {
     const needMe = () => {
-      if (!me) throw new Error(remoteEnabled ? 'Sign in as an administrator first.' : 'Choose the admin demo account first.');
+      if (!me) throw new Error(remoteEnabled ? 'Sign in as an administrator first.' : 'Sign in as an administrator first.');
       return me;
     };
     const mockState_ = () => mockState;
@@ -878,7 +878,7 @@ export function useAdminConsole() {
             }));
             logMock(admin.id, 'registry_sign', change.profileId, { change: change.id });
           },
-          remoteEnabled ? 'Signed. The relayer sends it once every admin has signed.' : 'Signed. The registry is updated (demo).',
+          remoteEnabled ? 'Signed. The relayer sends it once every admin has signed.' : 'Signed. The registry is updated (preview).',
         ),
 
       cancelChange: (id: string) =>
@@ -907,7 +907,7 @@ export function useAdminConsole() {
             // Demo: the relayer answers at once.
             const result: Record<string, unknown> =
               kind === 'recheck_settlement'
-                ? { settled: false, detail: `Demo data: the escrow still waits on milestone ${m?.number ?? 1}.` }
+                ? { settled: false, detail: `Preview data: the escrow still waits on milestone ${m?.number ?? 1}.` }
                 : kind === 'refund_missed_deadline'
                   ? { txHash: 'demo', milestoneNumber: m?.number ?? 1 }
                   : { demo: true };
@@ -921,7 +921,7 @@ export function useAdminConsole() {
             }));
             logMock(admin.id, kind, `${campaignId}${milestoneId ? `/${milestoneId}` : ''}`);
           },
-          remoteEnabled ? 'Sent to the relayer. The result shows here after its next pass.' : 'Done (demo data).',
+          remoteEnabled ? 'Sent to the relayer. The result shows here after its next pass.' : 'Done (preview data).',
         ),
 
       finishSettlement: (campaignId: string, milestoneId: string, txHash: string) =>

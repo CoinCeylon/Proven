@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
 import { cardanoEnabled } from '@/lib/cardano/config';
+import { testAccountsEnabled } from '@/lib/accounts';
 import {
   DEMO_USERS,
   INITIAL_AUDIT,
@@ -39,9 +40,38 @@ import {
 const USER_KEY = 'proven.userId';
 
 function initialUser(): UserAccount | null {
-  if (!remoteEnabled) return DEMO_USERS[0];
+  // The wallet is the account. Test accounts only start signed in when they are switched on.
+  if (!remoteEnabled) return testAccountsEnabled() ? DEMO_USERS[0] : null;
   const saved = window.localStorage.getItem(USER_KEY);
-  return DEMO_USERS.find((u) => u.id === saved) ?? null;
+  if (!saved) return testAccountsEnabled() && saved === null ? DEMO_USERS[0] : null;
+  const known = DEMO_USERS.find((u) => u.id === saved);
+  if (known) return testAccountsEnabled() ? known : null;
+  // A wallet account: keep its id, the first load fills in the rest.
+  return { ...DEMO_USERS[0], id: saved, name: 'Wallet account', initials: 'W' };
+}
+
+/** Test wallets for builds without a Cardano provider. Same wallet, same account. */
+const BUILT_IN_WALLETS = {
+  Lace: { address: 'addr_test1qlace0wallet7proven4a8c2k9m3x', balanceAda: 500 },
+  Eternl: { address: 'addr_test1qeternl0wallet7proven5d9b3j8n2', balanceAda: 500 },
+} as const;
+
+/** Profile for a wallet that signs in for the first time. Same wallet, same id and email. */
+function walletUser(provider: 'Lace' | 'Eternl', address: string, balanceAda: number): UserAccount {
+  const tail = address.slice(-10).toLowerCase();
+  return {
+    id: `user-w-${tail}`,
+    name: `Wallet …${address.slice(-6)}`,
+    initials: 'W',
+    email: `${tail}@wallet`,
+    role: 'backer',
+    affiliation: `${provider} wallet · Preprod`,
+    walletProvider: provider,
+    walletAddress: address,
+    balanceAda,
+    midnightCommitmentReady: true,
+    nullifiersUsed: 0,
+  };
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -167,6 +197,38 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   }, [users, refresh]);
 
+  // The wallet is the account: a known address opens its profile, a new one becomes a backer.
+  const signInWithWallet = useCallback(
+    async (provider: 'Lace' | 'Eternl') => {
+      let wallet: { address: string; balanceAda: number };
+      if (cardanoEnabled) {
+        const { connectCardanoWallet, confirmWalletOwnership } = await import('@/lib/cardano/wallet');
+        wallet = await connectCardanoWallet(provider === 'Lace' ? 'lace' : 'eternl');
+        await confirmWalletOwnership();
+      } else {
+        wallet = BUILT_IN_WALLETS[provider];
+      }
+      const known = remoteEnabled
+        ? await remote.profileByWallet(wallet.address)
+        : users.find((u) => u.walletAddress === wallet.address) ?? null;
+      if (known) {
+        setCurrentUser({ ...known, walletProvider: provider, balanceAda: wallet.balanceAda });
+        if (remoteEnabled && known.walletProvider !== provider) {
+          void remote.setWallet(known.id, provider, wallet.address).catch(() => {});
+        }
+        return;
+      }
+      const user = walletUser(provider, wallet.address, wallet.balanceAda);
+      if (remoteEnabled) user.id = await remote.upsertProfile(user);
+      setCurrentUser(user);
+    },
+    [users],
+  );
+
+  const [signInOpen, setSignInOpen] = useState(false);
+  const openSignIn = useCallback(() => setSignInOpen(true), []);
+  const closeSignIn = useCallback(() => setSignInOpen(false), []);
+
   const connectWallet = useCallback(
     async (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
       // With a Blockfrost key, Lace and Eternl are real CIP-30 wallets on Preprod.
@@ -201,6 +263,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
+    if (cardanoEnabled) void import('@/lib/cardano/wallet').then((w) => w.disconnectWallet()).catch(() => {});
   }, []);
 
   const setRole = useCallback(
@@ -256,7 +319,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
           subtitle: txHash
             ? 'Paid on Cardano Preprod from your Lace wallet'
-            : `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
+            : `Backed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
@@ -521,6 +584,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       unreadCount,
       signInAsPersona,
       signInWithEmail,
+      signInWithWallet,
+      signInOpen,
+      openSignIn,
+      closeSignIn,
       connectWallet,
       signOut,
       setRole,
@@ -547,6 +614,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       unreadCount,
       signInAsPersona,
       signInWithEmail,
+      signInWithWallet,
+      signInOpen,
+      openSignIn,
+      closeSignIn,
       connectWallet,
       signOut,
       setRole,

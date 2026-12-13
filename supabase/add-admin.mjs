@@ -3,18 +3,19 @@
 // key, never from the app.
 //
 //   SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service key> \
-//     node supabase/add-admin.mjs <email> "<full name>"
+//     node supabase/add-admin.mjs <email> "<full name>" [wallet address]
+//   The wallet address (addr_test1...) makes signing in with that wallet open the admin profile.
 //
 // Or reuse the relayer's settings: node --env-file=services/relayer/.env supabase/add-admin.mjs ...
 // Set ADMIN_PASSWORD to choose the password; otherwise one is made and printed once.
 // For the local database use `node supabase/local/dev.mjs admin <email> <password>` instead.
 import { randomBytes } from 'node:crypto';
 
-const [email, name] = process.argv.slice(2);
+const [email, name, wallet] = process.argv.slice(2);
 const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!email || !name || !url || !key) {
-  console.log('Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node supabase/add-admin.mjs <email> "<full name>"');
+  console.log('Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node supabase/add-admin.mjs <email> "<full name>" [wallet address]');
   process.exit(1);
 }
 const password = process.env.ADMIN_PASSWORD || randomBytes(12).toString('base64url');
@@ -44,7 +45,8 @@ async function authUser() {
 const user = await authUser();
 const initials = name.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0].toUpperCase()).join('').slice(0, 2) || 'AD';
 const existing = await call('GET', `/rest/v1/profiles?email=eq.${encodeURIComponent(email.toLowerCase())}&select=id`);
-const profile = { role: 'admin', club_id: null, auth_user_id: user.id };
+// With a wallet address, signing in with that wallet opens this admin profile.
+const profile = { role: 'admin', club_id: null, auth_user_id: user.id, ...(wallet ? { wallet_address: wallet } : {}) };
 
 if (existing.length > 0) {
   await call('PATCH', `/rest/v1/profiles?id=eq.${encodeURIComponent(existing[0].id)}`, profile);

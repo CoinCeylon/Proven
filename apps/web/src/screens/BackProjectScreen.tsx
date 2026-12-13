@@ -153,7 +153,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
-            {txHash ? 'Payment submitted' : 'Demo backing recorded'}
+            {txHash ? 'Payment submitted' : 'Backing recorded'}
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
             {txHash
@@ -347,15 +347,15 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
               <CalloutCard variant="midnight" icon="shield" title="Real Preprod payment">
                 {adaToPay === null
                   ? 'Getting the current ADA price…'
-                  : `You pay about ${formatNumber(Math.round(adaToPay * 100) / 100)} tADA at Rs ${formatNumber(Math.round(rate!.lkrPerAda * 100) / 100)} per ADA${rate!.live ? '' : ' (fixed demo rate)'}. Confirm it in Lace. This is test ADA only.`}
+                  : `You pay about ${formatNumber(Math.round(adaToPay * 100) / 100)} tADA at Rs ${formatNumber(Math.round(rate!.lkrPerAda * 100) / 100)} per ADA${rate!.live ? '' : ' (fixed rate)'}. Confirm it in Lace. This is test ADA only.`}
               </CalloutCard>
             ) : (
               <CalloutCard
                 variant="midnight"
                 icon="shield"
-                title="Demo transaction"
+                title="Test transaction"
               >
-                This action updates the demo balance. No funds will move.
+                This records a test backing. No funds will move.
               </CalloutCard>
             )}
             {belowMinimum ? (
@@ -382,7 +382,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                 {submitting ? (
                   <>
                     <progress
-                      aria-label="Recording demo backing"
+                      aria-label="Recording backing"
                       className="loading-spinner"
                     />
                     <span>{payOnChain ? 'Waiting for Lace…' : 'Recording backing…'}</span>

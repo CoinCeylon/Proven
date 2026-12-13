@@ -20,6 +20,7 @@ export function ProfileScreen() {
     toggleNotificationPref,
     connectWallet,
     signOut,
+    openSignIn,
   } = useAppState();
   const [connecting, setConnecting] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
@@ -42,21 +43,22 @@ export function ProfileScreen() {
         <section className="proven-surface mx-auto mt-8 max-w-[460px] rounded-[28px] p-6 text-center">
           <h1 className="text-[24px] font-extrabold">Not signed in</h1>
           <p className="mt-2 text-[14px] text-[var(--muted)]">
-            Choose a demo account to view its profile and sample wallet.
+            Sign in with a wallet to see your profile.
           </p>
-          <Link
-            to="/signin"
-            className="mt-5 inline-flex h-12 items-center justify-center rounded-full bg-[var(--lime)] px-6 text-[15px] font-extrabold text-[var(--lime-ink)]"
+          <button
+            type="button"
+            onClick={openSignIn}
+            className="mt-5 inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] px-6 text-[15px] font-extrabold text-[var(--lime-ink)]"
           >
-            Go to Sign in
-          </Link>
+            Sign in
+          </button>
         </section>
       </AppShell>
     );
   }
 
   return (
-    <AppShell title="Profile & Wallet" hideMobileBrandHeader>
+    <AppShell title="Profile" hideMobileBrandHeader>
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/dashboard"
@@ -69,12 +71,13 @@ export function ProfileScreen() {
           </span>
         </Link>
 
-        <Link
-          to="/signin"
-          className="inline-flex min-h-[42px] items-center rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
+        <button
+          type="button"
+          onClick={openSignIn}
+          className="inline-flex min-h-[42px] cursor-pointer items-center rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
         >
-          Switch account
-        </Link>
+          Switch wallet
+        </button>
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
@@ -108,7 +111,7 @@ export function ProfileScreen() {
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
-                {cardanoEnabled ? 'Preprod wallet' : 'Demo wallet'}
+                {cardanoEnabled ? 'Preprod wallet' : 'Test wallet'}
               </span>
             </div>
 
@@ -133,7 +136,7 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <p className="mt-4 text-sm text-[var(--muted)]">{cardanoEnabled ? 'Connect Lace or Eternl on the Preprod test network.' : 'Choose a sample wallet provider.'}</p>
+            <p className="mt-4 text-sm text-[var(--muted)]">{cardanoEnabled ? 'Connect Lace or Eternl on the Preprod test network.' : 'Choose a wallet provider.'}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['Lace', 'Eternl', 'Campus Wallet'] as const).map((provider) => {
                 const active = currentUser.walletProvider === provider;
@@ -167,9 +170,9 @@ export function ProfileScreen() {
           <CalloutCard
             variant="midnight"
             icon="shield"
-            title="Demo voting activity"
+            title="Voting activity"
           >
-            Sample votes cast:{' '}
+            Votes cast:{' '}
             <b className="text-[var(--text)]">{currentUser.nullifiersUsed}</b>.
           </CalloutCard>
 
@@ -178,7 +181,7 @@ export function ProfileScreen() {
               Notification preferences
             </h2>
             <p className="mt-1 text-[13px] text-[var(--muted)]">
-              Set your preferences for this demo session.
+              Set your notification preferences.
             </p>
 
             <div className="mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">

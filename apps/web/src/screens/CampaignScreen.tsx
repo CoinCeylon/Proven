@@ -163,7 +163,7 @@ export function CampaignScreen() {
                           onClick={() => toggleAdvisorApproval(campaign.id, milestone.id)}
                           className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[var(--surface-2)] px-3 font-bold text-[var(--lime)]"
                         >
-                          {milestone.advisorSigned ? 'Withdraw demo approval' : 'Co-sign evidence'}
+                          {milestone.advisorSigned ? 'Withdraw approval' : 'Co-sign evidence'}
                         </button>
                       ) : null}
                     </div>
