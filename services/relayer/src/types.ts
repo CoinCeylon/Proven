@@ -16,6 +16,8 @@ export interface VoteStatus {
 
 export interface Votes {
   result(campaignId: string): Promise<VoteStatus>;
+  /** True when the vote service answers. */
+  health?(): Promise<boolean>;
   /** Opens the vote on a milestone (organizer action). */
   open(campaignId: string, milestoneId: string): Promise<VoteStatus>;
   /** Closes the open vote (organizer action) and returns the final status. */
@@ -54,6 +56,41 @@ export interface EscrowChain {
   openVoteProblem?(campaignId: string, milestoneNumber: number): Promise<string | null>;
   /** Where the escrow stands, in words. */
   status?(campaignId: string): Promise<string>;
+
+  // For the admin console (contracts/cardano escrowChain). The dry run has none of these.
+  health?(): Promise<{ address: string; lovelace: bigint; collateral: boolean }>;
+  dueForRefund?(): Promise<DueRefund[]>;
+  refundMissedDeadline?(campaignId: string): Promise<{ txHash: string; milestoneNumber: number }>;
+  /** Whether a pending settlement reached the chain. */
+  recheck?(campaignId: string, milestoneNumber: number): Promise<{ settled: boolean; detail: string }>;
+  registry?(): Promise<RegistryView>;
+  prepareRegistryChange?(change: { kind: 'add' | 'remove'; keyHash: string; signers: string[] }): Promise<{
+    unsignedTx: string;
+    validUntil: number;
+  }>;
+  submitWithWitnesses?(unsignedTx: string, witnessSets: string[]): Promise<{ txHash: string }>;
+  verifyProof?(proof: WalletProof): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
+}
+
+export interface DueRefund {
+  campaignId: string;
+  milestoneNumber: number;
+  lovelace: bigint;
+  backerCount: number;
+}
+
+/** The advisor registry on chain. */
+export interface RegistryView {
+  ref: string;
+  datum: { admins: string[]; threshold: number; relayer: string; advisors: string[] };
+}
+
+/** A signed wallet challenge (CIP-30 signData) waiting to be checked. */
+export interface WalletProof {
+  addressHex: string;
+  challenge: string;
+  signature: string;
+  key: string;
 }
 
 /** A milestone that is open for voting and not yet settled. */
@@ -81,3 +118,53 @@ export interface AppData {
 export type SettleOutcome =
   | { kind: 'released' | 'refunded'; midnightTxId: string; cardanoTxHash: string }
   | { kind: 'skipped'; reason: string };
+
+// Admin console (supabase/migrations/…_admin_console.sql). Service key only.
+
+export interface RelayerStatus {
+  chain: string;
+  address?: string;
+  lovelace?: number;
+  collateral?: boolean;
+  voteServiceOk?: boolean;
+  dueForRefund: { campaignId: string; milestoneNumber: number; lovelace: number; backerCount: number }[];
+  lastError: string | null;
+}
+
+export interface PendingProof extends WalletProof {
+  profileId: string;
+}
+
+export interface RegistryChange {
+  id: string;
+  kind: 'add' | 'remove';
+  keyHash: string;
+  signers: string[];
+  state: 'queued' | 'signing' | 'submitted';
+  unsignedTx: string | null;
+  validUntil: number | null;
+  /** Signer key hash -> witness set. */
+  witnesses: Record<string, string>;
+  updatedAt: number;
+}
+
+export interface OpsRequest {
+  id: string;
+  kind: 'recheck_settlement' | 'refund_missed_deadline' | 'open_vote' | 'close_vote';
+  campaignId: string;
+  milestoneId: string | null;
+}
+
+export interface OpsData {
+  recordStatus(status: RelayerStatus): Promise<void>;
+  uncheckedProofs(): Promise<PendingProof[]>;
+  recordProofCheck(profileId: string, challenge: string, valid: boolean, note: string | null): Promise<void>;
+  recordRegistry(view: RegistryView): Promise<void>;
+  openRegistryChanges(): Promise<RegistryChange[]>;
+  setChangeTx(id: string, unsignedTx: string, validUntil: number): Promise<void>;
+  finishChange(id: string, state: 'submitted' | 'done' | 'failed', txHash: string | null, error: string | null): Promise<void>;
+  /** The oldest queued request, now marked running. Null when there is none. */
+  claimRequest(): Promise<OpsRequest | null>;
+  finishRequest(id: string, ok: boolean, result: Record<string, unknown>): Promise<void>;
+  recordDeadlineRefund(campaignId: string, milestoneNumber: number, cardanoTxHash: string): Promise<void>;
+}

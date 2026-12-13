@@ -2,6 +2,7 @@
 // Run: pnpm db:seed-file
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { DEMO_ADVISOR_KEY } from '../src/data/demoKeys.ts';
 import { DEMO_USERS, INITIAL_AUDIT, INITIAL_CAMPAIGNS, INITIAL_CLUBS, INITIAL_UPDATES } from '../src/data/mockData.ts';
 
 type Value = string | number | boolean | null | undefined | object;
@@ -160,7 +161,11 @@ const sql =
       `insert into updates (id, kind, title, subtitle, href, claim_amount_lkr, seed_unread, created_at) values ` +
       `(${[u.id, u.kind, u.title, u.subtitle, u.href ?? null, u.claimAmountLkr ?? null, u.unread].map(lit).join(', ')}, ` +
       `now() - interval '${minutesAgo(u.timeAgo)} minutes');\n`,
-  ).join('');
+  ).join('') +
+  // The demo advisor's wallet is account 2 of the demo mnemonic, which deploy-registry puts in the
+  // advisor registry. Seeding the checked proof saves a Lace signature in the demo.
+  `\ninsert into wallet_proofs (profile_id, challenge, address_hex, key_hash, check_state, note, submitted_at, checked_at, proven_key_hash, proven_address_hex, proven_at) values ` +
+  `(${['user-advisor', 'Seeded demo wallet', `60${DEMO_ADVISOR_KEY}`, DEMO_ADVISOR_KEY, 'valid', 'Seeded: account 2 of the demo mnemonic', null, null, DEMO_ADVISOR_KEY, `60${DEMO_ADVISOR_KEY}`].map(lit).join(', ')}, now());\n`;
 
 const out = fileURLToPath(new URL('../../../supabase/seed.sql', import.meta.url));
 writeFileSync(out, sql);

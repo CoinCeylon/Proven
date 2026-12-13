@@ -8,7 +8,7 @@ export type VoteChoice = 'approve' | 'reject';
 
 export type UpdateKind = 'Released' | 'Vote' | 'Refund' | 'New';
 
-export type UserRole = 'backer' | 'officer' | 'advisor' | 'auditor';
+export type UserRole = 'backer' | 'officer' | 'advisor' | 'auditor' | 'admin';
 
 export interface UserAccount {
   id: string;
@@ -133,6 +133,8 @@ export interface BackerAuditRow {
   label: string;
   isAddress: boolean;
   amountLkr: number;
+  /** Preprod transaction that paid this backing, when it came from a real wallet. */
+  txHash?: string;
 }
 
 export interface AuditRecord {

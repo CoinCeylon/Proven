@@ -1,11 +1,11 @@
 // Preprod wallets and helpers shared by the scripts.
 // Reads contracts/.env: blockfrost_api_key, cardano_mnemonic.
-// Accounts of cardano_mnemonic: 0 funder, 1 club, 2 advisor, 3 relayer, 4 backer A, 5 backer B.
+// Accounts of cardano_mnemonic: 0 funder, 1 club, 2 advisor, 3 relayer, 4 backer A, 5 backer B, 6 admin.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { BlockfrostProvider, MeshWallet, deserializeAddress } from "@meshsdk/core";
-import { explorerTxUrl, waitForTx, type TxContext } from "../src/index.ts";
+import { REGISTRY_DEPLOYED, explorerTxUrl, waitForTx, type TxContext } from "../src/index.ts";
 
 export const envPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".env");
 dotenv.config({ path: envPath });
@@ -20,7 +20,14 @@ export const mnemonic = (process.env.cardano_mnemonic || process.env.CARDANO_MNE
 export const ADA = 1_000_000n;
 export const MINUTE = 60 * 1000;
 
-export const ACCOUNTS = { funder: 0, club: 1, advisor: 2, relayer: 3, backerA: 4, backerB: 5 } as const;
+export const ACCOUNTS = { funder: 0, club: 1, advisor: 2, relayer: 3, backerA: 4, backerB: 5, admin: 6 } as const;
+
+/** The escrow address depends on the registry, so nothing can run before it is deployed. */
+export function requireRegistry(): void {
+  if (!REGISTRY_DEPLOYED) {
+    throw new Error("The advisor registry is not deployed yet. Run `npm run deploy-registry` first.");
+  }
+}
 
 export interface Role {
   name: string;

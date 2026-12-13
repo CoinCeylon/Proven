@@ -1,7 +1,7 @@
 // Real connections behind the relayer's interfaces.
 import { createHash } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
-import type { AppData, EscrowChain, OpenMilestone, VoteStatus, Votes } from './types.ts';
+import type { AppData, EscrowChain, OpenMilestone, OpsData, OpsRequest, RegistryChange, VoteStatus, Votes } from './types.ts';
 
 /** The Midnight vote service (contracts/midnight, `yarn serve`). */
 export function voteServiceClient(baseUrl: string, adminToken?: string): Votes {
@@ -19,6 +19,10 @@ export function voteServiceClient(baseUrl: string, adminToken?: string): Votes {
   const cid = (campaignId: string) => `/campaigns/${encodeURIComponent(campaignId)}`;
   return {
     result: (campaignId) => call('GET', `${cid(campaignId)}/result`),
+    health: async () => {
+      const res = await fetch(`${url}/health`).catch(() => null);
+      return Boolean(res?.ok);
+    },
     open: (campaignId, milestoneId) =>
       call('POST', `${cid(campaignId)}/milestones/${encodeURIComponent(milestoneId)}/open`, true),
     close: (campaignId) => call('POST', `${cid(campaignId)}/close`, true),
@@ -62,8 +66,8 @@ export interface CardanoEnv {
  * Loaded on demand so the dry run does not need them installed.
  */
 export async function cardanoChain(env: CardanoEnv): Promise<EscrowChain> {
-  const { blockfrostChain } = await import('../../../contracts/cardano/src/index.ts');
-  return blockfrostChain(env);
+  const { blockfrostChain, verifyWalletProof } = await import('../../../contracts/cardano/src/index.ts');
+  return { ...(await blockfrostChain(env)), verifyProof: verifyWalletProof };
 }
 
 interface MilestoneRow {
@@ -141,5 +145,84 @@ export function supabaseData(url: string, serviceKey: string): AppData {
       }),
     finishSettlement: (m, cardanoTxHash) =>
       rpc<void>('finish_settlement', { p_campaign: m.campaignId, p_milestone: m.milestoneId, p_cardano_tx: cardanoTxHash }),
+  };
+}
+
+interface ChangeRow {
+  id: string;
+  kind: 'add' | 'remove';
+  key_hash: string;
+  signers: string[];
+  state: 'queued' | 'signing' | 'submitted';
+  unsigned_tx: string | null;
+  valid_until: string | null;
+  witnesses: Record<string, string>;
+  updated_at: string;
+}
+
+/** The admin console's tables in Supabase. Needs the service key. */
+export function supabaseOps(url: string, serviceKey: string): OpsData {
+  const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await db.rpc(fn, args);
+    if (error) throw new Error(`${fn}: ${error.message}`);
+    return data as T;
+  };
+
+  return {
+    recordStatus: (status) => rpc('record_relayer_status', { p: status }),
+    async uncheckedProofs() {
+      const { data, error } = await db
+        .from('wallet_proofs')
+        .select('profile_id, challenge, address_hex, signature, cose_key')
+        .eq('check_state', 'unchecked');
+      if (error) throw new Error(`wallet proofs: ${error.message}`);
+      return (data as { profile_id: string; challenge: string; address_hex: string; signature: string; cose_key: string }[]).map((r) => ({
+        profileId: r.profile_id,
+        challenge: r.challenge,
+        addressHex: r.address_hex,
+        signature: r.signature,
+        key: r.cose_key,
+      }));
+    },
+    recordProofCheck: (profileId, challenge, valid, note) =>
+      rpc('record_wallet_check', { p_profile: profileId, p_challenge: challenge, p_valid: valid, p_note: note }),
+    recordRegistry: (view) => rpc('record_registry_state', { p: { ref: view.ref, ...view.datum } }),
+    async openRegistryChanges() {
+      const { data, error } = await db
+        .from('registry_changes')
+        .select('id, kind, key_hash, signers, state, unsigned_tx, valid_until, witnesses, updated_at')
+        .in('state', ['queued', 'signing', 'submitted'])
+        .order('created_at');
+      if (error) throw new Error(`registry changes: ${error.message}`);
+      return (data as ChangeRow[]).map(
+        (r): RegistryChange => ({
+          id: r.id,
+          kind: r.kind,
+          keyHash: r.key_hash,
+          signers: r.signers,
+          state: r.state,
+          unsignedTx: r.unsigned_tx,
+          validUntil: r.valid_until ? Date.parse(r.valid_until) : null,
+          witnesses: r.witnesses ?? {},
+          updatedAt: Date.parse(r.updated_at),
+        }),
+      );
+    },
+    setChangeTx: (id, unsignedTx, validUntil) =>
+      rpc('set_registry_change_tx', { p_id: id, p_unsigned_tx: unsignedTx, p_valid_until: new Date(validUntil).toISOString() }),
+    finishChange: (id, state, txHash, error) =>
+      rpc('finish_registry_change', { p_id: id, p_state: state, p_tx_hash: txHash, p_error: error }),
+    async claimRequest() {
+      const rows = await rpc<{ id: string; kind: OpsRequest['kind']; campaign_id: string; milestone_id: string | null }[]>(
+        'claim_ops_request',
+        {},
+      );
+      const row = rows?.[0];
+      return row ? { id: row.id, kind: row.kind, campaignId: row.campaign_id, milestoneId: row.milestone_id } : null;
+    },
+    finishRequest: (id, ok, result) => rpc('finish_ops_request', { p_id: id, p_ok: ok, p_result: result }),
+    recordDeadlineRefund: (campaignId, milestoneNumber, cardanoTxHash) =>
+      rpc('record_deadline_refund', { p_campaign: campaignId, p_number: milestoneNumber, p_cardano_tx: cardanoTxHash }),
   };
 }

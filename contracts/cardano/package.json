@@ -14,10 +14,13 @@
     "typecheck": "tsc --noEmit",
     "e2e": "tsx scripts/e2e.ts",
     "create-campaign": "tsx scripts/create-campaign.ts",
+    "deploy-registry": "tsx scripts/deploy-registry.ts",
+    "registry": "tsx scripts/registry.ts",
     "escrow:demo": "tsx scripts/e2e.ts"
   },
   "dependencies": {
     "@meshsdk/core": "^1.9.0-beta.55",
+    "@meshsdk/core-cst": "^1.9.2",
     "dotenv": "^16.4.7"
   },
   "devDependencies": {
