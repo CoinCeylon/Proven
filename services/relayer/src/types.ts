@@ -75,6 +75,8 @@ export interface EscrowChain {
   submitWithWitnesses?(unsignedTx: string, witnessSets: string[]): Promise<{ txHash: string }>;
   /** `expectedAddress` (bech32): the signature must also come from that address's key. */
   verifyProof?(proof: WalletProof, expectedAddress?: string): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
+  /** Whether a backing's transaction paid this campaign's escrow from that wallet. Null: not on chain yet. */
+  checkContribution?(txHash: string, campaignId: string, backerAddress: string): Promise<{ ok: true; lovelace: bigint } | { ok: false; reason: string } | null>;
 }
 
 export interface DueRefund {
@@ -185,4 +187,7 @@ export interface OpsData {
   /** Campaigns the app put on Cardano that have no Midnight vote contract yet. */
   campaignsWithoutVoteContract?(): Promise<string[]>;
   recordVoteContract?(campaignId: string, address: string): Promise<void>;
+  /** Wallet backings whose payment the relayer has not checked on chain yet. */
+  checkingBackings?(): Promise<{ txHash: string; campaignId: string; walletAddress: string | null; createdAt: number }[]>;
+  recordBackingCheck?(txHash: string, ok: boolean, note: string): Promise<void>;
 }

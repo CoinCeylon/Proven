@@ -157,7 +157,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
             {txHash
-              ? `${formatRs(lockedAmount)} in test ADA is on its way to the ${campaign.title} escrow on Cardano Preprod.`
+              ? `${formatRs(lockedAmount)} in test ADA is on its way to the ${campaign.title} escrow on Cardano Preprod. It counts once the relayer sees it on chain, usually within a minute.`
               : `${formatRs(lockedAmount)} was added to ${campaign.title} using the simulated ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}.`}
           </p>
           {txHash ? (
