@@ -278,5 +278,22 @@ export function supabaseOps(url: string, serviceKey: string): OpsData {
     },
     recordVoteContract: (campaignId, address) =>
       rpc('record_vote_contract', { p_campaign: campaignId, p_address: address }),
+    async checkingBackings() {
+      const { data, error } = await db
+        .from('backings')
+        .select('tx_hash, campaign_id, created_at, profiles(wallet_address)')
+        .eq('chain_state', 'checking')
+        .order('created_at')
+        .limit(20);
+      if (error) throw new Error(`backings: ${error.message}`);
+      type Row = { tx_hash: string; campaign_id: string; created_at: string; profiles: { wallet_address: string | null } | null };
+      return (data as unknown as Row[]).map((r) => ({
+        txHash: r.tx_hash,
+        campaignId: r.campaign_id,
+        walletAddress: r.profiles?.wallet_address ?? null,
+        createdAt: Date.parse(r.created_at),
+      }));
+    },
+    recordBackingCheck: (txHash, ok, note) => rpc('record_backing_check', { p_tx_hash: txHash, p_ok: ok, p_note: note }),
   };
 }

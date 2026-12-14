@@ -20,6 +20,8 @@ const NO_CHAIN = 'The relayer runs without Cardano (RELAYER_CHAIN=dry-run).';
 /** A sent registry change that the chain still does not show after this long has failed. */
 const SUBMIT_TIMEOUT_MS = 20 * 60 * 1000;
 const REQUESTS_PER_PASS = 5;
+/** A backing's transaction that Cardano still does not show after this long never happened. */
+const PAYMENT_WAIT_MS = 30 * 60 * 1000;
 
 /** Opens the vote on a milestone, once the escrow could settle it. */
 export async function openVote(d: Deps, campaignId: string, milestoneId: string) {
@@ -106,6 +108,22 @@ export async function opsTick(d: OpsDeps): Promise<string[]> {
       const address = await votes.deploy(campaignId);
       await ops.recordVoteContract(campaignId, address);
       log(`${campaignId}: Midnight vote contract ${address}`);
+    }
+  });
+
+  // A wallet backing counts only once Cardano shows its payment into the campaign's escrow.
+  await step('payments', async () => {
+    if (!chain.checkContribution || !ops.checkingBackings || !ops.recordBackingCheck) return;
+    for (const b of await ops.checkingBackings()) {
+      const result = b.walletAddress ? await chain.checkContribution(b.txHash, b.campaignId, b.walletAddress) : { ok: false as const, reason: 'The backer has no wallet address.' };
+      if (!result) {
+        if (now() - b.createdAt < PAYMENT_WAIT_MS) continue; // not on chain yet
+        await ops.recordBackingCheck(b.txHash, false, 'The transaction never reached Cardano Preprod.');
+        log(`payment ${b.txHash.slice(0, 8)} for ${b.campaignId}: not on chain, reversed`);
+        continue;
+      }
+      await ops.recordBackingCheck(b.txHash, result.ok, result.ok ? `${Number(result.lovelace) / 1_000_000} tADA in the escrow` : result.reason);
+      log(`payment ${b.txHash.slice(0, 8)} for ${b.campaignId}: ${result.ok ? 'confirmed' : `reversed (${result.reason})`}`);
     }
   });
 

@@ -151,6 +151,27 @@ describe('opsTick', () => {
     );
   });
 
+  it('confirms a paid backing, reverses a bad one, waits for a new one and gives up on an old one', async () => {
+    const { deps, calls } = setup({
+      chain: {
+        checkContribution: async (tx) =>
+          tx.startsWith('1') ? { ok: true, lovelace: 10_000_000n } : tx.startsWith('2') ? { ok: false, reason: 'wrong escrow' } : null,
+      },
+    });
+    deps.ops.checkingBackings = async () => [
+      { txHash: '1'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1a', createdAt: NOW },
+      { txHash: '2'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1b', createdAt: NOW },
+      { txHash: '3'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1c', createdAt: NOW - 60_000 },
+      { txHash: '4'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1d', createdAt: NOW - 60 * 60_000 },
+    ];
+    deps.ops.recordBackingCheck = async (tx, ok, note) => void calls.push(`payment ${tx[0]} ${ok ? 'ok' : 'reversed'}: ${note}`);
+    assert.deepEqual(await opsTick(deps), []);
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith('payment')),
+      ['payment 1 ok: 10 tADA in the escrow', 'payment 2 reversed: wrong escrow', 'payment 4 reversed: The transaction never reached Cardano Preprod.'],
+    );
+  });
+
   it('builds a queued registry change for the admins to sign', async () => {
     const { deps, calls } = setup({ changes: [change()] });
     await opsTick(deps);

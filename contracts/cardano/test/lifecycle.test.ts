@@ -25,6 +25,7 @@ import {
   buildSettlementTx,
   campaignUnit,
   contributeRedeemer,
+  contributionCheck,
   createCampaignRedeemer,
   datumToCbor,
   datumToData,
@@ -574,5 +575,21 @@ describe("relayer chain adapter (offline)", () => {
       chain.prepare({ campaignId: "chain-other-relayer", milestoneNumber: 1, vote: { ...failedVote("m1"), campaignId: "chain-other-relayer" } }),
       /No escrow found/
     );
+  });
+});
+
+describe("contribution check", () => {
+  it("accepts a payment into the campaign escrow from a listed backer", async () => {
+    const campaign = await createAndFund();
+    const result = contributionCheck([campaign.utxo], campaignParams.campaignId, backerA.address);
+    assert.deepEqual(result, { ok: true, lovelace: 30n * TADA });
+  });
+
+  it("refuses another campaign, an unlisted wallet and a look-alike without a token", async () => {
+    const campaign = await createAndFund();
+    assert.equal(contributionCheck([campaign.utxo], "other-campaign", backerA.address).ok, false);
+    assert.equal(contributionCheck([campaign.utxo], campaignParams.campaignId, outsider.address).ok, false);
+    const fake: UTxO = { ...campaign.utxo, output: { ...campaign.utxo.output, amount: [{ unit: "lovelace", quantity: "50000000" }] } };
+    assert.equal(contributionCheck([fake], campaignParams.campaignId, backerA.address).ok, false);
   });
 });
