@@ -145,7 +145,7 @@ describe('Proven Web Application', () => {
 
     expect(screen.getByText('catering_receipt.pdf')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save evidence for advisor' }));
-    expect(screen.getByText('Evidence saved for advisor review.')).toBeInTheDocument();
+    expect(await screen.findByText(/Evidence uploaded and saved/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Staff Advisor' }));

@@ -79,7 +79,8 @@ export interface AppStateContextValue {
   claimRefund: (updateId: string) => void;
   markUpdateRead: (updateId: string) => void;
   markAllUpdatesRead: () => void;
-  submitMilestoneProof: (payload: SubmitMilestonePayload) => boolean;
+  /** Saves the evidence (uploading new files), or opens the vote on co-signed evidence. Throws with a message. */
+  submitMilestoneProof: (payload: SubmitMilestonePayload) => Promise<void>;
   toggleAdvisorApproval: (campaignId: string, milestoneId: string) => void;
   /** The campaign's advisor approves it (it goes live) or rejects it; a reason is required to reject. */
   reviewCampaign: (campaignId: string, approve: boolean, note: string) => void;

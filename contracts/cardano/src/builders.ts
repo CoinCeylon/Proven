@@ -356,7 +356,8 @@ export async function buildReleaseTx(ctx: TxContext, params: ReleaseParams): Pro
         `Proven: milestone ${milestone} released`,
         `campaign: ${datum.campaignId}`,
         `midnight: ${midnightRef}`,
-        ...(evidenceHash ? [`evidence: ${evidenceHash}`] : []),
+        // The hash gets its own line, so a 64-hex SHA-256 fits one metadata string whole.
+        ...(evidenceHash ? ['evidence sha-256:', evidenceHash] : []),
       ])
     )
     .changeAddress(ctx.changeAddress)
