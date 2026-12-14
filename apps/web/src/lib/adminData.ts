@@ -110,9 +110,29 @@ export interface AdvisorRequestView {
   decidedAt: string | null;
 }
 
+export interface ClubRequestView {
+  id: string;
+  profileId: string;
+  /** Who asked. */
+  requester: string;
+  walletAddress: string;
+  name: string;
+  facultyLine: string;
+  committeeTerm: string;
+  contactEmail: string;
+  state: 'pending' | 'approved' | 'rejected';
+  note: string | null;
+  /** The club made when the request was approved. */
+  clubId: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
 export interface PipelineMilestone {
   campaignId: string;
   campaignTitle: string;
+  /** When the campaign was made, for its last-update date. */
+  campaignCreatedAt: string | null;
   approval: NonNullable<Campaign['approval']>;
   milestoneId: string;
   number: number;
@@ -138,6 +158,7 @@ export interface AdminSnapshot {
   relayer: RelayerStatusView | null;
   actions: AdminActionView[];
   advisorRequests: AdvisorRequestView[];
+  clubRequests: ClubRequestView[];
   pipeline: PipelineMilestone[];
 }
 
@@ -176,111 +197,6 @@ export const openChangeFor = (data: AdminSnapshot, keyHash: string | null | unde
 
 export function inRegistry(data: AdminSnapshot, keyHash: string | null | undefined): boolean {
   return Boolean(keyHash && data.registry?.advisors.includes(keyHash));
-}
-
-export interface AdminAlert {
-  id: string;
-  tone: 'coral' | 'amber' | 'periwinkle';
-  title: string;
-  detail: string;
-  href?: string;
-}
-
-/** What needs an admin now, most urgent first. */
-export function adminAlerts(data: AdminSnapshot, meKey: string | null, now = Date.now()): AdminAlert[] {
-  const alerts: AdminAlert[] = [];
-  const seen = data.relayer ? now - Date.parse(data.relayer.seenAt) : Infinity;
-  if (seen > RELAYER_OFFLINE_AFTER_MS) {
-    alerts.push({
-      id: 'relayer-offline',
-      tone: 'coral',
-      title: data.relayer ? 'The relayer is not answering' : 'The relayer has not reported yet',
-      detail: 'Votes are not settled and requests wait until it runs again (pnpm start watch in services/relayer).',
-    });
-  }
-  for (const m of data.pipeline.filter((m) => isStuck(m, now))) {
-    alerts.push({
-      id: `stuck-${m.campaignId}-${m.milestoneId}`,
-      tone: 'coral',
-      title: `Settlement left pending: ${m.campaignTitle}, milestone ${m.number}`,
-      detail: 'Re-check the escrow, then record the Cardano transaction or reopen the milestone.',
-      href: `#pipeline-${m.campaignId}`,
-    });
-  }
-  for (const due of data.relayer?.dueForRefund ?? []) {
-    alerts.push({
-      id: `due-${due.campaignId}`,
-      tone: 'coral',
-      title: `Milestone ${due.milestoneNumber} of ${due.campaignId} missed its deadline`,
-      detail: `${due.backerCount} contributor(s) can be refunded ${(due.lovelace / 1e6).toFixed(2)} tADA.`,
-      href: `#pipeline-${due.campaignId}`,
-    });
-  }
-  for (const m of data.pipeline.filter((m) => voteOverdue(m, now))) {
-    alerts.push({
-      id: `overdue-${m.campaignId}-${m.milestoneId}`,
-      tone: 'amber',
-      title: `Vote open past its ${m.votingDays} days: ${m.campaignTitle}, milestone ${m.number}`,
-      detail: 'Close it so the relayer can settle it.',
-      href: `#pipeline-${m.campaignId}`,
-    });
-  }
-  const mine = data.changes.filter(
-    (c) => c.state === 'signing' && meKey && c.signers.includes(meKey) && !c.witnesses[meKey],
-  );
-  for (const c of mine) {
-    alerts.push({
-      id: `sign-${c.id}`,
-      tone: 'periwinkle',
-      title: `A registry change waits for your signature`,
-      detail: `${c.kind === 'add' ? 'Add' : 'Remove'} advisor ${c.keyHash.slice(0, 8)}…`,
-      href: '/admin/advisors#registry-changes',
-    });
-  }
-  const waiting = data.people.filter((p) => {
-    if (p.role !== 'advisor') return false;
-    const key = proofOf(data, p.id)?.provenKeyHash;
-    return key && !inRegistry(data, key) && !openChangeFor(data, key);
-  });
-  if (waiting.length > 0 && data.registry) {
-    alerts.push({
-      id: 'advisors-waiting',
-      tone: 'periwinkle',
-      title: `${waiting.length} advisor${waiting.length === 1 ? '' : 's'} linked a wallet and wait${waiting.length === 1 ? 's' : ''} for the registry`,
-      detail: waiting.map((p) => p.name).join(', '),
-      href: '/admin/advisors#advisors',
-    });
-  }
-  const asking = data.advisorRequests.filter((r) => r.state === 'pending');
-  if (asking.length > 0) {
-    alerts.push({
-      id: 'advisor-requests',
-      tone: 'periwinkle',
-      title: `${asking.length} advisor request${asking.length === 1 ? '' : 's'} waiting for a decision`,
-      detail: asking.map((r) => r.name).join(', '),
-      href: '/admin/advisors#advisor-requests',
-    });
-  }
-  const slowProofs = data.proofs.filter((p) => p.checkState === 'unchecked' && p.submittedAt && now - Date.parse(p.submittedAt) > 5 * MINUTE);
-  if (slowProofs.length > 0) {
-    alerts.push({
-      id: 'proofs-unchecked',
-      tone: 'amber',
-      title: `${slowProofs.length} wallet check${slowProofs.length === 1 ? '' : 's'} not done yet`,
-      detail: 'The relayer checks signed wallets on each pass.',
-    });
-  }
-  const failed = data.requests.filter((r) => r.state === 'failed' && r.finishedAt && now - Date.parse(r.finishedAt) < DAY);
-  if (failed.length > 0) {
-    alerts.push({
-      id: 'requests-failed',
-      tone: 'amber',
-      title: `${failed.length} request${failed.length === 1 ? '' : 's'} failed today`,
-      detail: failed.map((r) => String(r.result?.error ?? r.kind)).slice(0, 2).join(' · '),
-      href: '/admin/activity',
-    });
-  }
-  return alerts;
 }
 
 /** Result of the latest re-check of a milestone in the last 30 minutes, like recent_recheck in SQL. */
@@ -382,9 +298,25 @@ const toAdvisorRequest = (a: any): AdvisorRequestView => ({
   decidedAt: a.decided_at,
 });
 
+const toClubRequest = (a: any): ClubRequestView => ({
+  id: a.id,
+  profileId: a.profile_id,
+  requester: a.requester ?? '',
+  walletAddress: a.wallet_address ?? '',
+  name: a.name,
+  facultyLine: a.faculty_line ?? '',
+  committeeTerm: a.committee_term ?? '',
+  contactEmail: a.contact_email ?? '',
+  state: a.state,
+  note: a.note ?? null,
+  clubId: a.club_id ?? null,
+  createdAt: a.created_at,
+  decidedAt: a.decided_at,
+});
+
 async function loadRemote(): Promise<AdminSnapshot> {
   const s = adminDb();
-  const [people, clubs, registry, proofs, changes, requests, relayer, actions, asks, campaigns] = await Promise.all([
+  const [people, clubs, registry, proofs, changes, requests, relayer, actions, asks, clubAsks, campaigns] = await Promise.all([
     // Emails are admin-only: without an admin session, the list comes without them.
     rpc<any[]>('admin_people', {}).catch(() =>
       rows<any>(s.from('profiles').select('id, name, role, club_id, is_demo').order('sort').order('created_at')),
@@ -399,11 +331,12 @@ async function loadRemote(): Promise<AdminSnapshot> {
     // Older databases have no requests table yet; the rest of the console still works.
     // Requests hold names and emails, so only an admin session can read them.
     rpc<any[]>('admin_advisor_requests', {}).catch(() => []),
+    rpc<any[]>('admin_club_requests', {}).catch(() => []),
     rows<any>(
       s
         .from('campaigns')
         .select(
-          'id, title, approval, milestones(id, number, title, status, voting_days, voting_opened_at, settlement_state, settlement_passed, settlement_started_at, midnight_tx_id, cardano_tx_hash, settled_at)',
+          'id, title, approval, created_at, milestones(id, number, title, status, voting_days, voting_opened_at, settlement_state, settlement_passed, settlement_started_at, midnight_tx_id, cardano_tx_hash, settled_at)',
         )
         .order('created_at', { ascending: false }),
     ),
@@ -472,12 +405,14 @@ async function loadRemote(): Promise<AdminSnapshot> {
       createdAt: a.created_at,
     })),
     advisorRequests: asks.map(toAdvisorRequest),
+    clubRequests: clubAsks.map(toClubRequest),
     pipeline: campaigns.flatMap((c) =>
       [...(c.milestones ?? [])]
         .sort((a: any, b: any) => a.number - b.number)
         .map((m: any) => ({
           campaignId: c.id,
           campaignTitle: c.title,
+          campaignCreatedAt: c.created_at ?? null,
           approval: c.approval ?? 'live',
           milestoneId: m.id,
           number: m.number,
@@ -621,6 +556,76 @@ export function useAdvisorRequest(profileId: string | null | undefined) {
   }, [profileId, tick]);
 
   const latest = remoteEnabled ? remote : (mock.advisorRequests.find((r) => r.profileId === profileId) ?? null);
+  return { request: profileId ? latest : null, refresh };
+}
+
+// ---- Club requests (from the profile page) ----
+
+export interface ClubRequestForm {
+  name: string;
+  facultyLine: string;
+  committeeTerm: string;
+  email: string;
+}
+
+/** Asks the admins to add a club. Approving makes the person its treasurer. */
+export async function requestClub(profile: { id: string; name: string; walletAddress: string }, form: ClubRequestForm): Promise<void> {
+  const name = form.name.trim();
+  const email = form.email.trim().toLowerCase();
+  if (name.length < 2) throw new Error('Give the club a name');
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error('Give a valid email');
+  if (remoteEnabled) {
+    await rpc('request_club', {
+      p_user: profile.id,
+      p_name: name,
+      p_faculty_line: form.facultyLine.trim(),
+      p_committee_term: form.committeeTerm.trim(),
+      p_email: email,
+    });
+    return;
+  }
+  if (mockState.clubs.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new Error('A club with this name exists');
+  const request: ClubRequestView = {
+    id: `club-ask-${newId()}`,
+    profileId: profile.id,
+    requester: profile.name,
+    walletAddress: profile.walletAddress,
+    name,
+    facultyLine: form.facultyLine.trim(),
+    committeeTerm: form.committeeTerm.trim(),
+    contactEmail: email,
+    state: 'pending',
+    note: null,
+    clubId: null,
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+  };
+  setMock((s) => ({
+    ...s,
+    clubRequests: [request, ...s.clubRequests.filter((r) => !(r.profileId === profile.id && r.state === 'pending'))],
+  }));
+}
+
+/** The latest club request of one profile, for the profile page. */
+export function useClubRequest(profileId: string | null | undefined) {
+  const mock = useSyncExternalStore(subscribeMock, () => mockState);
+  const [remote, setRemote] = useState<ClubRequestView | null>(null);
+  const [tick, setTick] = useState(0);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  useEffect(() => {
+    if (!remoteEnabled || !profileId) return;
+    let live = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rpc<any[]>('my_club_request', { p_profile: profileId })
+      .then((r) => live && setRemote(r[0] ? toClubRequest(r[0]) : null))
+      .catch((e) => console.error('[proven] could not load the club request', e));
+    return () => {
+      live = false;
+    };
+  }, [profileId, tick]);
+
+  const latest = remoteEnabled ? remote : (mock.clubRequests.find((r) => r.profileId === profileId) ?? null);
   return { request: profileId ? latest : null, refresh };
 }
 
@@ -877,7 +882,7 @@ export function useAdminConsole() {
             const me = await rpc<{ id: string; name: string }>('admin_whoami', {});
             setSession({ adminId: me.id, name: me.name });
           },
-          'Admin changes are unlocked for 8 hours.',
+          'Signed in as admin for 8 hours.',
         ),
       lock: () =>
         run(
@@ -887,7 +892,7 @@ export function useAdminConsole() {
             window.sessionStorage.removeItem(SESSION_KEY);
             setSession(null);
           },
-          'Admin changes are locked.',
+          'Signed out of the admin panel.',
         ),
 
       linkOwnWallet: () => run('link-wallet', async () => linkWallet(needMe().id), 'Wallet signed. The relayer checks it on its next pass.'),
@@ -914,19 +919,43 @@ export function useAdminConsole() {
           'Role saved.',
         ),
 
-      addClub: (c: { id: string; name: string; facultyLine: string; committeeTerm: string }) =>
+      reviewClubRequest: (request: ClubRequestView, approve: boolean, note: string) =>
         run(
-          'add-club',
+          `review-${request.id}`,
           async () => {
             const admin = needMe();
-            if (remoteEnabled) return rpc('admin_add_club', { p: c });
-            if (!/^[a-z0-9-]{2,40}$/.test(c.id)) throw new Error('Club id must be 2 to 40 lower-case letters, digits or dashes');
-            if (c.name.trim().length < 2) throw new Error('Give the club a name');
-            if (mockState_().clubs.some((x) => x.id === c.id)) throw new Error('A club with this id exists');
-            setMock((s) => ({ ...s, clubs: [...s.clubs, { id: c.id, name: c.name.trim() }] }));
-            logMock(admin.id, 'add_club', c.id);
+            if (remoteEnabled) {
+              return rpc('admin_review_club_request', { p_id: request.id, p_approve: approve, p_note: note.trim() || null });
+            }
+            const s = mockState_();
+            const current = s.clubRequests.find((r) => r.id === request.id);
+            if (!current || current.state !== 'pending') throw new Error('This request was already decided');
+            let clubId: string | null = null;
+            if (approve) {
+              if (s.clubs.some((c) => c.name.toLowerCase() === request.name.toLowerCase())) throw new Error('A club with this name exists');
+              const base = request.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'club';
+              clubId = base;
+              for (let n = 2; s.clubs.some((c) => c.id === clubId); n++) clubId = `${base.slice(0, 37)}-${n}`;
+            }
+            setMock((st) => ({
+              ...st,
+              clubs: clubId ? [...st.clubs, { id: clubId, name: request.name }] : st.clubs,
+              clubRequests: st.clubRequests.map((r) =>
+                r.id === request.id
+                  ? { ...r, state: approve ? 'approved' : 'rejected', note: note.trim() || null, clubId, decidedAt: new Date().toISOString() }
+                  : r,
+              ),
+              people: clubId
+                ? st.people.map((p) =>
+                    p.id === request.profileId && (p.role === 'backer' || (p.role === 'advisor' && !p.clubId))
+                      ? { ...p, role: p.role === 'backer' ? ('officer' as const) : p.role, clubId }
+                      : p,
+                  )
+                : st.people,
+            }));
+            logMock(admin.id, approve ? 'approve_club' : 'reject_club', request.profileId, { club: clubId, name: request.name });
           },
-          `${c.name.trim() || 'Club'} added.`,
+          approve ? `${request.name} was added.` : `${request.name} was rejected.`,
         ),
 
       reviewAdvisorRequest: (request: AdvisorRequestView, approve: boolean, clubId: string | null, note: string) =>
