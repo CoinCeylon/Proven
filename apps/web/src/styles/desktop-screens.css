@@ -248,7 +248,7 @@
 
   .desktop-update-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    min-block-size: 4rem;
+    min-block-size: 3rem;
   }
 
   .desktop-update-row > :last-child:not(:first-child) {

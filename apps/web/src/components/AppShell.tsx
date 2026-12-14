@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAppState } from '@/state/useAppState';
 import { BottomNav } from './BottomNav';
 import { BellIcon, ProvenMark } from './Icons';
-import { UserMenu } from './UserMenu';
+import { AccountBadge, UserMenu } from './UserMenu';
 
 interface AppShellProps {
   title: string;
@@ -20,7 +21,10 @@ export function AppShell({
   hasMobileActionBar = false,
   hideMobileBrandHeader = false,
 }: AppShellProps) {
-  const { unreadCount } = useAppState();
+  const { currentUser, unreadCount } = useAppState();
+  const inAdmin = useLocation().pathname.startsWith('/admin');
+  // Wide screens have a sidebar, so the account sits in a bar at the top right of the page.
+  const sidebar = useMediaQuery('(min-width: 64rem)');
 
   useEffect(() => {
     document.title = `${title} | Proven`;
@@ -42,34 +46,42 @@ export function AppShell({
         ].join(' ')}
       >
         <div className="proven-header-content mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-5 pb-2 pt-[calc(var(--safe-top)+8px)] md:px-8 md:py-3.5">
-          <Link to="/" className="proven-brand flex items-center gap-2.5">
+          <Link to="/" className="proven-brand flex shrink-0 items-center gap-2.5">
             <ProvenMark />
-            <span className="text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">
-              Proven
+            <span className="flex flex-col leading-none">
+              <span className="whitespace-nowrap text-[24px] font-extrabold tracking-[-0.035em] md:text-[22px]">Proven</span>
+              {inAdmin ? (
+                <span className="ml-4 mt-0.5 text-[18px] font-extrabold tracking-[-0.035em] text-[var(--lime)] md:text-[16px]">
+                  Admin
+                </span>
+              ) : null}
             </span>
           </Link>
 
           <BottomNav showOnMobile={showBottomNav} />
 
-          <div className="proven-account flex items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--muted)]">Demo</span>
-            <UserMenu />
-            <Link
-              to="/updates"
-              aria-label={
-                unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
-              }
-              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
-            >
-              <BellIcon width={20} height={20} />
-              {unreadCount > 0 ? (
-                <i
-                  aria-hidden="true"
-                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
-                />
+          {sidebar ? <AccountBadge /> : (
+            <div className="proven-account flex items-center gap-2">
+              <UserMenu />
+              {currentUser ? (
+              <Link
+                to="/updates"
+                aria-label={
+                  unreadCount > 0 ? `Updates, ${unreadCount} new` : 'Updates'
+                }
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text)] transition-transform active:scale-[0.97] md:hidden"
+              >
+                <BellIcon width={20} height={20} />
+                {unreadCount > 0 ? (
+                  <i
+                    aria-hidden="true"
+                    className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--lime)] shadow-[0_0_0_2px_var(--surface-2)]"
+                  />
+                ) : null}
+              </Link>
               ) : null}
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -86,6 +98,11 @@ export function AppShell({
             : 'max-md:pb-[calc(var(--safe-bottom)+28px)]',
         ].join(' ')}
       >
+        {sidebar ? (
+          <div className="proven-topbar no-print mb-4 flex justify-end">
+            <UserMenu />
+          </div>
+        ) : null}
         {children}
       </main>
 

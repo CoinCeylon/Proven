@@ -1,12 +1,14 @@
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CopyButton } from '@/components/CopyButton';
+import { EscrowSignCard } from '@/components/EscrowSignCard';
 import { FundingProgress } from '@/components/FundingProgress';
 import { ChevronLeftIcon } from '@/components/Icons';
 import { MilestoneBar } from '@/components/MilestoneBar';
 import { RouteMessage } from '@/components/RouteMessage';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { MilestoneStatus } from '@/data/types';
+import { explorerTxUrl } from '@/lib/cardano/escrow';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
@@ -64,7 +66,7 @@ export function CampaignScreen() {
             </div>
             <FundingProgress campaign={campaign} prominent />
             {campaign.userBackedLkr > 0 ? (
-              <p className="mt-3 text-sm font-bold text-[var(--periwinkle)]">You backed {formatRs(campaign.userBackedLkr)}</p>
+              <p className="mt-3 text-sm font-bold text-[var(--periwinkle)]">You contributed {formatRs(campaign.userBackedLkr)}</p>
             ) : null}
             {isLive ? (
               <StickyActionBar>
@@ -72,7 +74,7 @@ export function CampaignScreen() {
                   to={`/campaigns/${campaign.id}/back`}
                   className="flex min-h-[52px] items-center justify-center rounded-xl bg-[var(--lime)] px-4 text-center font-extrabold text-[var(--lime-ink)]"
                 >
-                  Back this project
+                  Contribute to this project
                 </Link>
               </StickyActionBar>
             ) : (
@@ -81,13 +83,14 @@ export function CampaignScreen() {
                   <>
                     <p className="font-extrabold">Waiting for advisor approval</p>
                     <p className="mt-1 text-[var(--muted)]">
-                      {campaign.advisorName} checks the goal, milestones and deadlines. Backers can see it once it is approved.
+                      {campaign.advisorName} checks the goal, milestones and deadlines. Contributors can see it once it is approved.
                     </p>
                     {role === 'advisor' ? (
                       <Link to="/approvals" className="mt-2 inline-flex min-h-11 items-center font-bold text-[var(--lime)] hover:underline">
                         Review in Approvals
                       </Link>
                     ) : null}
+                    <EscrowSignCard campaign={campaign} />
                   </>
                 ) : (
                   <>
@@ -120,7 +123,7 @@ export function CampaignScreen() {
 
           <section className="campaign-timeline md:col-start-1 md:row-start-1">
             <h2 className="text-2xl font-extrabold tracking-tight">Milestone timeline</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">Backers vote before each milestone payment is released.</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">Contributors vote before each milestone payment is released.</p>
             <ol className="campaign-milestones mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
               {campaign.milestones.map((milestone) => {
                 const { label, color } = milestoneLabels[milestone.status];
@@ -163,7 +166,7 @@ export function CampaignScreen() {
                           onClick={() => toggleAdvisorApproval(campaign.id, milestone.id)}
                           className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[var(--surface-2)] px-3 font-bold text-[var(--lime)]"
                         >
-                          {milestone.advisorSigned ? 'Withdraw demo approval' : 'Co-sign evidence'}
+                          {milestone.advisorSigned ? 'Withdraw approval' : 'Co-sign evidence'}
                         </button>
                       ) : null}
                     </div>
@@ -180,18 +183,36 @@ export function CampaignScreen() {
                   <dt>Staff advisor</dt>
                   <dd className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[var(--text)]">{campaign.advisorName}</span>
-                    <Link to="/advisors" className="text-xs font-bold text-[var(--periwinkle)] hover:underline">
+                    <Link to="/advisors" className="text-[13px] font-bold text-[var(--periwinkle)] hover:underline">
                       Registered advisors ›
                     </Link>
                   </dd>
                 </div>
-                <div>
-                  <dt>Sample escrow address</dt>
-                  <dd className="flex flex-wrap items-center gap-2">
-                    <code className="font-mono-code text-xs text-[var(--text)]">{campaign.escrowAddress}</code>
-                    <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
-                  </dd>
-                </div>
+                {campaign.escrowTxHash ? (
+                  <div>
+                    <dt>Escrow on Cardano Preprod</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
+                      <CopyButton value={campaign.escrowAddress} label="Copy escrow address" />
+                      <a
+                        href={explorerTxUrl(campaign.escrowTxHash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[13px] font-bold text-[var(--periwinkle)] hover:underline"
+                      >
+                        Creation transaction ›
+                      </a>
+                    </dd>
+                  </div>
+                ) : (
+                  <div>
+                    <dt>Sample escrow address</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
+                      <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
+                    </dd>
+                  </div>
+                )}
               </dl>
             </details>
           </section>

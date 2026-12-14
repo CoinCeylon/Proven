@@ -13,7 +13,7 @@ const TONES: Record<Tone, string> = {
 /** A small status pill, like the role badges on the account picker. */
 export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex flex-none items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-bold ${TONES[tone]}`}>
+    <span className={`inline-flex flex-none items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-bold ${TONES[tone]}`}>
       {children}
     </span>
   );

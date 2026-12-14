@@ -21,10 +21,10 @@ export function BackProjectScreen() {
   const campaign = campaigns.find((item) => item.id === id);
 
   if (!campaign) {
-    return <RouteMessage title="Campaign unavailable" message="This backing link does not match a campaign." />;
+    return <RouteMessage title="Campaign unavailable" message="This contribution link does not match a campaign." />;
   }
   if (campaign.approval && campaign.approval !== 'live') {
-    return <RouteMessage title="Not open for backing" message="This campaign is waiting for its staff advisor's approval." />;
+    return <RouteMessage title="Not open for contributions" message="This campaign is waiting for its staff advisor's approval." />;
   }
   return <BackingForm key={campaign.id} campaign={campaign} />;
 }
@@ -95,7 +95,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
     setSubmitting(true);
     setBackError(null);
     if (liveVotingEnabled) {
-      // Until the relayer watches Cardano deposits, backing registers the voter directly.
+      // Until the relayer watches Cardano deposits, contributing registers the voter directly.
       try {
         await registerAsBacker(campaign.id);
       } catch (e) {
@@ -121,7 +121,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
 
   return (
     <AppShell
-      title="Back this project"
+      title="Contribute to this project"
       hideMobileBrandHeader
       hasMobileActionBar
     >
@@ -135,7 +135,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
         </Link>
         <div>
           <h1 className="text-[22px] font-extrabold tracking-[-0.02em] lg:text-[28px]">
-            Back this project
+            Contribute to this project
           </h1>
           <div className="mt-0.5 text-[14px] text-[var(--muted)]">
             {campaign.title}
@@ -153,11 +153,11 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
             <CheckIcon width={20} height={20} />
           </div>
           <h2 className="mt-4 text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em]">
-            {txHash ? 'Payment submitted' : 'Demo backing recorded'}
+            {txHash ? 'Payment submitted' : 'Contribution recorded'}
           </h2>
           <p className="mt-2 text-[15px] leading-[1.45] text-[var(--muted)]">
             {txHash
-              ? `${formatRs(lockedAmount)} in test ADA is on its way to the ${campaign.title} escrow on Cardano Preprod.`
+              ? `${formatRs(lockedAmount)} in test ADA is on its way to the ${campaign.title} escrow on Cardano Preprod. It counts once the relayer sees it on chain, usually within a minute.`
               : `${formatRs(lockedAmount)} was added to ${campaign.title} using the simulated ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}.`}
           </p>
           {txHash ? (
@@ -188,13 +188,13 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
         <div className="desktop-flow-grid mt-7 grid grid-cols-1 gap-6">
           <div className="desktop-flow-panel desktop-backing-options">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-[var(--muted)]">
+              <span className="text-[14px] font-semibold text-[var(--muted)]">
                 Amount
               </span>
               <button
                 type="button"
                 onClick={() => setCustomEditing((v) => !v)}
-                className="min-h-[36px] cursor-pointer px-2 text-[13px] font-bold text-[var(--lime)]"
+                className="min-h-[36px] cursor-pointer px-2 text-[14px] font-bold text-[var(--lime)]"
               >
                 {customEditing ? 'Done' : 'Custom amount'}
               </button>
@@ -231,7 +231,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
 
             <div
               role="group"
-              aria-label="Preset backing amounts"
+              aria-label="Preset contribution amounts"
               className="mt-4 flex gap-2"
             >
               {PRESET_AMOUNTS.map((preset) => {
@@ -288,7 +288,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                     <span className="block text-[16px] font-extrabold">
                       Lace wallet
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">
+                    <span className="mt-0.5 block truncate text-[14px] text-[var(--muted)]">
                       {currentUser
                         ? `${currentUser.balanceAda} tADA · Preprod`
                         : 'Cardano testnet'}
@@ -296,6 +296,8 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                   </span>
                 </label>
 
+                {/* Campus wallet only records pretend money, so it is offered only when Cardano is off. */}
+                {cardanoEnabled ? null : (
                 <label className="proven-choice-card flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4 py-2">
                   <input
                     type="radio"
@@ -321,19 +323,20 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                     <span className="block text-[16px] font-extrabold">
                       Campus wallet
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
+                    <span className="mt-0.5 block text-[14px] text-[var(--muted)]">
                       No crypto knowledge needed
                     </span>
                   </span>
                 </label>
+                )}
               </div>
             </fieldset>
           </div>
 
           <aside className="desktop-flow-panel proven-surface rounded-[28px] p-5">
             <div className="mb-4 border-b border-[var(--border-subtle)] pb-4">
-              <div className="text-[13px] font-semibold text-[var(--muted)]">
-                Review your backing
+              <div className="text-[14px] font-semibold text-[var(--muted)]">
+                Review your contribution
               </div>
               <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">
                 {formatRs(amount)}
@@ -347,20 +350,20 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
               <CalloutCard variant="midnight" icon="shield" title="Real Preprod payment">
                 {adaToPay === null
                   ? 'Getting the current ADA price…'
-                  : `You pay about ${formatNumber(Math.round(adaToPay * 100) / 100)} tADA at Rs ${formatNumber(Math.round(rate!.lkrPerAda * 100) / 100)} per ADA${rate!.live ? '' : ' (fixed demo rate)'}. Confirm it in Lace. This is test ADA only.`}
+                  : `You pay about ${formatNumber(Math.round(adaToPay * 100) / 100)} tADA at Rs ${formatNumber(Math.round(rate!.lkrPerAda * 100) / 100)} per ADA${rate!.live ? '' : ' (fixed rate)'}. Confirm it in Lace. This is test ADA only.`}
               </CalloutCard>
             ) : (
               <CalloutCard
                 variant="midnight"
                 icon="shield"
-                title="Demo transaction"
+                title="Test transaction"
               >
-                This action updates the demo balance. No funds will move.
+                This records a test contribution. No funds will move.
               </CalloutCard>
             )}
             {belowMinimum ? (
               <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--amber)]">
-                The escrow takes at least {MIN_CONTRIBUTION_ADA} tADA. Back at least {formatRs(minimumLkr(rate!.lkrPerAda))}.
+                The escrow takes at least {MIN_CONTRIBUTION_ADA} tADA. Contribute at least {formatRs(minimumLkr(rate!.lkrPerAda))}.
               </p>
             ) : null}
 
@@ -382,15 +385,15 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                 {submitting ? (
                   <>
                     <progress
-                      aria-label="Recording demo backing"
+                      aria-label="Recording contribution"
                       className="loading-spinner"
                     />
-                    <span>{payOnChain ? 'Waiting for Lace…' : 'Recording backing…'}</span>
+                    <span>{payOnChain ? 'Waiting for Lace…' : 'Recording contribution…'}</span>
                   </>
                 ) : payOnChain ? (
                   <span>Pay {formatRs(amount)} with Lace</span>
                 ) : (
-                  <span>Simulate backing {formatRs(amount)}</span>
+                  <span>Simulate contribution {formatRs(amount)}</span>
                 )}
               </button>
             </StickyActionBar>

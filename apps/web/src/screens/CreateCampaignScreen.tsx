@@ -82,6 +82,19 @@ export function CreateCampaignScreen() {
       return;
     }
 
+    // The escrow needs each deadline strictly after the one before, starting from the funding close.
+    const endOfDay = (date: string) => new Date(`${date}T23:59:00`).getTime();
+    const fundingDeadline = endOfDay(closeDate);
+    const deadlines = milestones.map((item) => endOfDay(item.date));
+    const tooEarly = deadlines.findIndex((time, i) => time <= (i === 0 ? fundingDeadline : deadlines[i - 1]));
+    if (tooEarly >= 0) {
+      const input = form.querySelectorAll<HTMLInputElement>('[name="milestone-date"]')[tooEarly];
+      input?.setCustomValidity('Pick a day after the funding close and after the milestone before.');
+      input?.reportValidity();
+      input?.addEventListener('input', () => input.setCustomValidity(''), { once: true });
+      return;
+    }
+
     const newId = createCampaign({
       title: projectTitle,
       description: String(data.get('description')).trim() || 'A student campaign with milestone-based funding.',
@@ -90,10 +103,12 @@ export function CreateCampaignScreen() {
       closesLabel: `Closes ${formatCampaignDate(closeDate)}`,
       advisorName: advisor.name,
       advisorId: advisor.id,
-      milestones: milestones.map((item) => ({
+      fundingDeadline,
+      milestones: milestones.map((item, i) => ({
         title: item.title.trim(),
         sharePercent: Number(item.sharePercent),
         deadlineLabel: formatCampaignDate(item.date),
+        deadline: deadlines[i],
       })),
     });
     navigate(`/campaigns/${newId}`);
@@ -126,7 +141,7 @@ export function CreateCampaignScreen() {
                 <input name="title" required pattern={'.*\\S.*'} placeholder="e.g. Robotics Lab Expansion" className={fieldClass} />
               </label>
               <label className={`${labelClass} sm:col-span-2`}>
-                Summary for backers
+                Summary for contributors
                 <textarea name="description" rows={3} placeholder="Describe the project and what the funding will make possible." className={fieldClass} />
               </label>
               <label className={labelClass}>
@@ -235,6 +250,7 @@ export function CreateCampaignScreen() {
                       Due date
                       <input
                         type="date"
+                        name="milestone-date"
                         required
                         min={milestones[index - 1]?.date || closeDate}
                         value={item.date}
@@ -267,7 +283,7 @@ export function CreateCampaignScreen() {
             ))}
           </dl>
           <p className="mt-3 text-sm text-[var(--muted)]">
-            The advisor approves the campaign before backers can see it, and reviews evidence before a vote can open.
+            The advisor approves the campaign before contributors can see it, and reviews evidence before a vote can open.
           </p>
           <StickyActionBar>
             <button

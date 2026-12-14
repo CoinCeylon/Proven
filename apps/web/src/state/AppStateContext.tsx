@@ -7,8 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
+import { loadSnapshot, newSignInMessage, readUserSession, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
 import { cardanoEnabled } from '@/lib/cardano/config';
+import { testAccountsEnabled } from '@/lib/accounts';
 import {
   DEMO_USERS,
   INITIAL_AUDIT,
@@ -26,7 +27,8 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
-import { allocateMilestoneFunds, formatRs, shortFingerprint } from '@/lib/format';
+import { allocateMilestoneFunds, formatRs } from '@/lib/format';
+import { evidenceHash, sameEvidence } from '@/lib/hash';
 import { summaryAfterVote, type LiveTally } from '@/lib/voteSummary';
 import {
   AppStateContext,
@@ -37,11 +39,63 @@ import {
 } from './useAppState';
 
 const USER_KEY = 'proven.userId';
+const PREFS_KEY = 'proven.notificationPrefs';
 
 function initialUser(): UserAccount | null {
-  if (!remoteEnabled) return DEMO_USERS[0];
+  // The wallet is the account. Test accounts only start signed in when they are switched on.
+  if (!remoteEnabled) return testAccountsEnabled() ? DEMO_USERS[0] : null;
   const saved = window.localStorage.getItem(USER_KEY);
-  return DEMO_USERS.find((u) => u.id === saved) ?? null;
+  if (!saved) return testAccountsEnabled() && saved === null ? DEMO_USERS[0] : null;
+  const known = DEMO_USERS.find((u) => u.id === saved);
+  if (known) return testAccountsEnabled() ? known : null;
+  // A wallet account needs its session; without one (expired, or never opened) sign in again.
+  if (readUserSession()?.profileId !== saved) return null;
+  // Keep its id and last known name and role, the first load fills in the rest.
+  const cached = readCachedUser(saved);
+  return { ...DEMO_USERS[0], id: saved, name: 'Wallet account', initials: 'W', ...cached };
+}
+
+const USER_CACHE_KEY = 'proven.userCache';
+
+/** Name, role and wallet from the last load, so a reload doesn't show the wrong role for a moment. */
+function readCachedUser(id: string): Partial<UserAccount> {
+  try {
+    const c = JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null') as Partial<UserAccount> | null;
+    if (!c || c.id !== id) return {};
+    const { name, initials, role, affiliation, walletProvider, walletAddress } = c;
+    return { name, initials, role, affiliation, walletProvider, walletAddress };
+  } catch {
+    return {};
+  }
+}
+
+function writeCachedUser(u: UserAccount) {
+  const { id, name, initials, role, affiliation, walletProvider, walletAddress } = u;
+  window.localStorage.setItem(USER_CACHE_KEY, JSON.stringify({ id, name, initials, role, affiliation, walletProvider, walletAddress }));
+}
+
+/** Test wallets for builds without a Cardano provider. Same wallet, same account. */
+const BUILT_IN_WALLETS = {
+  Lace: { address: 'addr_test1qlace0wallet7proven4a8c2k9m3x', balanceAda: 500 },
+  Eternl: { address: 'addr_test1qeternl0wallet7proven5d9b3j8n2', balanceAda: 500 },
+} as const;
+
+/** Profile for a wallet that signs in for the first time. Same wallet, same id and email. */
+function walletUser(provider: 'Lace' | 'Eternl', address: string, balanceAda: number): UserAccount {
+  const tail = address.slice(-10).toLowerCase();
+  return {
+    id: `user-w-${tail}`,
+    name: `Wallet …${address.slice(-6)}`,
+    initials: 'W',
+    email: `${tail}@wallet`,
+    role: 'backer',
+    affiliation: `${provider} wallet · Preprod`,
+    walletProvider: provider,
+    walletAddress: address,
+    balanceAda,
+    midnightCommitmentReady: true,
+    nullifiersUsed: 0,
+  };
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
@@ -73,7 +127,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setUpdates(snap.updates);
       if (snap.audit) setAudit(snap.audit);
       if (snap.users.length) setUsers(snap.users);
-      if (snap.me) setCurrentUser(snap.me);
+      if (snap.me) {
+        setCurrentUser(snap.me);
+        writeCachedUser(snap.me);
+      }
     } catch (e) {
       console.error('[proven] could not load data', e);
     }
@@ -98,18 +155,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [userId, refresh]);
 
   useEffect(() => (remoteEnabled ? subscribeToChanges(() => void refresh()) : undefined), [refresh]);
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>({
-    milestoneVotes: true,
-    trancheReleases: true,
-    refundAlerts: true,
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(() => {
+    const defaults: NotificationPrefs = { milestoneVotes: true, trancheReleases: true, refundAlerts: true };
+    try {
+      return { ...defaults, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? '{}') };
+    } catch {
+      return defaults;
+    }
   });
 
   const role: UserRole = currentUser?.role ?? 'backer';
 
-  const unreadCount = useMemo(
-    () => updates.filter((u) => u.unread).length,
-    [updates],
-  );
+  // The badge counts only the kinds of update the user asked to be alerted about; the feed keeps them all.
+  const unreadCount = useMemo(() => {
+    const muted: Partial<Record<string, boolean>> = {
+      Vote: !notificationPrefs.milestoneVotes,
+      Released: !notificationPrefs.trancheReleases,
+      Refund: !notificationPrefs.refundAlerts,
+    };
+    return updates.filter((u) => u.unread && !muted[u.kind]).length;
+  }, [updates, notificationPrefs]);
 
   const signInAsPersona = useCallback(
     (id: string) => {
@@ -119,53 +184,44 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [users],
   );
 
-  const signInWithEmail = useCallback((email: string, nextRole: UserRole = 'backer') => {
-    const existing = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-    );
-    if (existing) {
-      setCurrentUser(existing);
-      return;
-    }
+  // The wallet is the account: a known address opens its profile, a new one becomes a backer.
+  const signInWithWallet = useCallback(
+    async (provider: 'Lace' | 'Eternl') => {
+      let wallet: { address: string; balanceAda: number };
+      if (cardanoEnabled) {
+        const { connectCardanoWallet, confirmWalletOwnership } = await import('@/lib/cardano/wallet');
+        wallet = await connectCardanoWallet(provider === 'Lace' ? 'lace' : 'eternl');
+        if (remoteEnabled) {
+          // The server checks the signature and opens a session; the database only acts for that wallet.
+          const signed = await confirmWalletOwnership(newSignInMessage);
+          const user = await remote.walletSignIn(signed, provider);
+          setCurrentUser({ ...user, walletProvider: provider, balanceAda: wallet.balanceAda });
+          return;
+        }
+        await confirmWalletOwnership();
+      } else {
+        wallet = BUILT_IN_WALLETS[provider];
+      }
+      const known = remoteEnabled
+        ? await remote.profileByWallet(wallet.address)
+        : users.find((u) => u.walletAddress === wallet.address) ?? null;
+      if (known) {
+        setCurrentUser({ ...known, walletProvider: provider, balanceAda: wallet.balanceAda });
+        if (remoteEnabled && known.walletProvider !== provider) {
+          void remote.setWallet(known.id, provider, wallet.address).catch(() => {});
+        }
+        return;
+      }
+      const user = walletUser(provider, wallet.address, wallet.balanceAda);
+      if (remoteEnabled) user.id = await remote.upsertProfile(user);
+      setCurrentUser(user);
+    },
+    [users],
+  );
 
-    const handle = email.split('@')[0] || 'Member';
-    const displayName = handle
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part[0].toUpperCase() + part.slice(1))
-      .join(' ');
-    const initials = displayName
-      .split(' ')
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-
-    const newUser: UserAccount = {
-      id: `user-${Date.now()}`,
-      name: displayName || 'Campus Member',
-      initials: initials || 'CM',
-      email: email.trim(),
-      role: nextRole,
-      affiliation: 'University of Moratuwa · Campus Wallet',
-      clubId: nextRole === 'officer' ? 'compsoc' : undefined,
-      walletProvider: 'Campus Wallet',
-      walletAddress: 'addr_test1qcampus8wallet9proven3demo5k',
-      balanceAda: 500,
-      midnightCommitmentReady: true,
-      nullifiersUsed: 0,
-    };
-    setCurrentUser(newUser);
-
-    if (remoteEnabled) {
-      remote
-        .upsertProfile(newUser)
-        .then((savedId) => {
-          if (savedId !== newUser.id) setCurrentUser({ ...newUser, id: savedId });
-          else void refresh();
-        })
-        .catch((e) => console.error('[proven] could not save profile', e));
-    }
-  }, [users, refresh]);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const openSignIn = useCallback(() => setSignInOpen(true), []);
+  const closeSignIn = useCallback(() => setSignInOpen(false), []);
 
   const connectWallet = useCallback(
     async (provider: 'Lace' | 'Eternl' | 'Campus Wallet') => {
@@ -201,6 +257,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
+    if (remoteEnabled) void remote.endSession();
+    if (cardanoEnabled) void import('@/lib/cardano/wallet').then((w) => w.disconnectWallet()).catch(() => {});
   }, []);
 
   const setRole = useCallback(
@@ -212,7 +270,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const toggleNotificationPref = useCallback((key: keyof NotificationPrefs) => {
-    setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+    setNotificationPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      return next;
+    });
   }, []);
 
   const backCampaign = useCallback(
@@ -253,10 +315,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           id: `u-back-${Date.now()}`,
           kind: 'New',
           timeAgo: 'Just now',
-          title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
+          title: `Contributed Rs ${amountLkr.toLocaleString('en-US')}`,
           subtitle: txHash
             ? 'Paid on Cardano Preprod from your Lace wallet'
-            : `Demo backing via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
+            : `Contributed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
@@ -359,6 +421,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
       if (role !== 'advisor') return;
+      const target = campaignsRef.current.find((c) => c.id === campaignId)?.milestones.find((m) => m.id === milestoneId);
+      // The co-signature names the exact evidence set, by its hash.
+      const hash = target?.evidenceFingerprint;
+      if (!target || !hash || target.status !== 'locked' || target.evidenceFiles.length === 0) return;
       setCampaigns((prev) =>
         prev.map((c) =>
           c.id !== campaignId
@@ -379,28 +445,43 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               },
         ),
       );
-      sync(() => remote.toggleAdvisor(campaignId, milestoneId));
+      sync((uid) => remote.cosignEvidence(campaignId, milestoneId, uid, hash, !target.advisorSigned));
     },
     [role, sync],
   );
 
   const submitMilestoneProof = useCallback(
-    ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
+    async ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
       const campaign = campaigns.find((item) => item.id === campaignId);
       const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
       if (!campaign || !milestone || role !== 'officer' || campaign.clubId !== currentUser?.clubId ||
-        milestone.status !== 'locked' || files.length === 0) return false;
+        milestone.status !== 'locked' || files.length === 0) {
+        throw new Error('This milestone has changed. Return to the campaign and try again.');
+      }
 
-      const signed = files === milestone.evidenceFiles && milestone.advisorSigned;
-      if (openVote && !signed) return false;
+      const unchanged = sameEvidence(files, milestone.evidenceFiles);
+      const signed = unchanged && milestone.advisorSigned;
+      if (openVote && !signed) throw new Error('The advisor has to co-sign this evidence before the vote opens.');
+
+      // New or changed files: upload them and save the draft, so the advisor sees it on any device.
+      let hash = milestone.evidenceFingerprint;
+      let saved = files;
+      if (!unchanged || !hash) {
+        const uid = userIdRef.current;
+        hash = remoteEnabled && uid
+          ? await remote.saveEvidence(campaignId, milestoneId, uid, files)
+          : await evidenceHash(files.map((f) => f.fingerprint));
+      } else {
+        saved = milestone.evidenceFiles;
+      }
 
       setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
         ...item,
         milestones: item.milestones.map((entry) => entry.id === milestoneId ? {
           ...entry,
           status: openVote ? 'voting' : 'locked',
-          evidenceFiles: files,
-          evidenceFingerprint: shortFingerprint(files[0].fingerprint),
+          evidenceFiles: saved,
+          evidenceFingerprint: hash,
           advisorSigned: signed,
           advisorSignedAt: signed ? entry.advisorSignedAt : undefined,
           votingDays,
@@ -428,21 +509,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }, ...previous]);
       }
 
-      // Supabase only knows "vote open". Saving evidence as a draft stays on this device.
-      if (openVote) {
-        sync(() => remote.submitMilestoneProof(
-          campaignId,
-          milestoneId,
-          files,
-          shortFingerprint(files[0].fingerprint),
-          true,
-          votingDays,
-        ));
+      // The database opens the vote only for the stored evidence the advisor co-signed (by hash).
+      if (remoteEnabled) {
+        const uid = userIdRef.current;
+        if (openVote && hash && uid) await remote.submitMilestoneProof(campaignId, milestoneId, saved, hash, true, votingDays, uid);
+        void refresh();
       }
-
-      return true;
     },
-    [campaigns, currentUser?.clubId, role, sync],
+    [campaigns, currentUser?.clubId, role, refresh],
   );
 
   const createCampaign = useCallback(
@@ -469,6 +543,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         advisorName: advisor?.name ?? payload.advisorName,
         advisorId: advisor?.id,
         approval: 'pending',
+        fundingDeadlineAt: payload.fundingDeadline,
         raisedLkr: 0,
         goalLkr: payload.goalLkr,
         backersCount: 0,
@@ -481,6 +556,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           amountLkr: milestoneAmounts[idx],
           status: 'locked',
           deadlineLabel: m.deadlineLabel,
+          deadlineAt: m.deadline,
           evidenceFiles: [],
           advisorSigned: false,
           votingDays: 5,
@@ -489,7 +565,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       // Backers see it (and the "new project" update) once the advisor approves it.
       setCampaigns((prev) => [newCampaign, ...prev]);
-      sync(() => remote.createCampaign({ ...payload, id, clubId: club.id }));
+      sync((uid) => remote.createCampaign({ ...payload, id, clubId: club.id, userId: uid }));
       return id;
     },
     [clubs, currentUser?.clubId, sync, users],
@@ -520,7 +596,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
+      signInWithWallet,
+      signInOpen,
+      openSignIn,
+      closeSignIn,
       connectWallet,
       signOut,
       setRole,
@@ -546,7 +625,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
+      signInWithWallet,
+      signInOpen,
+      openSignIn,
+      closeSignIn,
       connectWallet,
       signOut,
       setRole,

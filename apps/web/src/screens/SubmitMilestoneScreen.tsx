@@ -14,8 +14,9 @@ import {
 } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { Campaign, EvidenceFile, Milestone } from '@/data/types';
+import { voteOpenProblem } from '@/lib/advisorQueue';
 import { formatRs, shortFingerprint } from '@/lib/format';
-import { computeFileFingerprint } from '@/lib/hash';
+import { computeFileFingerprint, sameEvidence } from '@/lib/hash';
 import { useAppState } from '@/state/useAppState';
 
 const VOTING_PERIODS: (3 | 5 | 7)[] = [3, 5, 7];
@@ -47,7 +48,11 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const canOpenVote = files === milestone.evidenceFiles && milestone.advisorSigned;
+  const [saving, setSaving] = useState(false);
+  // Compared by hash, so the list reloaded from the database still counts as the signed one.
+  const unchanged = sameEvidence(files, milestone.evidenceFiles);
+  const voteProblem = voteOpenProblem(campaign, milestone);
+  const canOpenVote = unchanged && milestone.advisorSigned && !voteProblem;
   const [votingDays, setVotingDays] = useState<3 | 5 | 7>(milestone.votingDays);
   const [dragging, setDragging] = useState(false);
 
@@ -97,16 +102,23 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
     setFiles((prev) => prev.filter((f) => f.id !== fileId));
   }
 
-  function handleSubmit() {
-    if (!submitMilestoneProof({ campaignId: campaign.id, milestoneId: milestone.id, files, openVote: canOpenVote, votingDays })) {
-      setError('This milestone has changed. Return to the campaign and try again.');
+  async function handleSubmit() {
+    setError('');
+    setNotice('');
+    setSaving(true);
+    try {
+      await submitMilestoneProof({ campaignId: campaign.id, milestoneId: milestone.id, files, openVote: canOpenVote, votingDays });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the evidence. Try again.');
       return;
+    } finally {
+      setSaving(false);
     }
 
     if (canOpenVote) {
       navigate(`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`);
     } else {
-      setNotice('Evidence saved for advisor review.');
+      setNotice('Evidence uploaded and saved. Your advisor can now review and co-sign it.');
     }
   }
 
@@ -137,7 +149,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           <div className="mt-1 text-[15px] text-[var(--muted)]">
             Unlocks{' '}
             <b className="text-[var(--text)]">{formatRs(milestone.amountLkr)}</b>{' '}
-            if backers approve
+            if contributors approve
           </div>
 
           <label
@@ -183,7 +195,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
                   <span className="font-mono-code block truncate text-[14px]">
                     {file.name}
                   </span>
-                  <span className="font-mono-code text-[11px] text-[var(--muted)]">
+                  <span className="font-mono-code text-[12px] text-[var(--muted)]">
                     SHA-256 {shortFingerprint(file.fingerprint)}
                     {file.sizeLabel ? ` · ${file.sizeLabel}` : ''}
                   </span>
@@ -214,7 +226,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
               <span className="block text-[15px] font-extrabold">
                 Advisor approval
               </span>
-              <span className="block text-[12px] text-[var(--muted)]">
+              <span className="block text-[13px] text-[var(--muted)]">
                 {campaign.advisorName}
               </span>
             </div>
@@ -224,7 +236,7 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           </div>
 
           <CalloutCard variant="midnight" icon="lock" className="mt-3">
-            Demo evidence is available to review and download during this session. Use sample files.
+            Evidence is available to review and download during this session.
           </CalloutCard>
 
           <h2 className="mt-5 text-[20px] font-extrabold tracking-[-0.02em]">
@@ -255,14 +267,22 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
             })}
           </div>
 
+          {unchanged && milestone.advisorSigned && voteProblem ? (
+            <p role="status" className="mt-4 text-[14px] leading-[1.45] text-[var(--muted)]">
+              {voteProblem}
+            </p>
+          ) : null}
+
           <StickyActionBar>
             <button
               type="button"
-              onClick={handleSubmit}
-              disabled={uploading || files.length === 0 || (!canOpenVote && files === milestone.evidenceFiles && votingDays === milestone.votingDays)}
+              onClick={() => void handleSubmit()}
+              disabled={saving || uploading || files.length === 0 || (!canOpenVote && unchanged && votingDays === milestone.votingDays)}
               className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {canOpenVote ? 'Open vote for backers' : 'Save evidence for advisor'}
+              {saving
+                ? canOpenVote ? 'Opening the vote…' : 'Uploading evidence…'
+                : canOpenVote ? 'Open vote for contributors' : 'Save evidence for advisor'}
             </button>
           </StickyActionBar>
         </aside>

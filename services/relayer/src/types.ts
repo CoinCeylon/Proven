@@ -22,6 +22,8 @@ export interface Votes {
   open(campaignId: string, milestoneId: string): Promise<VoteStatus>;
   /** Closes the open vote (organizer action) and returns the final status. */
   close(campaignId: string): Promise<VoteStatus>;
+  /** Deploys the campaign's vote contract, or returns the one already deployed. */
+  deploy?(campaignId: string): Promise<string>;
 }
 
 /** What the Cardano side needs to settle one milestone. */
@@ -56,6 +58,8 @@ export interface EscrowChain {
   openVoteProblem?(campaignId: string, milestoneNumber: number): Promise<string | null>;
   /** Where the escrow stands, in words. */
   status?(campaignId: string): Promise<string>;
+  /** True when the campaign has an open escrow on chain. */
+  hasEscrow?(campaignId: string): Promise<boolean>;
 
   // For the admin console (contracts/cardano escrowChain). The dry run has none of these.
   health?(): Promise<{ address: string; lovelace: bigint; collateral: boolean }>;
@@ -69,7 +73,10 @@ export interface EscrowChain {
     validUntil: number;
   }>;
   submitWithWitnesses?(unsignedTx: string, witnessSets: string[]): Promise<{ txHash: string }>;
-  verifyProof?(proof: WalletProof): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
+  /** `expectedAddress` (bech32): the signature must also come from that address's key. */
+  verifyProof?(proof: WalletProof, expectedAddress?: string): Promise<{ ok: true; keyHash: string } | { ok: false; reason: string }>;
+  /** Whether a backing's transaction paid this campaign's escrow from that wallet. Null: not on chain yet. */
+  checkContribution?(txHash: string, campaignId: string, backerAddress: string): Promise<{ ok: true; lovelace: bigint } | { ok: false; reason: string } | null>;
 }
 
 export interface DueRefund {
@@ -135,6 +142,14 @@ export interface PendingProof extends WalletProof {
   profileId: string;
 }
 
+/** An admin's signed sign-in, waiting for the relayer to open a session. */
+export interface PendingLogin extends WalletProof {
+  id: string;
+  profileId: string;
+  /** The wallet saved on the admin profile (bech32). */
+  expectedAddress: string;
+}
+
 export interface RegistryChange {
   id: string;
   kind: 'add' | 'remove';
@@ -159,6 +174,8 @@ export interface OpsData {
   recordStatus(status: RelayerStatus): Promise<void>;
   uncheckedProofs(): Promise<PendingProof[]>;
   recordProofCheck(profileId: string, challenge: string, valid: boolean, note: string | null): Promise<void>;
+  pendingLogins(): Promise<PendingLogin[]>;
+  recordLogin(id: string, valid: boolean, note: string | null): Promise<void>;
   recordRegistry(view: RegistryView): Promise<void>;
   openRegistryChanges(): Promise<RegistryChange[]>;
   setChangeTx(id: string, unsignedTx: string, validUntil: number): Promise<void>;
@@ -167,4 +184,10 @@ export interface OpsData {
   claimRequest(): Promise<OpsRequest | null>;
   finishRequest(id: string, ok: boolean, result: Record<string, unknown>): Promise<void>;
   recordDeadlineRefund(campaignId: string, milestoneNumber: number, cardanoTxHash: string): Promise<void>;
+  /** Campaigns the app put on Cardano that have no Midnight vote contract yet. */
+  campaignsWithoutVoteContract?(): Promise<string[]>;
+  recordVoteContract?(campaignId: string, address: string): Promise<void>;
+  /** Wallet backings whose payment the relayer has not checked on chain yet. */
+  checkingBackings?(): Promise<{ txHash: string; campaignId: string; walletAddress: string | null; createdAt: number }[]>;
+  recordBackingCheck?(txHash: string, ok: boolean, note: string): Promise<void>;
 }

@@ -17,7 +17,9 @@ import {
   type PipelineMilestone,
   type Stage,
 } from '@/lib/adminData';
+import { formatRs } from '@/lib/format';
 import { timeAgo } from '@/lib/remoteData';
+import { useAppState } from '@/state/useAppState';
 
 const STAGE_TONES: Record<Stage, Tone> = {
   'Awaiting approval': 'periwinkle',
@@ -41,6 +43,7 @@ export function AdminOverviewScreen() {
     >
       {admin.data ? (
         <>
+          <Platform data={admin.data} />
           <Health data={admin.data} now={now} />
           <Alerts data={admin.data} meKey={admin.meKey} now={now} />
           <Pipeline data={admin.data} admin={admin} now={now} />
@@ -53,10 +56,47 @@ export function AdminOverviewScreen() {
 function Tile({ label, value, tone, detail }: { label: string; value: string; tone?: string; detail: React.ReactNode }) {
   return (
     <div className="proven-surface rounded-[24px] p-4">
-      <div className="text-[13px] font-semibold text-[var(--muted)]">{label}</div>
+      <div className="text-[14px] font-semibold text-[var(--muted)]">{label}</div>
       <div className={`mt-1 text-[20px] font-extrabold tracking-[-0.02em] ${tone ?? 'text-[var(--text)]'}`}>{value}</div>
-      <div className="mt-0.5 text-[13px] text-[var(--muted)]">{detail}</div>
+      <div className="mt-0.5 text-[14px] text-[var(--muted)]">{detail}</div>
     </div>
+  );
+}
+
+/** Counts and money across the whole platform, from the public campaign data. */
+function Platform({ data }: { data: AdminSnapshot }) {
+  const { campaigns } = useAppState();
+  const live = campaigns.filter((c) => (c.approval ?? 'live') === 'live');
+  const waiting = campaigns.filter((c) => c.approval === 'pending').length;
+  const milestones = live.flatMap((c) => c.milestones);
+  const sum = (items: { amountLkr: number }[]) => items.reduce((total, m) => total + m.amountLkr, 0);
+
+  const raised = live.reduce((total, c) => total + c.raisedLkr, 0);
+  const distributed = sum(milestones.filter((m) => m.status === 'released'));
+  const refunded = sum(milestones.filter((m) => m.status === 'failed'));
+  const locked = Math.max(0, raised - distributed - refunded);
+  const contributions = live.reduce((total, c) => total + c.backersCount, 0);
+  const openVotes = milestones.filter((m) => m.status === 'voting').length;
+
+  const advisors = data.people.filter((p) => p.role === 'advisor').length;
+  const asking = data.advisorRequests.filter((r) => r.state === 'pending').length;
+
+  return (
+    <section className="mt-6" aria-labelledby="platform">
+      <h2 id="platform" className="sr-only">
+        Platform at a glance
+      </h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label="Projects" value={String(live.length)} detail={`${waiting} awaiting approval · ${campaigns.length - live.length - waiting} rejected`} />
+        <Tile label="Contributed" value={formatRs(raised)} tone="text-[var(--lime)]" detail={`${contributions} contribution${contributions === 1 ? '' : 's'} across live projects`} />
+        <Tile label="Locked in escrow" value={formatRs(locked)} tone="text-[var(--periwinkle)]" detail="Waiting for milestone votes" />
+        <Tile label="Distributed" value={formatRs(distributed)} tone="text-[var(--lime)]" detail={`${formatRs(refunded)} refunded`} />
+        <Tile label="Advisors" value={String(advisors)} detail={`${data.registry?.advisors.length ?? 0} in the registry · ${asking} request${asking === 1 ? '' : 's'} waiting`} />
+        <Tile label="Contributors" value={String(data.people.filter((p) => p.role === 'backer').length)} detail="People with a contributor account" />
+        <Tile label="Clubs" value={String(data.clubs.length)} detail={`${data.people.filter((p) => p.role === 'officer').length} treasurers`} />
+        <Tile label="Open votes" value={String(openVotes)} tone={openVotes > 0 ? 'text-[var(--amber)]' : undefined} detail="Milestones being voted on" />
+      </div>
+    </section>
   );
 }
 
@@ -109,7 +149,7 @@ function Health({ data, now }: { data: AdminSnapshot; now: number }) {
         />
       </div>
       {relayer?.lastError ? (
-        <p className="mt-3 break-words text-[13px] text-[var(--coral)]">Relayer reported: {relayer.lastError}</p>
+        <p className="mt-3 break-words text-[14px] text-[var(--coral)]">Relayer reported: {relayer.lastError}</p>
       ) : null}
     </section>
   );
@@ -135,15 +175,15 @@ function Alerts({ data, meKey, now }: { data: AdminSnapshot; meKey: string | nul
               <span aria-hidden="true" className={`mt-1.5 h-2 w-2 flex-none rounded-full ${ALERT_DOT[a.tone]}`} />
               <div className="min-w-0 flex-1">
                 <b className="block text-[15px] font-extrabold">{a.title}</b>
-                <span className="mt-0.5 block break-words text-[13px] text-[var(--muted)]">{a.detail}</span>
+                <span className="mt-0.5 block break-words text-[14px] text-[var(--muted)]">{a.detail}</span>
               </div>
               {a.href ? (
                 a.href.startsWith('#') ? (
-                  <a href={a.href} className="flex-none text-[13px] font-bold text-[var(--lime)] hover:underline">
+                  <a href={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
                     Show ›
                   </a>
                 ) : (
-                  <Link to={a.href} className="flex-none text-[13px] font-bold text-[var(--lime)] hover:underline">
+                  <Link to={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
                     Open ›
                   </Link>
                 )
@@ -180,7 +220,7 @@ function Pipeline({ data, admin, now }: { data: AdminSnapshot; admin: AdminConso
                     onClick={() => void admin.request('refund_missed_deadline', c.campaignId, null)}
                     className={buttonClass.danger}
                   >
-                    Refund backers (milestone {due.milestoneNumber} missed)
+                    Refund contributors (milestone {due.milestoneNumber} missed)
                   </button>
                 ) : null}
               </div>
@@ -219,7 +259,7 @@ function MilestoneRow({ m, data, admin, now }: { m: PipelineMilestone; data: Adm
           {voteOverdue(m, now) ? <StatusChip tone="amber">Past {m.votingDays} days</StatusChip> : null}
           {waiting ? <StatusChip tone="periwinkle">Waiting for relayer</StatusChip> : null}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-[var(--muted)]">
+        <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-[var(--muted)]">
           {m.midnightTxId ? (
             <span>
               Midnight <code className="font-mono-code">{m.midnightTxId.slice(0, 10)}…</code>
@@ -279,7 +319,7 @@ function MilestoneRow({ m, data, admin, now }: { m: PipelineMilestone; data: Adm
                   placeholder="Cardano tx hash"
                   value={txHash}
                   onChange={(e) => setTxHash(e.target.value)}
-                  className={`${fieldClass} mt-0 min-h-[38px] w-56 py-1 text-[13px]`}
+                  className={`${fieldClass} mt-0 min-h-[38px] w-56 py-1 text-[14px]`}
                 />
                 <button type="submit" disabled={off} className={buttonClass.primary}>
                   Record tx

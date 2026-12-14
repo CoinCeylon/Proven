@@ -92,6 +92,11 @@ function setup(opts: { changes?: RegistryChange[]; requests?: OpsRequest[]; chai
       { profileId: 'user-mal', challenge: 'c2', addressHex: '60' + ADVISOR, signature: 'forged', key: 'k' },
     ],
     recordProofCheck: async (profile, _challenge, valid, note) => void calls.push(`proof ${profile} ${valid ? 'valid' : `invalid: ${note}`}`),
+    pendingLogins: async () => [
+      { id: 'l1', profileId: 'user-admin', challenge: 'c', addressHex: '60' + ADVISOR, signature: 'good', key: 'k', expectedAddress: 'addr_test1admin' },
+      { id: 'l2', profileId: 'user-admin', challenge: 'c', addressHex: '60' + ADVISOR, signature: 'forged', key: 'k', expectedAddress: 'addr_test1admin' },
+    ],
+    recordLogin: async (id, valid, note) => void calls.push(`login ${id} ${valid ? 'valid' : `invalid: ${note}`}`),
     recordRegistry: async (view) => void calls.push(`mirror ${view.datum.advisors.length} advisor(s)`),
     openRegistryChanges: async () => opts.changes ?? [],
     setChangeTx: async (id) => void calls.push(`signing ${id}`),
@@ -129,6 +134,42 @@ describe('opsTick', () => {
     assert.ok(calls.includes('proof user-eve valid'));
     assert.ok(calls.includes('proof user-mal invalid: bad signature'));
     assert.ok(calls.includes('mirror 1 advisor(s)'));
+  });
+
+  it('deploys a vote contract only for a campaign whose escrow is on chain', async () => {
+    const { deps, calls } = setup({ chain: { hasEscrow: async (id) => id === 'on-chain' } });
+    deps.votes.deploy = async (id) => {
+      calls.push(`deploy ${id}`);
+      return `contract-${id}`;
+    };
+    deps.ops.campaignsWithoutVoteContract = async () => ['on-chain', 'still-pending'];
+    deps.ops.recordVoteContract = async (id, address) => void calls.push(`record ${id} ${address}`);
+    assert.deepEqual(await opsTick(deps), []);
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith('deploy') || c.startsWith('record')),
+      ['deploy on-chain', 'record on-chain contract-on-chain'],
+    );
+  });
+
+  it('confirms a paid backing, reverses a bad one, waits for a new one and gives up on an old one', async () => {
+    const { deps, calls } = setup({
+      chain: {
+        checkContribution: async (tx) =>
+          tx.startsWith('1') ? { ok: true, lovelace: 10_000_000n } : tx.startsWith('2') ? { ok: false, reason: 'wrong escrow' } : null,
+      },
+    });
+    deps.ops.checkingBackings = async () => [
+      { txHash: '1'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1a', createdAt: NOW },
+      { txHash: '2'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1b', createdAt: NOW },
+      { txHash: '3'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1c', createdAt: NOW - 60_000 },
+      { txHash: '4'.repeat(64), campaignId: 'c', walletAddress: 'addr_test1d', createdAt: NOW - 60 * 60_000 },
+    ];
+    deps.ops.recordBackingCheck = async (tx, ok, note) => void calls.push(`payment ${tx[0]} ${ok ? 'ok' : 'reversed'}: ${note}`);
+    assert.deepEqual(await opsTick(deps), []);
+    assert.deepEqual(
+      calls.filter((c) => c.startsWith('payment')),
+      ['payment 1 ok: 10 tADA in the escrow', 'payment 2 reversed: wrong escrow', 'payment 4 reversed: The transaction never reached Cardano Preprod.'],
+    );
   });
 
   it('builds a queued registry change for the admins to sign', async () => {

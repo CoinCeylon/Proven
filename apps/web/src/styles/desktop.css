@@ -93,6 +93,16 @@
     overflow-y: auto;
   }
 
+  /* The account sits at the top right of the page, so its menu opens downwards. */
+  .proven-topbar .proven-account-menu > button {
+    inline-size: auto;
+  }
+
+  .proven-topbar .proven-account-popover {
+    inset: calc(100% + 0.5rem) 0 auto auto;
+    max-block-size: calc(100dvh - 6rem);
+  }
+
   .proven-main {
     min-inline-size: 0;
     max-inline-size: none;

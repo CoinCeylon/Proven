@@ -5,8 +5,10 @@ import { AdvisorWalletCard } from '@/components/AdvisorWalletCard';
 import { AppShell } from '@/components/AppShell';
 import type { Campaign } from '@/data/types';
 import { useAdvisorRegistry } from '@/lib/adminData';
+import { advisedBy } from '@/lib/advisorQueue';
 import { formatRs } from '@/lib/format';
-import { remoteEnabled } from '@/lib/remoteData';
+import { cardanoEnabled } from '@/lib/cardano/config';
+import { remote, remoteEnabled } from '@/lib/remoteData';
 import { useAppState } from '@/state/useAppState';
 
 /** The advisor's tab: new campaigns to approve, then evidence to co-sign. */
@@ -15,8 +17,9 @@ export function ApprovalsScreen() {
   const registry = useAdvisorRegistry(currentUser?.id);
   // The escrow refuses a campaign whose advisor is not in the registry, so wait for it.
   const blocked = remoteEnabled && registry.registryKnown && !registry.inRegistry;
-  const pending = campaigns.filter((c) => c.approval === 'pending');
-  const reviewed = campaigns.filter((c) => c.approval === 'rejected');
+  const mine = advisedBy(campaigns, currentUser?.id);
+  const pending = mine.filter((c) => c.approval === 'pending');
+  const reviewed = mine.filter((c) => c.approval === 'rejected');
 
   return (
     <AppShell title="Approvals" showBottomNav>
@@ -76,14 +79,42 @@ export function ApprovalsScreen() {
 }
 
 function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; clubName: string; blocked: boolean }) {
-  const { reviewCampaign } = useAppState();
+  const { reviewCampaign, currentUser } = useAppState();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const noteId = `reject-note-${campaign.id}`;
+
+  // With Cardano on, approving co-signs the club's escrow transaction and sends it first.
+  const onChain = remoteEnabled && cardanoEnabled;
+  const draft = campaign.escrowDraft;
+  const [openedAt] = useState(() => Date.now());
+  const draftValid = Boolean(draft && draft.validUntil > openedAt);
+  const waitingForClub = onChain && !campaign.escrowTxHash && !draftValid;
+
+  async function approve() {
+    setError(null);
+    if (onChain && !campaign.escrowTxHash) {
+      if (!draft || !draftValid || !currentUser) return;
+      setBusy(true);
+      try {
+        const { coSignAndSubmit } = await import('@/lib/cardano/campaignEscrow');
+        const sent = await coSignAndSubmit(draft);
+        await remote.recordEscrow(campaign.id, currentUser.id, sent.txHash, sent.escrowAddress);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not put the campaign on Cardano.');
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    reviewCampaign(campaign.id, true, '');
+  }
 
   return (
     <li className="proven-surface rounded-[24px] p-5">
-      <div className="text-[13px] font-semibold text-[var(--muted)]">
+      <div className="text-[14px] font-semibold text-[var(--muted)]">
         {clubName} · {campaign.category}
       </div>
       <h3 className="mt-1 text-[18px] font-extrabold">
@@ -143,14 +174,14 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="submit"
-              className="min-h-[42px] cursor-pointer rounded-full bg-[var(--coral)] px-4 text-[13px] font-extrabold text-[var(--bg)]"
+              className="min-h-[42px] cursor-pointer rounded-full bg-[var(--coral)] px-4 text-[14px] font-extrabold text-[var(--bg)]"
             >
               Reject campaign
             </button>
             <button
               type="button"
               onClick={() => setRejecting(false)}
-              className="min-h-[42px] cursor-pointer rounded-full px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+              className="min-h-[42px] cursor-pointer rounded-full px-4 text-[14px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
             >
               Cancel
             </button>
@@ -158,22 +189,38 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
         </form>
       ) : (
         <div className="mt-4 flex flex-wrap gap-2">
+          {onChain ? (
+            <p className="w-full text-sm text-[var(--muted)]">
+              {campaign.escrowTxHash
+                ? 'The escrow is on Cardano.'
+                : waitingForClub
+                  ? draft
+                    ? 'The club’s signature on the escrow expired. The treasurer must sign it again.'
+                    : 'Waiting for the club treasurer to sign the escrow on the campaign page.'
+                  : 'The club signed the escrow. Approving co-signs it in your wallet and puts the campaign on Cardano.'}
+            </p>
+          ) : null}
           <button
             type="button"
-            disabled={blocked}
+            disabled={blocked || waitingForClub || busy}
             title={blocked ? 'Your wallet must be in the advisor registry first' : undefined}
-            onClick={() => reviewCampaign(campaign.id, true, '')}
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={() => void approve()}
+            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[14px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            Approve and publish
+            {busy ? 'Waiting for your wallet…' : 'Approve and publish'}
           </button>
           <button
             type="button"
             onClick={() => setRejecting(true)}
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-extrabold text-[var(--text)]"
+            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--surface-2)] px-4 text-[14px] font-extrabold text-[var(--text)]"
           >
             Reject…
           </button>
+          {error ? (
+            <p role="alert" className="w-full break-words text-sm font-semibold text-[var(--coral)]">
+              {error}
+            </p>
+          ) : null}
         </div>
       )}
     </li>

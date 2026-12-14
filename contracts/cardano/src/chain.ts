@@ -14,7 +14,8 @@ import { buildRefundTx, pickCollateral, type TxContext } from "./builders.ts";
 import type { Payout } from "./datum.ts";
 import { openVoteProblem } from "./datum.ts";
 import type { CampaignKeys } from "./keys.ts";
-import { campaignsDueForRefund, escrowStatus, explorerTxUrl, findCampaign, lovelaceOf } from "./query.ts";
+import { escrowAddress } from "./blueprint.ts";
+import { campaignsDueForRefund, escrowStatus, explorerTxUrl, findCampaign, lovelaceOf, toCampaignUtxo } from "./query.ts";
 import {
   addWitnesses,
   buildRegistryUpdateTx,
@@ -105,6 +106,25 @@ export interface RegistryChange {
   signers: string[];
 }
 
+export type ContributionCheck = { ok: true; lovelace: bigint } | { ok: false; reason: string };
+
+/**
+ * Checks a transaction's outputs for a payment into a campaign's escrow. The output must be at the
+ * escrow address, hold the campaign token (only the escrow can mint one), name the campaign, and list
+ * the backer's payment key among its backers.
+ */
+export function contributionCheck(outputs: UTxO[], campaignId: string, backerAddress: string): ContributionCheck {
+  const escrow = outputs
+    .filter((utxo) => utxo.output.address === escrowAddress())
+    .map((utxo) => toCampaignUtxo(utxo))
+    .find((campaign) => campaign?.datum.campaignId === campaignId);
+  if (!escrow) return { ok: false, reason: "The transaction does not pay into this campaign's escrow." };
+  const backerKey = keyHashOf(backerAddress);
+  const backer = backerKey && escrow.datum.backers.find((b) => keyHashOf(b.address) === backerKey);
+  if (!backer) return { ok: false, reason: "The escrow does not list this wallet as a backer." };
+  return { ok: true, lovelace: backer.lovelace };
+}
+
 export function escrowChain(options: EscrowChainOptions) {
   const { fetcher, submitter, evaluator, relayer, advisor } = options;
   const now = options.now ?? Date.now;
@@ -191,6 +211,22 @@ export function escrowChain(options: EscrowChainOptions) {
       }
       const { campaign, waitingOn } = status;
       return `Escrow for ${campaignId} is waiting on milestone ${waitingOn} with ${tada(campaign.lovelace)} locked (${explorerTxUrl(campaign.utxo.input.txHash)}).`;
+    },
+
+    /** True when the campaign has an open escrow on chain. */
+    async hasEscrow(campaignId: string): Promise<boolean> {
+      return (await escrowStatus(fetcher, campaignId, await trustedKeys())).open;
+    },
+
+    /** Whether `txHash` paid into this campaign's escrow from `backerAddress`'s wallet. Null: not on chain yet. */
+    async checkContribution(txHash: string, campaignId: string, backerAddress: string): Promise<ContributionCheck | null> {
+      let outputs: UTxO[];
+      try {
+        outputs = await fetcher.fetchUTxOs(txHash);
+      } catch {
+        return null;
+      }
+      return contributionCheck(outputs, campaignId, backerAddress);
     },
 
     /** Whether a settlement left pending reached the chain: the escrow closed or moved past the milestone. */

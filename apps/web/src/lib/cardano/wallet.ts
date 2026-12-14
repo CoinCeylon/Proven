@@ -14,12 +14,51 @@ export function activeWallet(): BrowserWallet | null {
   return active?.wallet ?? null;
 }
 
+/** Name of the wallet connected in this session, if any. */
+export function activeWalletName(): CardanoWalletName | null {
+  return active?.name ?? null;
+}
+
 export function isWalletConnected(name?: CardanoWalletName): boolean {
   return active !== null && (!name || active.name === name);
 }
 
 export function disconnectWallet(): void {
   active = null;
+}
+
+/**
+ * Sign-in check: the wallet signs a one-time message (CIP-30 signData) and the signature is
+ * checked against the wallet's address. No transaction is sent and there is no fee. It proves
+ * the person holds the wallet's key, not just that they know the address.
+ */
+export async function confirmWalletOwnership(
+  /** Builds the message to sign (with a session token); the default is a one-time nonce. */
+  prepare?: (address: string) => Promise<{ token: string; message: string }>,
+): Promise<{ token: string; message: string; signature: string; key: string }> {
+  if (!active) throw new Error('Connect your wallet first.');
+  const { wallet } = active;
+  try {
+    const address = await wallet.getChangeAddress();
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const { token, message } = prepare
+      ? await prepare(address)
+      : { token: '', message: `Proven sign-in. Address: ${address}. Nonce: ${nonce}. Issued: ${new Date().toISOString()}` };
+    let signed;
+    try {
+      signed = await wallet.signData(message, address);
+    } catch {
+      throw new Error('Sign-in was cancelled in your wallet.');
+    }
+    const { checkSignature } = await import('@meshsdk/core');
+    if (!(await checkSignature(message, signed, address))) {
+      throw new Error('The wallet signature did not match its address.');
+    }
+    return { token, message, signature: signed.signature, key: signed.key };
+  } catch (error) {
+    active = null;
+    throw error;
+  }
 }
 
 /** Connects a CIP-30 wallet (Lace or Eternl) and checks it is on Preprod. */

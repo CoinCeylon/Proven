@@ -16,6 +16,11 @@ function renderAt(initialEntry: string, nextPath?: string) {
   );
 }
 
+async function switchAccount(user: ReturnType<typeof userEvent.setup>, role: string) {
+  await user.click(screen.getByRole('button', { name: /account menu/i }));
+  await user.click(screen.getByRole('button', { name: role }));
+}
+
 describe('Proven Web Application', () => {
   it('Screen 1: renders Discover with search and category filtering', async () => {
     const user = userEvent.setup();
@@ -54,7 +59,7 @@ describe('Proven Web Application', () => {
       screen.getByRole('progressbar', { name: /funded 68 percent/i }),
     ).toHaveAttribute('value', '68');
     expect(screen.getByText('Venue booked')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back this project' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Contribute to this project' })).toHaveAttribute(
       'href',
       '/campaigns/compsoc-hackathon-2027/back',
     );
@@ -67,25 +72,25 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: '10,000' }));
     await user.click(screen.getByLabelText(/campus wallet/i));
     await user.click(
-      screen.getByRole('button', { name: /simulate backing Rs 10,000/i }),
+      screen.getByRole('button', { name: /simulate contribution Rs 10,000/i }),
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Demo backing recorded' }),
+      await screen.findByRole('heading', { name: 'Contribution recorded' }),
     ).toBeInTheDocument();
   });
 
-  it('Screen 4: reviews and records a demo vote', async () => {
+  it('Screen 4: reviews and records a vote', async () => {
     const user = userEvent.setup();
     renderAt('/campaigns/compsoc-hackathon-2027/milestones/m1/vote');
 
     expect(screen.getByText(/9f3a…7c21/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(screen.getByText('Approve 64%')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cast demo vote' }));
+    await user.click(screen.getByRole('button', { name: 'Cast vote' }));
 
     expect(
-      await screen.findByText('Demo vote recorded'),
+      await screen.findByText('Vote recorded'),
     ).toBeInTheDocument();
     expect(screen.getByText('Approve 66%')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Back to Updates' }));
@@ -125,8 +130,8 @@ describe('Proven Web Application', () => {
 
   it('Screen 7: saves evidence, gets advisor approval, and opens the matching ballot', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/compsoc-hackathon-2027/milestones/m2/submit');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/compsoc-hackathon-2027/milestones/m2/submit');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
     expect(screen.getByRole('heading', { name: 'Submit milestone' })).toBeInTheDocument();
     expect(screen.queryByText('venue_invoice.pdf')).not.toBeInTheDocument();
@@ -140,7 +145,7 @@ describe('Proven Web Application', () => {
 
     expect(screen.getByText('catering_receipt.pdf')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save evidence for advisor' }));
-    expect(screen.getByText('Evidence saved for advisor review.')).toBeInTheDocument();
+    expect(await screen.findByText(/Evidence uploaded and saved/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Staff Advisor' }));
@@ -152,22 +157,15 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Club Treasurer' }));
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
-    await user.click(screen.getByRole('button', { name: 'Open vote for backers' }));
-
-    expect(screen.getByRole('heading', { name: 'Milestone 2 vote' })).toBeInTheDocument();
-    expect(screen.getByText('Approve 0%')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Inspect files' }));
-    expect(screen.getByRole('button', { name: 'Download catering_receipt.pdf' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Updates' }));
-    expect(screen.getByRole('link', { name: 'Review ballot for Vote open: Milestone 2' })).toHaveAttribute(
-      'href', '/campaigns/compsoc-hackathon-2027/milestones/m2/vote',
-    );
+    // Milestone 1 is still being voted on, so milestone 2's vote must wait: votes run one at a time.
+    expect(screen.getByText(/Finish the earlier milestones first/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open vote for contributors' })).not.toBeInTheDocument();
   });
 
   it('Screen 8: renders Auditor access with semantic backer table and money trail', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/auditor');
-    await user.click(screen.getByRole('button', { name: /dilhani jayawardena/i }));
+    renderAt('/', '/auditor');
+    await switchAccount(user, 'Auditor');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     expect(
@@ -182,29 +180,17 @@ describe('Proven Web Application', () => {
       screen.getByRole('button', { name: /print or save pdf/i }),
     ).toBeInTheDocument();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Filter backers' }), 'no matching record');
+    await user.type(screen.getByRole('searchbox', { name: 'Filter contributors' }), 'no matching record');
     expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 5 ledger rows');
     expect(within(table).getByText('No ledger rows match this filter.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filter' }));
     expect(within(table).getByText('Alumni Assoc.')).toBeInTheDocument();
   });
 
-  it('Screen 9: chooses a sample account without requesting credentials', async () => {
-    const user = userEvent.setup();
-    renderAt('/signin');
-    expect(screen.getByRole('heading', { name: 'Choose a demo account' })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^password$/i)).not.toBeInTheDocument();
-    await user.click(within(screen.getByRole('main')).getByRole('button', { name: /kavindu perera/i }));
-    expect(await screen.findByRole('heading', { name: /welcome back, kavindu/i })).toBeInTheDocument();
-  });
-
   it('Screen 10: renders role-aware Dashboard and Advisor signature queue', async () => {
     const user = userEvent.setup();
-    renderAt('/signin');
-
-    await user.click(
-      screen.getByRole('button', { name: /dr\. roshan fernando/i }),
-    );
+    renderAt('/');
+    await switchAccount(user, 'Staff Advisor');
 
     expect(
       await screen.findByRole('heading', { name: /welcome back, dr\./i }),
@@ -214,14 +200,14 @@ describe('Proven Web Application', () => {
     ).toBeInTheDocument();
   });
 
-  it('Screen 11: renders Profile & Wallet with notification toggles', async () => {
+  it('Screen 11: renders Profile with notification toggles', async () => {
     const user = userEvent.setup();
     renderAt('/profile');
 
     expect(
       screen.getByRole('heading', { name: 'Kavindu Perera' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Demo wallet')).toBeInTheDocument();
+    expect(screen.getByText('Test wallet')).toBeInTheDocument();
 
     const notifSwitch = screen.getByRole('switch', {
       name: /milestone votes open/i,
@@ -233,8 +219,8 @@ describe('Proven Web Application', () => {
 
   it('Screen 12: lets Club Officer create a new campaign with milestone tranches', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/new');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/new');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     await user.type(
@@ -249,7 +235,7 @@ describe('Proven Web Application', () => {
       await screen.findByRole('heading', { name: 'Robotics Lab Expansion' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Waiting for advisor approval')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Back this project' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Contribute to this project' })).not.toBeInTheDocument();
 
     // The advisor approves it in the Approvals tab, and then it can be backed.
     await user.click(screen.getByRole('button', { name: /account menu/i }));
@@ -260,10 +246,10 @@ describe('Proven Web Application', () => {
     expect(screen.queryByRole('link', { name: 'Robotics Lab Expansion' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /account menu/i }));
-    await user.click(screen.getByRole('button', { name: 'Backer' }));
+    await user.click(screen.getByRole('button', { name: 'Contributor' }));
     await user.click(screen.getByRole('link', { name: 'Discover' }));
     await user.click(screen.getByRole('link', { name: /robotics lab expansion/i }));
-    expect(screen.getByRole('link', { name: 'Back this project' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contribute to this project' })).toBeInTheDocument();
   });
 
   it('hides a campaign waiting for its advisor from backers', () => {
@@ -273,8 +259,8 @@ describe('Proven Web Application', () => {
 
   it('lets the advisor reject a campaign only with a reason', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/approvals');
-    await user.click(screen.getByRole('button', { name: /roshan fernando/i }));
+    renderAt('/', '/approvals');
+    await switchAccount(user, 'Staff Advisor');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
     expect(screen.getByRole('heading', { name: 'Approvals' })).toBeInTheDocument();
 
@@ -290,8 +276,8 @@ describe('Proven Web Application', () => {
   });
   it('balances milestone shares and reconciles displayed payments to the funding goal', async () => {
     const user = userEvent.setup();
-    renderAt('/signin', '/campaigns/new');
-    await user.click(screen.getByRole('button', { name: /nethmi silva/i }));
+    renderAt('/', '/campaigns/new');
+    await switchAccount(user, 'Club Treasurer');
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
 
     await user.type(screen.getByLabelText('Project title'), 'Campus workshop');

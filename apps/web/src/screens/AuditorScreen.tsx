@@ -33,7 +33,7 @@ export function AuditorScreen() {
 
   function handleExportCsv() {
     const lines = [
-      'Backer,Amount (LKR)',
+      'Contributor,Amount (LKR)',
       ...audit.backers.map((b) => `"${b.label.replace(/"/g, '""')}",${b.amountLkr}`),
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -68,7 +68,7 @@ export function AuditorScreen() {
               <h1 className="text-4xl font-extrabold tracking-tight">
                 Auditor access
               </h1>
-              <span className="inline-flex h-7 items-center rounded-[14px] bg-[var(--surface-2)] px-3 text-[13px] font-bold text-[var(--muted)]">
+              <span className="inline-flex h-7 items-center rounded-[14px] bg-[var(--surface-2)] px-3 text-[14px] font-bold text-[var(--muted)]">
                 View only
               </span>
             </div>
@@ -80,7 +80,7 @@ export function AuditorScreen() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="no-print inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:border-[var(--border-hover)]"
+            className="no-print inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--text)] hover:border-[var(--border-hover)]"
           >
             Export full CSV
           </button>
@@ -99,14 +99,14 @@ export function AuditorScreen() {
               <div className="no-print flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] px-3 text-[var(--muted)] focus-within:ring-2 focus-within:ring-[var(--lime)]">
                 <SearchIcon width={16} height={16} />
                 <label htmlFor="audit-backer-search" className="visually-hidden">
-                  Filter backers
+                  Filter contributors
                 </label>
                 <input
                   id="audit-backer-search"
                   type="search"
                   value={backerQuery}
                   onChange={(e) => setBackerQuery(e.target.value)}
-                  placeholder="Filter backers"
+                  placeholder="Filter contributors"
                   className="w-full min-w-0 bg-transparent text-base text-[var(--text)] placeholder:text-[var(--muted)] focus:outline-none"
                 />
               </div>
@@ -124,12 +124,12 @@ export function AuditorScreen() {
             >
               <table className="w-full border-collapse text-left">
                 <caption id="backers-table-caption" className="visually-hidden">
-                  Sample backer amounts for {audit.campaignTitle}
+                  Sample contributor amounts for {audit.campaignTitle}
                 </caption>
                 <thead>
-                  <tr className="h-10 bg-[var(--surface-2)] text-[13px] font-bold text-[var(--muted)]">
+                  <tr className="h-10 bg-[var(--surface-2)] text-[14px] font-bold text-[var(--muted)]">
                     <th scope="col" className="px-[18px] font-bold">
-                      Backer
+                      Contributor
                     </th>
                     <th scope="col" className="px-[18px] text-right font-bold">
                       Amount
@@ -169,7 +169,7 @@ export function AuditorScreen() {
                             target="_blank"
                             rel="noreferrer"
                             aria-label={`View ${row.label} payment on Cardanoscan`}
-                            className="ml-2 text-[13px] font-bold text-[var(--lime)] hover:underline"
+                            className="ml-2 text-[14px] font-bold text-[var(--lime)] hover:underline"
                           >
                             tx
                           </a>

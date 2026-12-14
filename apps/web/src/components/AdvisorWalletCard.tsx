@@ -68,8 +68,8 @@ export function AdvisorWalletCard({ profileId }: { profileId: string }) {
             </h2>
             <p className="mt-1 max-w-xl text-[14px] text-[var(--muted)]">{status.loading ? 'Checking the advisor registry…' : text}</p>
             {key ? (
-              <p className="mt-1.5 text-[13px] text-[var(--muted)]">
-                Key <code className="font-mono-code text-[12px] text-[var(--text)]">{shortKey(key)}</code> ·{' '}
+              <p className="mt-1.5 text-[14px] text-[var(--muted)]">
+                Key <code className="font-mono-code text-[13px] text-[var(--text)]">{shortKey(key)}</code> ·{' '}
                 <Link to="/advisors" className="font-bold text-[var(--periwinkle)] hover:underline">
                   Advisor registry ›
                 </Link>
@@ -85,7 +85,7 @@ export function AdvisorWalletCard({ profileId }: { profileId: string }) {
             {busy ? 'Waiting for your wallet…' : key ? 'Link a different wallet' : 'Link Lace wallet'}
           </button>
           {error ? (
-            <span role="alert" className="text-[13px] font-semibold text-[var(--coral)]">
+            <span role="alert" className="text-[14px] font-semibold text-[var(--coral)]">
               {error}
             </span>
           ) : null}

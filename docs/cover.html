@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- README cover for dashboards / desktop web apps, 1600x900 → docs/cover.png. Self-contained (lives in the repo).
+     Browser window on the right; optional phone overlapping its corner for responsive apps (delete .ph if none). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proven cover</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #0b0c0c; --surface-2: #1c1f1d; --text: #e6e8e4; --muted: #a1a7a1; --accent: #b4d17a; --accent-ink: #0b0c0c; --accent-2: #6f63c9; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 900px; background: var(--bg); color: var(--text); font-family: "Hanken Grotesk", sans-serif; overflow: hidden; position: relative; }
+  .copy { position: absolute; left: 100px; top: 50%; transform: translateY(-50%); width: 540px; }
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand img, .brand svg { width: 54px; height: 54px; border-radius: 16px; }
+  .brand span { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; }
+  h1 { margin-top: 40px; font-size: 66px; line-height: 1.02; font-weight: 800; letter-spacing: -0.04em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  p.sub { margin-top: 26px; font-size: 25px; line-height: 1.38; font-weight: 500; color: var(--muted); }
+  .chips { margin-top: 36px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .chip { padding: 11px 20px; border-radius: 999px; font-size: 20px; font-weight: 700; background: var(--surface-2); }
+  .chip.y { background: var(--accent); color: var(--accent-ink); }
+  .chip.i { background: var(--accent-2); color: #fff; }
+  /* Browser window (same as browser.css, inlined) */
+  .bw { position: absolute; left: 690px; top: 150px; width: 840px; border-radius: 16px; overflow: hidden; background: #1c1c22; box-shadow: 0 0 0 1.5px #34343f, 0 50px 100px -30px rgba(0,0,0,.85); }
+  .bar { height: 40px; display: flex; align-items: center; padding: 0 14px; gap: 12px; background: #24242b; border-bottom: 1px solid #2f2f38; }
+  .dots { display: flex; gap: 7px; width: 60px; flex: none; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+  .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+  .url { flex: 1; max-width: 380px; margin: 0 auto; height: 26px; border-radius: 7px; background: #17171c; display: flex; align-items: center; justify-content: center; gap: 7px; font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 13px; font-weight: 500; color: #a9a9b6; }
+  .sp { width: 60px; flex: none; }
+  .bw img { display: block; width: 100%; }
+  /* Optional phone (same frame as phone.css, inlined) overlapping the browser's lower-left corner */
+  .ph { position: absolute; left: 650px; top: 300px; width: 300px; height: 700px; border-radius: 50px; padding: 9px; background: #0a0a0d; box-shadow: 0 0 0 2px #34343f, 0 40px 80px -30px rgba(0,0,0,.8); transform: scale(.78); transform-origin: top left; z-index: 2; }
+  .scr { position: relative; height: 100%; border-radius: 41px; overflow: hidden; background: var(--bg); }
+  .scr img { display: block; width: 100%; }
+  .scr:after { content: ""; position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 3px; background: #f2f2f5; }
+  .sb { position: relative; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 4px 26px 0 34px; font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 14px; font-weight: 600; color: #f2f2f5; }
+  .isl { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 88px; height: 25px; border-radius: 20px; background: #000; }
+  .ic { display: flex; align-items: center; gap: 5px; }
+  .bat { display: block; width: 23px; height: 11px; border: 1.3px solid rgba(242,242,245,.45); border-radius: 3.5px; padding: 1.2px; }
+  .bat b { display: block; height: 100%; width: 80%; background: #f2f2f5; border-radius: 1.5px; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand"><span style="display:flex;gap:5px;width:58px;align-items:center"><i style="display:block;height:18px;flex:1;border-radius:6px;background:#b4d17a"></i><i style="display:block;height:18px;flex:1;border-radius:6px;background:#e8b84a"></i><i style="display:block;height:18px;flex:1;border-radius:6px;background:#2a2e2b"></i></span><span>Proven</span></div>
+    <h1>Fund the progress,<br><em>not the promise.</em></h1>
+    <p class="sub">Crowdfunding for university clubs. Money waits in a Cardano escrow and is paid one milestone at a time, after backers vote yes in private on Midnight.</p>
+    <div class="chips"><span class="chip y">Cardano escrow</span><span class="chip i">Midnight private vote</span><span class="chip">Preprod testnet</span></div>
+  </div>
+  <div class="bw">
+    <div class="bar"><span class="dots"><i></i><i></i><i></i></span>
+      <span class="url"><svg width="11" height="13" viewBox="0 0 11 13"><rect x="0.5" y="5.5" width="10" height="7" rx="1.8" fill="currentColor"/><path d="M2.8 5.5V3.9a2.7 2.7 0 0 1 5.4 0v1.6" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>proven-mauve.vercel.app</span><span class="sp"></span></div>
+    <img src="screens/2-discover.png" alt="">
+  </div>
+  <div class="ph"><div class="scr"><div class="sb"><span>9:41</span><i class="isl"></i><span class="ic"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#f2f2f5"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#f2f2f5"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#f2f2f5"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#f2f2f5"/></svg><svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 2.2c2.2 0 4.2.9 5.7 2.3l1.1-1.1C12.5 1.6 10.1.6 7.5.6S2.5 1.6.7 3.4l1.1 1.1C3.3 3.1 5.3 2.2 7.5 2.2zm0 3.2c1.3 0 2.5.5 3.4 1.3l1.1-1.1C10.8 4.5 9.2 3.8 7.5 3.8S4.2 4.5 3 5.6l1.1 1.1c.9-.8 2.1-1.3 3.4-1.3zm0 3.2c-.5 0-1 .2-1.3.5l1.3 1.3 1.3-1.3c-.3-.3-.8-.5-1.3-.5z" fill="#f2f2f5"/></svg><b class="bat"><b></b></b></span></div><img src="screens/m-vote.png" alt=""></div></div>
+</body>
+</html>

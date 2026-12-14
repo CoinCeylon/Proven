@@ -4,10 +4,12 @@
 // The browser key can only read tables. Every change goes through a database function
 // (supabase/migrations), which checks its inputs.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { closesInLabel, DAY_MS } from './format';
 import type {
   AuditRecord,
   Campaign,
   Club,
+  EscrowDraft,
   EvidenceFile,
   Milestone,
   PastProject,
@@ -21,15 +23,91 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const remoteEnabled = Boolean(URL_ && KEY);
 
+// ---- Wallet session -------------------------------------------------------------------------------
+// The wallet-sign-in Edge Function opens a session after checking the wallet's signature. Its token
+// goes with every request as x-user-token, and the database checks it before acting for a user.
+const SESSION_KEY = 'proven.session';
+
+interface StoredUserSession {
+  token: string;
+  profileId: string;
+  expiresAt: number;
+}
+
+export function readUserSession(): StoredUserSession | null {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? 'null') as StoredUserSession | null;
+    return s && s.expiresAt > Date.now() ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearUserSession() {
+  window.localStorage.removeItem(SESSION_KEY);
+}
+
 let client: SupabaseClient | null = null;
 function db(): SupabaseClient {
   if (!URL_ || !KEY) throw new Error('Supabase is not configured');
-  client ??= createClient(URL_, KEY, { auth: { persistSession: false } });
+  client ??= createClient(URL_, KEY, {
+    auth: { persistSession: false },
+    global: {
+      // Read the token on every request, so signing in or out takes effect at once.
+      fetch: (input, init) => {
+        const token = readUserSession()?.token;
+        if (!token) return fetch(input, init);
+        const headers = new Headers(init?.headers);
+        headers.set('x-user-token', token);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
   return client;
 }
 
 /** The campaign the auditor screen shows. */
 export const AUDIT_CAMPAIGN_ID = 'compsoc-hackathon-2027';
+
+const EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/heic': 'heic',
+};
+
+/** The Storage file extension, from the type or else the name. */
+function evidenceExtension(f: EvidenceFile): string {
+  const byType = f.file?.type ? EXTENSIONS[f.file.type] : undefined;
+  const byName = f.name.toLowerCase().split('.').pop() ?? '';
+  return byType ?? (Object.values(EXTENSIONS).includes(byName) ? byName : f.kind === 'pdf' ? 'pdf' : 'jpg');
+}
+
+/** A stored evidence row, as save_evidence keeps it, shown with a link to the file. */
+function toEvidenceFile(f: EvidenceFile & { hash?: string }): EvidenceFile {
+  if (!f.path) return f;
+  const url = db().storage.from('evidence').getPublicUrl(f.path).data.publicUrl;
+  return { id: f.id, name: f.name, kind: f.kind, sizeLabel: f.sizeLabel, fingerprint: f.hash ?? f.fingerprint, path: f.path, url };
+}
+
+/** Profile columns anyone may read. Emails are not public (only admins get them, through admin_people). */
+const PROFILE_COLUMNS =
+  'id, name, initials, role, affiliation, club_id, wallet_provider, wallet_address, balance_ada, midnight_commitment_ready, nullifiers_used';
+
+/** The database records only that someone voted. Their choice stays in this browser, for their own view. */
+const voteKey = (userId: string, campaignId: string, milestoneId: string) =>
+  `proven.vote.${userId}.${campaignId}.${milestoneId}`;
+
+function savedChoice(userId: string, campaignId: string, milestoneId: string): VoteChoice | null {
+  try {
+    const v = window.localStorage.getItem(voteKey(userId, campaignId, milestoneId));
+    return v === 'approve' || v === 'reject' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 // ---- Row shapes (as stored) ----------------------------------------------
 
@@ -37,7 +115,7 @@ export interface ProfileRow {
   id: string;
   name: string;
   initials: string;
-  email: string;
+  email?: string;
   role: UserAccount['role'];
   affiliation: string;
   club_id: string | null;
@@ -72,6 +150,7 @@ export interface MilestoneRow {
   amount_lkr: number;
   status: Milestone['status'];
   deadline_label: string | null;
+  deadline_at?: string | null;
   evidence_fingerprint: string | null;
   evidence_files: EvidenceFile[];
   advisor_signed: boolean;
@@ -83,6 +162,7 @@ export interface MilestoneRow {
   not_voted_percent: number;
   threshold_percent: number;
   closes_in_label: string | null;
+  voting_opened_at?: string | null;
 }
 
 export interface CampaignRow {
@@ -105,7 +185,38 @@ export interface CampaignRow {
   approval?: Campaign['approval'];
   advisor_id?: string | null;
   review_note?: string | null;
+  funding_deadline?: string | null;
+  escrow_tx_hash?: string | null;
+  vote_contract?: string | null;
+  /** One-to-one embed: PostgREST returns an object, or null. */
+  escrow_drafts?: EscrowDraftRow | EscrowDraftRow[] | null;
   milestones: MilestoneRow[];
+}
+
+export interface EscrowDraftRow {
+  club_pkh: string;
+  advisor_pkh: string;
+  goal_lovelace: number | string;
+  token_name: string;
+  unsigned_tx: string;
+  club_witness: string;
+  valid_until: string;
+}
+
+const timeOf = (iso: string | null | undefined) => (iso ? Date.parse(iso) : undefined);
+
+function toEscrowDraft(embed: CampaignRow['escrow_drafts']): EscrowDraft | undefined {
+  const d = Array.isArray(embed) ? embed[0] : embed;
+  if (!d) return undefined;
+  return {
+    clubPkh: d.club_pkh,
+    advisorPkh: d.advisor_pkh,
+    goalLovelace: BigInt(d.goal_lovelace),
+    tokenName: d.token_name,
+    unsignedTx: d.unsigned_tx,
+    clubWitness: d.club_witness,
+    validUntil: Date.parse(d.valid_until),
+  };
 }
 
 export interface BackingRow {
@@ -116,12 +227,13 @@ export interface BackingRow {
   is_address: boolean;
   amount_lkr: number;
   tx_hash?: string | null;
+  chain_state?: 'none' | 'checking' | 'confirmed' | 'rejected';
 }
 
 export interface VoteRow {
   campaign_id: string;
   milestone_id: string;
-  choice: VoteChoice;
+  choice: VoteChoice | null;
   proof_id: string | null;
 }
 
@@ -149,7 +261,7 @@ export function toUser(r: ProfileRow): UserAccount {
     id: r.id,
     name: r.name,
     initials: r.initials,
-    email: r.email,
+    email: r.email ?? '',
     role: r.role,
     affiliation: r.affiliation,
     clubId: r.club_id ?? undefined,
@@ -201,6 +313,10 @@ export function toCampaign(r: CampaignRow, myBackings: BackingRow[], myVotes: Vo
     approval: r.approval ?? 'live',
     advisorId: r.advisor_id ?? undefined,
     reviewNote: r.review_note ?? undefined,
+    fundingDeadlineAt: timeOf(r.funding_deadline),
+    escrowTxHash: r.escrow_tx_hash ?? undefined,
+    escrowDraft: toEscrowDraft(r.escrow_drafts),
+    voteContract: r.vote_contract ?? undefined,
     milestones: [...r.milestones]
       .sort((a, b) => a.number - b.number)
       .map((m) => toMilestone(m, myVotes.find((v) => v.campaign_id === r.id && v.milestone_id === m.id))),
@@ -216,8 +332,9 @@ export function toMilestone(m: MilestoneRow, myVote?: VoteRow): Milestone {
     amountLkr: Number(m.amount_lkr),
     status: m.status,
     deadlineLabel: m.deadline_label ?? undefined,
+    deadlineAt: timeOf(m.deadline_at),
     evidenceFingerprint: m.evidence_fingerprint ?? undefined,
-    evidenceFiles: m.evidence_files ?? [],
+    evidenceFiles: (m.evidence_files ?? []).map(toEvidenceFile),
     advisorSigned: m.advisor_signed,
     advisorSignedAt: m.advisor_signed_at ?? undefined,
     votingDays: m.voting_days,
@@ -227,7 +344,10 @@ export function toMilestone(m: MilestoneRow, myVote?: VoteRow): Milestone {
           rejectPercent: m.reject_percent,
           notVotedPercent: m.not_voted_percent,
           thresholdPercent: m.threshold_percent,
-          closesInLabel: m.closes_in_label ?? `Closes in ${m.voting_days} days`,
+          closesInLabel:
+            m.status === 'voting' && m.voting_opened_at
+              ? closesInLabel(Date.parse(m.voting_opened_at) + m.voting_days * DAY_MS)
+              : (m.closes_in_label ?? `Closes in ${m.voting_days} days`),
           userVote: myVote?.choice ?? null,
           proofId: myVote?.proof_id ?? undefined,
         }
@@ -266,7 +386,7 @@ export function toAudit(c: CampaignRow, backers: BackingRow[]): AuditRecord {
     campaignId: c.id,
     campaignTitle: c.title,
     officeName: c.audit_office,
-    backers: backers.map((b) => ({
+    backers: backers.filter((b) => b.chain_state !== 'rejected').map((b) => ({
       id: b.id,
       label: b.label,
       isAddress: b.is_address,
@@ -299,23 +419,34 @@ async function rows<T>(q: PromiseLike<{ data: T[] | null; error: { message: stri
 export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
   const s = db();
   const uid = userId ?? '__nobody__';
-  const [users, me, clubs, campaigns, myBackings, auditBackings, myVotes, updates, states] = await Promise.all([
-    rows<ProfileRow>(s.from('profiles').select('*').eq('is_demo', true).order('sort')),
-    rows<ProfileRow>(s.from('profiles').select('*').eq('id', uid)),
+  const [users, me, clubs, campaigns, myBackings, myVotes, updates, states] = await Promise.all([
+    // Test accounts, plus every staff advisor: a wallet account given the advisor role must be choosable.
+    rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).or('is_demo.eq.true,role.eq.advisor').order('sort')),
+    rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).eq('id', uid)),
     rows<ClubRow>(s.from('clubs').select('*')),
-    rows<CampaignRow>(s.from('campaigns').select('*, milestones(*)').order('created_at', { ascending: false })),
-    rows<BackingRow>(s.from('backings').select('*').eq('user_id', uid)),
-    rows<BackingRow>(
-      s.from('backings').select('*').eq('campaign_id', AUDIT_CAMPAIGN_ID).order('sort').order('created_at'),
+    rows<CampaignRow>(
+      s.from('campaigns').select('*, milestones(*), escrow_drafts(*)').order('created_at', { ascending: false }),
     ),
-    rows<VoteRow>(s.from('votes').select('*').eq('user_id', uid)),
+    rows<BackingRow>(s.from('backings').select('*').eq('user_id', uid)),
+    // Refused without a live session (signed out, or the session expired): no votes to show, not a failed load.
+    rows<Omit<VoteRow, 'choice'>>(s.rpc('my_votes', { p_user: uid })).then(
+      (votes) => votes.map((v) => ({ ...v, choice: savedChoice(uid, v.campaign_id, v.milestone_id) })),
+      () => [],
+    ),
     rows<UpdateRow>(
       s.from('updates').select('*').or(`user_id.is.null,user_id.eq.${uid}`).order('created_at', { ascending: false }),
     ),
     rows<UpdateStateRow>(s.from('update_state').select('*').eq('user_id', uid)),
   ]);
 
-  const auditCampaign = campaigns.find((c) => c.id === AUDIT_CAMPAIGN_ID);
+  // The auditor follows the newest campaign that is really on Cardano; the seed campaign only until one is.
+  const auditCampaign =
+    campaigns.find((c) => c.escrow_tx_hash && c.approval === 'live') ?? campaigns.find((c) => c.id === AUDIT_CAMPAIGN_ID);
+  const auditBackings = auditCampaign
+    ? await rows<BackingRow>(
+        s.from('backings').select('*').eq('campaign_id', auditCampaign.id).order('sort').order('created_at'),
+      )
+    : [];
   const now = Date.now();
   return {
     users: users.map(toUser),
@@ -355,7 +486,42 @@ async function call(fn: string, args: Record<string, unknown>): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** SHA-256 hex of a string. */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A fresh session token and the sign-in message the wallet signs for it. */
+export async function newSignInMessage(address: string): Promise<{ token: string; message: string }> {
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const message = `Proven sign-in. Address: ${address}. Session: ${await sha256Hex(token)}. Issued: ${new Date().toISOString()}`;
+  return { token, message };
+}
+
 export const remote = {
+  /** Sends the signed sign-in message; the server checks it and opens a session. Returns the profile. */
+  walletSignIn: async (
+    signed: { token: string; message: string; signature: string; key: string },
+    provider: 'Lace' | 'Eternl',
+  ): Promise<UserAccount> => {
+    const { data, error } = await db().functions.invoke('wallet-sign-in', {
+      body: { message: signed.message, signature: signed.signature, key: signed.key, provider },
+    });
+    if (error) {
+      // The function's own message (bad signature, expired request) is in the response body.
+      const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new Error(detail?.error ?? 'Could not sign in. Try again.');
+    }
+    const { profile, expiresAt } = data as { profile: ProfileRow; expiresAt: number };
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify({ token: signed.token, profileId: profile.id, expiresAt }));
+    return toUser(profile);
+  },
+  /** Ends this browser's session on the server, then forgets it here. */
+  endSession: async () => {
+    if (readUserSession()) await db().rpc('end_user_session').then(() => undefined, () => undefined);
+    clearUserSession();
+  },
   backCampaign: (campaignId: string, userId: string, amountLkr: number, method: string, txHash?: string) =>
     call('back_campaign', {
       p_campaign: campaignId,
@@ -372,8 +538,13 @@ export const remote = {
     choice: VoteChoice,
     tally: { approvePercent: number; rejectPercent: number; notVotedPercent: number },
     proofId: string,
-  ) =>
-    call('cast_vote', {
+  ) => {
+    try {
+      window.localStorage.setItem(voteKey(userId, campaignId, milestoneId), choice);
+    } catch {
+      // Private mode: the choice just isn't remembered here.
+    }
+    return call('cast_vote', {
       p_campaign: campaignId,
       p_milestone: milestoneId,
       p_user: userId,
@@ -382,12 +553,40 @@ export const remote = {
       p_reject: tally.rejectPercent,
       p_not_voted: tally.notVotedPercent,
       p_proof: proofId,
-    }),
+    });
+  },
   setUpdateState: (updateId: string, userId: string, read: boolean, claimed: boolean) =>
     call('set_update_state', { p_update: updateId, p_user: userId, p_read: read, p_claimed: claimed }),
   markAllRead: (userId: string) => call('mark_all_updates_read', { p_user: userId }),
-  toggleAdvisor: (campaignId: string, milestoneId: string) =>
-    call('toggle_advisor_approval', { p_campaign: campaignId, p_milestone: milestoneId }),
+  /** The advisor co-signs (or withdraws from) the evidence set with this hash. */
+  cosignEvidence: (campaignId: string, milestoneId: string, advisorId: string, hash: string, signed: boolean) =>
+    call('cosign_evidence', { p_campaign: campaignId, p_milestone: milestoneId, p_advisor: advisorId, p_hash: hash, p_signed: signed }),
+  /**
+   * Uploads each file to Storage under its own hash, then saves the list as the milestone's evidence.
+   * Returns the evidence hash the database computed.
+   */
+  saveEvidence: async (campaignId: string, milestoneId: string, userId: string, files: EvidenceFile[]): Promise<string> => {
+    const stored = await Promise.all(
+      files.map(async (f) => {
+        const path = f.path ?? `${campaignId}/${milestoneId}/${f.fingerprint}.${evidenceExtension(f)}`;
+        if (!f.path) {
+          if (!f.file) throw new Error(`${f.name} is no longer on this device. Add it again.`);
+          const { error } = await db().storage.from('evidence').upload(path, f.file, { upsert: false, contentType: f.file.type || undefined });
+          // The same file (same hash) is already stored: nothing to do.
+          if (error && !/exists|duplicate/i.test(error.message)) throw new Error(`Could not upload ${f.name}: ${error.message}`);
+        }
+        return { id: f.id, name: f.name, hash: f.fingerprint, path, kind: f.kind, sizeLabel: f.sizeLabel };
+      }),
+    );
+    const { data, error } = await db().rpc('save_evidence', {
+      p_campaign: campaignId,
+      p_milestone: milestoneId,
+      p_user: userId,
+      p_files: stored,
+    });
+    if (error) throw new Error(error.message);
+    return data as string;
+  },
   submitMilestoneProof: (
     campaignId: string,
     milestoneId: string,
@@ -395,14 +594,17 @@ export const remote = {
     fingerprint: string,
     advisorSigned: boolean,
     votingDays: number,
+    userId: string,
   ) =>
     call('submit_milestone_proof', {
       p_campaign: campaignId,
       p_milestone: milestoneId,
-      p_files: files,
+      // The database opens the vote on its stored, co-signed files; this list is only for the record.
+      p_files: files.map((f) => ({ name: f.name, hash: f.fingerprint })),
       p_fingerprint: fingerprint,
       p_advisor_signed: advisorSigned,
       p_voting_days: votingDays,
+      p_user: userId,
     }),
   createCampaign: (p: Record<string, unknown>) => call('create_campaign', { p }),
   reviewCampaign: (campaignId: string, advisorId: string, approve: boolean, note: string) =>
@@ -415,4 +617,32 @@ export const remote = {
   },
   setWallet: (userId: string, provider: string, address: string) =>
     call('set_wallet', { p_user: userId, p_provider: provider, p_address: address }),
+  /** The profile that already uses this wallet address, if any. */
+  profileByWallet: async (address: string): Promise<UserAccount | null> => {
+    const found = await rows<ProfileRow>(
+      db().from('profiles').select(PROFILE_COLUMNS).eq('wallet_address', address).order('sort').order('created_at').limit(1),
+    );
+    return found[0] ? toUser(found[0]) : null;
+  },
+  /** The advisor's wallet key the relayer checked (wallet_proofs), or null. */
+  advisorKey: async (advisorId: string): Promise<string | null> => {
+    const found = await rows<{ proven_key_hash: string | null }>(
+      db().from('wallet_proofs').select('proven_key_hash').eq('profile_id', advisorId),
+    );
+    return found[0]?.proven_key_hash ?? null;
+  },
+  saveEscrowDraft: (campaignId: string, userId: string, d: EscrowDraft) =>
+    call('save_escrow_draft', {
+      p_campaign: campaignId,
+      p_user: userId,
+      p_club_pkh: d.clubPkh,
+      p_advisor_pkh: d.advisorPkh,
+      p_goal_lovelace: d.goalLovelace.toString(),
+      p_token: d.tokenName,
+      p_unsigned_tx: d.unsignedTx,
+      p_club_witness: d.clubWitness,
+      p_valid_until: new Date(d.validUntil).toISOString(),
+    }),
+  recordEscrow: (campaignId: string, advisorId: string, txHash: string, escrowAddress: string) =>
+    call('record_escrow', { p_campaign: campaignId, p_advisor: advisorId, p_tx_hash: txHash, p_escrow_address: escrowAddress }),
 };
