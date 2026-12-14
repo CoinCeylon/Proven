@@ -196,4 +196,4 @@ Illustrations: [Notionists](https://www.dicebear.com/styles/notionists/) by Zois
 
 ## Team
 
-Genesis Block, University of Moratuwa: Nimsara (Midnight, relayer, app data), Anjana (Cardano escrow, admin console), Trishan (web app).
+Genesis Block, University of Moratuwa: Nimsara, Anjana and Trishan.
