@@ -8,6 +8,8 @@ Crowdfunding for university clubs where backers' money waits in a Cardano escrow
 
 ![Proven](docs/cover.png)
 
+**Demo video (4 min):** https://drive.google.com/file/d/1UUyt_Z6KWPNv-oKOeS0-4qDIEzhZDIK2/view?usp=sharing
+
 **Live app:** https://proven-mauve.vercel.app. Sign in with a Lace or Eternl wallet on **Preprod** (no email, no password). It is a PWA: on a phone, add it to the home screen.
 
 **Proof it works:** a full campaign ran end to end on Preprod: created, backed by two wallets, milestone 1 voted through on Midnight and [released to the club](https://preprod.cardanoscan.io/transaction/933a513e0bdb84829552c1fb3d6205b68c19c0af66099d6d742b718a87fa8667), milestone 2 voted down and [refunded to the backers](https://preprod.cardanoscan.io/transaction/4cd73883990de88e84fe476b73d0aeda16c1c036dd6e6190f82fe6033e6fe19b). [All transactions below](#end-to-end-run-on-preprod).
@@ -160,7 +162,7 @@ The full Preprod lifecycle: `cd contracts/cardano && npm run e2e` (needs `contra
 
 - **Testnet only, not audited.**
 - **Midnight is a standalone network, not Midnight's public testnet.** It runs in Docker on our server with the vote service in front of it. Moving to the public testnet is a configuration change (`MIDNIGHT_NETWORK`).
-- **The relayer runs on a team laptop.** Settlement, payment checks and admin sign-in need it running.
+- **The relayer runs on one team server.** Settlement, payment checks and admin sign-in need it running; there is no fallback if that server is down.
 - **The payment check reads outputs only.** A wallet already listed as a backer could claim a later escrow transaction it did not pay for. Next: also check the transaction's inputs and redeemer.
 - **The relayer holds the advisor's key** so it can sign releases. Next: the advisor signs each release in their own wallet, as they already do for campaign creation.
 - **The vote service sees each voter's secret key** to build the proof. Votes are anonymous on-chain, but whoever runs the service could link them. Next: build the proof on the voter's device.
