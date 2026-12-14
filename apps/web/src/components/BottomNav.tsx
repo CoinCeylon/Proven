@@ -1,8 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
 import { advisedBy, advisorEvidenceQueue } from '@/lib/advisorQueue';
-import { useAdminConsole, adminAlerts } from '@/lib/adminData';
-import { BellIcon, CheckIcon, ChevronLeftIcon, DashboardIcon, DiscoverIcon, ShieldCheckIcon, UserIcon, VotesIcon } from './Icons';
+import { BellIcon, CheckIcon, ChevronLeftIcon, DashboardIcon, DiscoverIcon, UserIcon, VotesIcon } from './Icons';
 
 interface BottomNavProps {
   showOnMobile?: boolean;
@@ -64,9 +63,7 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         )}
       </NavLink>
 
-      {role === 'admin' ? (
-        <AdminTab className={itemClass} />
-      ) : isAdvisor ? (
+      {role === 'admin' ? null : isAdvisor ? (
         <NavLink to="/approvals" className={itemClass}>
           {({ isActive }) => (
             <>
@@ -127,35 +124,6 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         </NavLink>
       ) : null}
     </nav>
-  );
-}
-
-/** The admin's tab, with a count of alerts that need someone. */
-function AdminTab({ className }: { className: (state: { isActive: boolean }) => string }) {
-  const { data, me, meKey, now } = useAdminConsole();
-  const count = data && me ? adminAlerts(data, meKey, now).length : 0;
-  return (
-    <NavLink to="/admin" className={className}>
-      {({ isActive }) => (
-        <>
-          <span className="relative inline-flex">
-            <ShieldCheckIcon strokeWidth={isActive ? 2.4 : 2} className="md:h-[18px] md:w-[18px]" />
-            {count > 0 ? (
-              <i
-                aria-hidden="true"
-                className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--coral)] px-1 text-center text-[12px] font-extrabold not-italic leading-4 text-[var(--bg)]"
-              >
-                {count}
-              </i>
-            ) : null}
-          </span>
-          <span>
-            Admin
-            {count > 0 ? <span className="sr-only">, {count} alerts</span> : null}
-          </span>
-        </>
-      )}
-    </NavLink>
   );
 }
 

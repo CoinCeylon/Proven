@@ -134,7 +134,7 @@ export function UserMenu() {
                 onClick={() => setOpen(false)}
                 className="flex min-h-[40px] items-center rounded-[12px] px-3 text-[14px] font-bold text-[var(--lime)] hover:bg-[var(--hover-tint)]"
               >
-                Admin console ›
+                Admin panel ›
               </Link>
             ) : null}
             {currentUser.role === 'auditor' ? (

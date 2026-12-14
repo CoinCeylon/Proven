@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
 import { AdvisorRequestDialog } from '@/components/AdvisorRequestDialog';
+import { ClubRequestDialog } from '@/components/ClubRequestDialog';
 import { CopyButton } from '@/components/CopyButton';
 import { ThemeSwitch } from '@/components/ThemeSwitch';
 import {
@@ -11,7 +12,7 @@ import {
   LogOutIcon,
   WalletIcon,
 } from '@/components/Icons';
-import { useAdvisorRequest } from '@/lib/adminData';
+import { useAdvisorRequest, useClubRequest } from '@/lib/adminData';
 import { cardanoEnabled } from '@/lib/cardano/config';
 import { useAppState } from '@/state/useAppState';
 
@@ -28,7 +29,9 @@ export function ProfileScreen() {
   const [connecting, setConnecting] = useState<string | null>(null);
   const [walletError, setWalletError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
+  const [requestingClub, setRequestingClub] = useState(false);
   const { request: advisorRequest, refresh: refreshAdvisorRequest } = useAdvisorRequest(currentUser?.id);
+  const { request: clubRequest, refresh: refreshClubRequest } = useClubRequest(currentUser?.id);
 
   async function handleConnect(provider: 'Lace' | 'Eternl' | 'Campus Wallet') {
     setWalletError(null);
@@ -214,6 +217,39 @@ export function ProfileScreen() {
             </section>
           )}
 
+          {currentUser.role === 'admin' || currentUser.role === 'officer' ? null : (
+            <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6" aria-labelledby="club-card">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="club-card" className="text-[20px] font-extrabold tracking-[-0.02em]">
+                  Your club
+                </h2>
+                {clubRequest?.state === 'pending' ? (
+                  <span className="rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[12px] font-bold text-[var(--amber)]">Request sent</span>
+                ) : null}
+              </div>
+              {clubRequest?.state === 'pending' ? (
+                <p className="mt-2 text-[14px] text-[var(--muted)]">
+                  An admin is checking your request for {clubRequest.name}. You become its treasurer once it is approved.
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 text-[14px] text-[var(--muted)]">
+                    {clubRequest?.state === 'rejected'
+                      ? `Your last request was not approved${clubRequest.note ? `: ${clubRequest.note}` : ''}. You can send a new one.`
+                      : 'Run a club that is not on Proven yet? Send its details and an admin will add it. You become its treasurer and can start campaigns.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRequestingClub(true)}
+                    className="mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[var(--surface-2)] px-5 text-[14px] font-extrabold text-[var(--text)] hover:bg-[var(--surface-3)]"
+                  >
+                    Request a new club
+                  </button>
+                </>
+              )}
+            </section>
+          )}
+
           <CalloutCard
             variant="midnight"
             icon="shield"
@@ -303,6 +339,7 @@ export function ProfileScreen() {
           </button>
         </div>
       </div>
+      {requestingClub ? <ClubRequestDialog onClose={() => setRequestingClub(false)} onSent={refreshClubRequest} /> : null}
       {requesting ? <AdvisorRequestDialog onClose={() => setRequesting(false)} onSent={refreshAdvisorRequest} /> : null}
     </AppShell>
   );

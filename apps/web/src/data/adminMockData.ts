@@ -85,6 +85,7 @@ export function mockAdminSnapshot(now = Date.now()): AdminSnapshot {
       lastError: null,
     },
     advisorRequests: [],
+    clubRequests: [],
     actions: [
       {
         id: 2,
@@ -103,10 +104,11 @@ export function mockAdminSnapshot(now = Date.now()): AdminSnapshot {
         createdAt: minutesAgo(now, 60 * 24 * 3),
       },
     ],
-    pipeline: INITIAL_CAMPAIGNS.flatMap((c) =>
+    pipeline: INITIAL_CAMPAIGNS.flatMap((c, i) =>
       c.milestones.map((m) => ({
         campaignId: c.id,
         campaignTitle: c.title,
+        campaignCreatedAt: minutesAgo(now, 60 * 24 * (i + 3)),
         approval: c.approval ?? 'live',
         milestoneId: m.id,
         number: m.number,
