@@ -6,9 +6,17 @@ Crowdfunding for university clubs where backers' money waits in a Cardano escrow
 
 > Built by team Genesis Block (University of Moratuwa) for **UniHack 2026** by CoinCeylon. Runs on Cardano **Preprod** and a standalone **Midnight** network on our server. Testnet only.
 
-![Proven](docs/cover.png)
+## For judges
 
-**Demo video (4 min):** https://drive.google.com/file/d/1UUyt_Z6KWPNv-oKOeS0-4qDIEzhZDIK2/view?usp=sharing
+| | |
+|---|---|
+| 🎬 **Demo video (4 min)** | https://drive.google.com/file/d/1UUyt_Z6KWPNv-oKOeS0-4qDIEzhZDIK2/view?usp=sharing (backup copy in the repo: [`docs/demo-video.mp4`](docs/demo-video.mp4)) |
+| 🌐 **Live app** | https://proven-mauve.vercel.app |
+| 🔒 **Midnight vote service** | https://89-167-36-214.sslip.io/health (our server; also runs the relayer) |
+| 📄 **Adoption brief** | [`docs/adoption-brief.md`](docs/adoption-brief.md) |
+| ⛓️ **Preprod proof** | [release tx](https://preprod.cardanoscan.io/transaction/933a513e0bdb84829552c1fb3d6205b68c19c0af66099d6d742b718a87fa8667) · [refund tx](https://preprod.cardanoscan.io/transaction/4cd73883990de88e84fe476b73d0aeda16c1c036dd6e6190f82fe6033e6fe19b) · [all transactions](#end-to-end-run-on-preprod) |
+
+![Proven](docs/cover.png)
 
 **Live app:** https://proven-mauve.vercel.app. Sign in with a Lace or Eternl wallet on **Preprod** (no email, no password). It is a PWA: on a phone, add it to the home screen.
 
@@ -184,7 +192,7 @@ The full Preprod lifecycle: `cd contracts/cardano && npm run e2e` (needs `contra
 
 Apache 2.0. See [LICENSE](LICENSE).
 
-Illustrations: [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish (CC0 1.0), via DiceBear.
+Illustrations: [Notionists](https://www.dicebear.com/styles/notionists/) by Zoish (CC0 1.0), via DiceBear. Demo video music: "Inspired" by Kevin MacLeod (incompetech.com), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
 
 ## Team
 
