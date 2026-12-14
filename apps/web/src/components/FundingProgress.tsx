@@ -27,7 +27,7 @@ export function FundingProgress({
       />
       <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-sm text-[var(--muted)]">
         <span>{formatRs(campaign.goalLkr)} goal</span>
-        <span>{campaign.backersCount} {campaign.backersCount === 1 ? 'backer' : 'backers'}</span>
+        <span>{campaign.backersCount} {campaign.backersCount === 1 ? 'contributor' : 'contributors'}</span>
       </div>
     </div>
   );

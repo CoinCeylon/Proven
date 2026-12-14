@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
 import { advisorEvidenceQueue } from '@/lib/advisorQueue';
 import { useAdminConsole, adminAlerts } from '@/lib/adminData';
-import { BellIcon, CheckIcon, DashboardIcon, DiscoverIcon, ShieldCheckIcon, VotesIcon, WalletIcon } from './Icons';
+import { BellIcon, CheckIcon, ChevronLeftIcon, DashboardIcon, DiscoverIcon, ShieldCheckIcon, UserIcon, VotesIcon } from './Icons';
 
 interface BottomNavProps {
   showOnMobile?: boolean;
@@ -26,6 +26,8 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         ? 'bg-[var(--selected-tint)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_var(--selected-line)]'
         : 'font-semibold text-[var(--muted)] hover:text-[var(--text)]',
     ].join(' ');
+
+  if (pathname.startsWith('/admin')) return <AdminMenu itemClass={itemClass} showOnMobile={showOnMobile} />;
 
   return (
     <nav
@@ -103,32 +105,25 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
         </NavLink>
       )}
 
-      <NavLink to="/updates" className={itemClass}>
-        {({ isActive }) => (
-          <>
-            <span className="relative inline-flex">
-              <BellIcon
-                strokeWidth={isActive ? 2.4 : 2}
-                className="md:h-[18px] md:w-[18px]"
-              />
-              {unreadCount > 0 ? (
-                <i
-                  aria-hidden="true"
-                  className="absolute -right-0.5 top-0 h-2 w-2 rounded-full bg-[var(--lime)] ring-2 ring-[var(--surface-2)]"
+      {currentUser ? (
+        <NavLink to="/updates" className={itemClass}>
+          {({ isActive }) => (
+            <>
+              <span className="relative inline-flex">
+                <BellIcon
+                  strokeWidth={isActive ? 2.4 : 2}
+                  className="md:h-[18px] md:w-[18px]"
                 />
-              ) : null}
-            </span>
-            <span>Updates</span>
-          </>
-        )}
-      </NavLink>
-      {currentUser?.role === 'backer' ? (
-        <NavLink
-          to="/backed"
-          className={({ isActive }) => `hidden lg:flex ${isActive ? 'font-extrabold text-[var(--text)]' : 'text-[var(--muted)]'}`}
-        >
-          <WalletIcon width={18} height={18} />
-          <span>Backed projects</span>
+                {unreadCount > 0 ? (
+                  <i
+                    aria-hidden="true"
+                    className="absolute -right-0.5 top-0 h-2 w-2 rounded-full bg-[var(--lime)] ring-2 ring-[var(--surface-2)]"
+                  />
+                ) : null}
+              </span>
+              <span>Updates</span>
+            </>
+          )}
         </NavLink>
       ) : null}
     </nav>
@@ -137,8 +132,8 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
 
 /** The admin's tab, with a count of alerts that need someone. */
 function AdminTab({ className }: { className: (state: { isActive: boolean }) => string }) {
-  const { data, meKey, now } = useAdminConsole();
-  const count = data ? adminAlerts(data, meKey, now).length : 0;
+  const { data, me, meKey, now } = useAdminConsole();
+  const count = data && me ? adminAlerts(data, meKey, now).length : 0;
   return (
     <NavLink to="/admin" className={className}>
       {({ isActive }) => (
@@ -161,5 +156,51 @@ function AdminTab({ className }: { className: (state: { isActive: boolean }) => 
         </>
       )}
     </NavLink>
+  );
+}
+
+const ADMIN_MENU = [
+  { to: "/admin", label: "Overview", end: true, Icon: DashboardIcon },
+  { to: '/admin/advisors', label: 'Advisors', end: false, Icon: UserIcon },
+  { to: "/admin/activity", label: "Activity", end: false, Icon: BellIcon },
+];
+
+/** The menu on the admin pages, in place of the main one. */
+function AdminMenu({
+  itemClass,
+  showOnMobile,
+}: {
+  itemClass: (state: { isActive: boolean }) => string;
+  showOnMobile: boolean;
+}) {
+  return (
+    <nav
+      aria-label="Main"
+      className={[
+        "proven-main-nav no-print z-30 flex gap-1 rounded-[30px] bg-[var(--surface-2)] p-1.5 shadow-[inset_0_0_0_1px_var(--border-subtle)]",
+        showOnMobile
+          ? "max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(var(--safe-bottom)+10px)] max-md:h-[68px]"
+          : "max-md:hidden",
+        "md:static md:h-auto md:rounded-full md:bg-[var(--surface)] md:p-1",
+      ].join(" ")}
+    >
+      {ADMIN_MENU.map(({ to, label, end, Icon }) => (
+        <NavLink key={to} to={to} end={end} className={itemClass}>
+          {({ isActive }) => (
+            <>
+              <Icon
+                strokeWidth={isActive ? 2.4 : 2}
+                className="md:h-[18px] md:w-[18px]"
+              />
+              <span>{label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
+      <NavLink to="/dashboard" className={itemClass}>
+        <ChevronLeftIcon className="md:h-[18px] md:w-[18px]" />
+        <span>Exit admin</span>
+      </NavLink>
+    </nav>
   );
 }

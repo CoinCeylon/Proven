@@ -12,7 +12,7 @@ export function AdvisorEvidenceQueue() {
     <section>
       <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">Advisor signature queue</h2>
       <p className="mt-1 text-[14px] text-[var(--muted)]">
-        Co-sign verified receipts before backers vote on releasing funds.
+        Co-sign verified receipts before contributors vote on releasing funds.
       </p>
       {queue.length === 0 ? (
         <p className="proven-surface mt-3.5 rounded-[24px] p-5 text-sm text-[var(--muted)]">No evidence waiting for you.</p>

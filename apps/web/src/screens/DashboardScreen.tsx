@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { AdvisorEvidenceQueue } from '@/components/AdvisorEvidenceQueue';
 import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
-import { PlusIcon, WalletIcon } from '@/components/Icons';
+import { PlusIcon } from '@/components/Icons';
+import { ContributedProjects } from '@/components/ContributedProjects';
 import { MilestoneBar } from '@/components/MilestoneBar';
 import { advisorEvidenceQueue } from '@/lib/advisorQueue';
 import { formatRs } from '@/lib/format';
@@ -24,34 +25,10 @@ export function DashboardScreen() {
     currentUser,
     role,
     claimRefund,
-    openSignIn,
   } = useAppState();
 
-  if (!currentUser) {
-    return (
-      <AppShell title="Dashboard" showBottomNav>
-        <section className="proven-surface mx-auto mt-6 max-w-[540px] rounded-[28px] p-7 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--lime-tint)] text-[var(--lime)]">
-            <WalletIcon width={26} height={26} />
-          </div>
-          <h1 className="mt-4 text-[28px] font-extrabold tracking-[-0.03em]">
-            Sign in to open your dashboard
-          </h1>
-          <p className="mt-2 text-[15px] text-[var(--muted)]">
-            Track projects you backed, review ballots, submit milestone
-            receipts, or review advisor and auditor records.
-          </p>
-          <button
-            type="button"
-            onClick={openSignIn}
-            className="mt-6 inline-flex h-[54px] cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] px-8 text-[16px] font-extrabold text-[var(--lime-ink)]"
-          >
-            Sign in or connect wallet
-          </button>
-        </section>
-      </AppShell>
-    );
-  }
+  // The route wraps this screen in SignInRequired, so a signed-in user is always here.
+  if (!currentUser) return null;
 
   const backedCampaigns = campaigns.filter((c) => c.userBackedLkr > 0);
   const totalBackedLkr = backedCampaigns.reduce(
@@ -254,7 +231,7 @@ export function DashboardScreen() {
                 </h2>
                 {openVotes.length === 0 ? (
                   <p className="mt-2 text-[14px] text-[var(--muted)]">
-                    None of your backed projects have an open vote.
+                    None of the projects you contributed to have an open vote.
                   </p>
                 ) : (
                   <ul className="mt-3 flex flex-col gap-2.5">
@@ -282,53 +259,7 @@ export function DashboardScreen() {
                 )}
               </section>
 
-              <section>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
-                    Your backed projects
-                  </h2>
-                  <Link
-                    to="/backed"
-                    className="inline-flex min-h-11 items-center text-sm font-bold text-[var(--lime)] hover:underline"
-                  >
-                    View backed projects
-                  </Link>
-                </div>
-                <ul className="mt-3 flex flex-col gap-3">
-                  {backedCampaigns.map((campaign) => (
-                    <li key={campaign.id}>
-                      <article className="proven-surface proven-card-host rounded-[24px] p-5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-[18px] font-extrabold">
-                              <Link
-                                to={`/campaigns/${campaign.id}`}
-                                className="proven-card-link"
-                              >
-                                {campaign.title}
-                              </Link>
-                            </h3>
-                            <p className="mt-0.5 text-[14px] text-[var(--muted)]">
-                              {campaign.clubName} · Your deposit{' '}
-                              <b className="text-[var(--text)]">
-                                {formatRs(campaign.userBackedLkr)}
-                              </b>
-                            </p>
-                          </div>
-                          <span className="rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[13px] font-bold text-[var(--lime)]">
-                            Active
-                          </span>
-                        </div>
-                        <MilestoneBar
-                          milestones={campaign.milestones}
-                          ariaLabel={`Milestones for ${campaign.title}`}
-                          className="mt-3.5"
-                        />
-                      </article>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              <ContributedProjects campaigns={backedCampaigns} />
             </>
           ) : null}
 
@@ -365,7 +296,7 @@ export function DashboardScreen() {
                           <div className="mt-1 text-[14px] text-[var(--muted)]">
                             {formatRs(campaign.raisedLkr)} raised of{' '}
                             {formatRs(campaign.goalLkr)} · {campaign.backersCount}{' '}
-                            backers
+                            contributors
                           </div>
                         </div>
                         {nextMilestone ? (
@@ -397,7 +328,7 @@ export function DashboardScreen() {
                   className="proven-surface block rounded-[24px] p-5 hover:shadow-[inset_0_0_0_1px_var(--lime)]"
                 >
                   <b className="block text-[18px] font-extrabold">{pendingReviews} {pendingReviews === 1 ? 'campaign' : 'campaigns'} waiting for your approval</b>
-                  <span className="mt-1 block text-[14px] text-[var(--muted)]">Check the goal, milestones and deadlines in Approvals before backers can see them.</span>
+                  <span className="mt-1 block text-[14px] text-[var(--muted)]">Check the goal, milestones and deadlines in Approvals before contributors can see them.</span>
                 </Link>
               ) : null}
               <AdvisorEvidenceQueue />
@@ -424,7 +355,7 @@ export function DashboardScreen() {
                     University society ledger
                   </h2>
                   <p className="mt-1 text-[14px] text-[var(--muted)]">
-                    Encrypted backer totals and milestone payouts by society.
+                    Encrypted contributor totals and milestone payouts by society.
                   </p>
                 </div>
                 <Link
@@ -494,7 +425,7 @@ export function DashboardScreen() {
             icon="shield"
             title="Test activity"
           >
-            Backing, votes and refunds run on test networks, so no real money moves.
+            Contributions, votes and refunds run on test networks, so no real money moves.
           </CalloutCard>
         </aside>
       </div>

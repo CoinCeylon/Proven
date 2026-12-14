@@ -60,7 +60,7 @@ export function SignInDialog() {
               Sign in
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              Your wallet is your account. Connect it on the Cardano Preprod test network, then confirm with a signature. No transaction is sent and it costs nothing.
+              Your wallet is your account. Connect it on the Cardano Preprod test network, then confirm with a signature.
             </p>
           </div>
           <button

@@ -92,6 +92,11 @@ function setup(opts: { changes?: RegistryChange[]; requests?: OpsRequest[]; chai
       { profileId: 'user-mal', challenge: 'c2', addressHex: '60' + ADVISOR, signature: 'forged', key: 'k' },
     ],
     recordProofCheck: async (profile, _challenge, valid, note) => void calls.push(`proof ${profile} ${valid ? 'valid' : `invalid: ${note}`}`),
+    pendingLogins: async () => [
+      { id: 'l1', profileId: 'user-admin', challenge: 'c', addressHex: '60' + ADVISOR, signature: 'good', key: 'k', expectedAddress: 'addr_test1admin' },
+      { id: 'l2', profileId: 'user-admin', challenge: 'c', addressHex: '60' + ADVISOR, signature: 'forged', key: 'k', expectedAddress: 'addr_test1admin' },
+    ],
+    recordLogin: async (id, valid, note) => void calls.push(`login ${id} ${valid ? 'valid' : `invalid: ${note}`}`),
     recordRegistry: async (view) => void calls.push(`mirror ${view.datum.advisors.length} advisor(s)`),
     openRegistryChanges: async () => opts.changes ?? [],
     setChangeTx: async (id) => void calls.push(`signing ${id}`),

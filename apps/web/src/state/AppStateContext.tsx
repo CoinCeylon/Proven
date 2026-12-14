@@ -149,54 +149,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [users],
   );
 
-  const signInWithEmail = useCallback((email: string, nextRole: UserRole = 'backer') => {
-    const existing = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-    );
-    if (existing) {
-      setCurrentUser(existing);
-      return;
-    }
-
-    const handle = email.split('@')[0] || 'Member';
-    const displayName = handle
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part[0].toUpperCase() + part.slice(1))
-      .join(' ');
-    const initials = displayName
-      .split(' ')
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-
-    const newUser: UserAccount = {
-      id: `user-${Date.now()}`,
-      name: displayName || 'Campus Member',
-      initials: initials || 'CM',
-      email: email.trim(),
-      role: nextRole,
-      affiliation: 'University of Moratuwa · Campus Wallet',
-      clubId: nextRole === 'officer' ? 'compsoc' : undefined,
-      walletProvider: 'Campus Wallet',
-      walletAddress: 'addr_test1qcampus8wallet9proven3demo5k',
-      balanceAda: 500,
-      midnightCommitmentReady: true,
-      nullifiersUsed: 0,
-    };
-    setCurrentUser(newUser);
-
-    if (remoteEnabled) {
-      remote
-        .upsertProfile(newUser)
-        .then((savedId) => {
-          if (savedId !== newUser.id) setCurrentUser({ ...newUser, id: savedId });
-          else void refresh();
-        })
-        .catch((e) => console.error('[proven] could not save profile', e));
-    }
-  }, [users, refresh]);
-
   // The wallet is the account: a known address opens its profile, a new one becomes a backer.
   const signInWithWallet = useCallback(
     async (provider: 'Lace' | 'Eternl') => {
@@ -316,10 +268,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           id: `u-back-${Date.now()}`,
           kind: 'New',
           timeAgo: 'Just now',
-          title: `Backed Rs ${amountLkr.toLocaleString('en-US')}`,
+          title: `Contributed Rs ${amountLkr.toLocaleString('en-US')}`,
           subtitle: txHash
             ? 'Paid on Cardano Preprod from your Lace wallet'
-            : `Backed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
+            : `Contributed via ${method === 'lace' ? 'Lace wallet' : 'Campus wallet'}`,
           unread: true,
           href: `/campaigns/${campaignId}`,
         },
@@ -585,7 +537,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
       signInWithWallet,
       signInOpen,
       openSignIn,
@@ -615,7 +566,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       role,
       unreadCount,
       signInAsPersona,
-      signInWithEmail,
       signInWithWallet,
       signInOpen,
       openSignIn,

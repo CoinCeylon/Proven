@@ -12,6 +12,7 @@ import {
   useAdminConsole,
   type AdminConsole,
   type AdminSnapshot,
+  type AdvisorRequestView,
   type ChangeState,
   type PersonView,
 } from '@/lib/adminData';
@@ -19,7 +20,7 @@ import { shortKey } from '@/lib/cip30';
 import { timeAgo } from '@/lib/remoteData';
 
 const ROLE_NAMES: Record<UserRole, string> = {
-  backer: 'Backer',
+  backer: 'Contributor',
   officer: 'Club Treasurer',
   advisor: 'Staff Advisor',
   auditor: 'Auditor',
@@ -44,23 +45,115 @@ const CHANGE_LABELS: Record<ChangeState, string> = {
   cancelled: 'Cancelled',
 };
 
-export function AdminPeopleScreen() {
+export function AdminAdvisorsScreen() {
   const admin = useAdminConsole();
   return (
     <AdminPage
-      title="People and registry"
-      description="Give people their roles, and keep the advisor registry on Cardano in step with the staff who approve campaigns."
+      title="Advisors"
+      description="Check advisor requests, give people their roles, and keep the advisor registry on Cardano in step with the staff who approve campaigns."
       admin={admin}
     >
       {admin.data ? (
         <>
           <OwnWallet data={admin.data} admin={admin} />
+          <Requests data={admin.data} admin={admin} />
           <Advisors data={admin.data} admin={admin} />
           <Changes data={admin.data} admin={admin} />
           <People data={admin.data} admin={admin} />
         </>
       ) : null}
     </AdminPage>
+  );
+}
+
+function Requests({ data, admin }: { data: AdminSnapshot; admin: AdminConsole }) {
+  const pending = data.advisorRequests.filter((r) => r.state === 'pending');
+  const decided = data.advisorRequests.filter((r) => r.state !== 'pending').slice(0, 6);
+
+  return (
+    <section className="mt-8 scroll-mt-24" id="advisor-requests" aria-labelledby="requests-title">
+      <SectionTitle id="requests-title" aside={<span className="text-[13px] text-[var(--muted)]">{pending.length} waiting</span>}>
+        Advisor requests
+      </SectionTitle>
+      <p className="mt-1 text-[14px] text-[var(--muted)]">
+        People ask from their profile page. Approving gives them the advisor role; the registry step below puts their wallet on Cardano.
+      </p>
+      {pending.length === 0 ? (
+        <p className="proven-surface mt-3.5 rounded-[24px] p-5 text-sm text-[var(--muted)]">No requests are waiting.</p>
+      ) : (
+        <ul className="mt-3.5 flex flex-col gap-3">
+          {pending.map((r) => (
+            <RequestCard key={r.id} request={r} data={data} admin={admin} />
+          ))}
+        </ul>
+      )}
+      {decided.length > 0 ? (
+        <ul className="mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
+          {decided.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[14px]">
+              <span className="min-w-0">
+                <b>{r.name}</b> <span className="text-[var(--muted)]">{r.email}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <StatusChip tone={r.state === 'approved' ? 'lime' : 'coral'}>{r.state === 'approved' ? 'Approved' : 'Rejected'}</StatusChip>
+                <span className="text-[13px] text-[var(--muted)]">{r.decidedAt ? timeAgo(r.decidedAt) : ''}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+function RequestCard({ request: r, data, admin }: { request: AdvisorRequestView; data: AdminSnapshot; admin: AdminConsole }) {
+  const [club, setClub] = useState('');
+  const [note, setNote] = useState('');
+  const off = !admin.canAct || Boolean(admin.busy);
+
+  return (
+    <li className="proven-surface rounded-[24px] p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <b className="text-[17px] font-extrabold">{r.name}</b>
+          <div className="mt-0.5 break-words text-[14px] text-[var(--muted)]">
+            {r.email}
+            {r.affiliation ? ` · ${r.affiliation}` : ''}
+          </div>
+        </div>
+        <span className="text-[13px] text-[var(--muted)]">Asked {timeAgo(r.createdAt).toLowerCase()}</span>
+      </div>
+      <div className="mt-2 flex items-center gap-2 text-[13px] text-[var(--muted)]">
+        Wallet
+        <code className="font-mono-code truncate text-[12px] text-[var(--text)]">{r.walletAddress}</code>
+        <CopyButton value={r.walletAddress} label="Copy wallet address" />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className={labelClass}>
+          Club
+          <select value={club} onChange={(e) => setClub(e.target.value)} className={fieldClass}>
+            <option value="">No club</option>
+            {data.clubs.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={labelClass}>
+          Note (shown to them if rejected)
+          <input maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={fieldClass} />
+        </label>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" disabled={off} onClick={() => void admin.reviewAdvisorRequest(r, true, club || null, note)} className={buttonClass.primary}>
+          Approve as advisor
+        </button>
+        <button type="button" disabled={off} onClick={() => void admin.reviewAdvisorRequest(r, false, null, note)} className={buttonClass.danger}>
+          Reject
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -289,8 +382,7 @@ function People({ data, admin }: { data: AdminSnapshot; admin: AdminConsole }) {
           <PersonRow key={p.id} person={p} data={data} admin={admin} />
         ))}
       </ul>
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <AddPerson data={data} admin={admin} />
+      <div className="mt-6 max-w-2xl">
         <AddClub admin={admin} />
       </div>
     </section>
@@ -360,62 +452,6 @@ function PersonRow({ person, data, admin }: { person: PersonView; data: AdminSna
         </form>
       )}
     </li>
-  );
-}
-
-function AddPerson({ data, admin }: { data: AdminSnapshot; admin: AdminConsole }) {
-  const [form, setForm] = useState({ name: '', email: '', role: 'advisor' as UserRole, clubId: '', affiliation: '' });
-  const set = (field: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [field]: e.target.value });
-
-  return (
-    <form
-      className="proven-surface rounded-[24px] p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void admin.addPerson({ ...form, clubId: form.clubId || null });
-      }}
-    >
-      <h3 className="text-[18px] font-extrabold">Add a person</h3>
-      <p className="mt-1 text-[14px] text-[var(--muted)]">They appear in the account picker with this role.</p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className={labelClass}>
-          Name
-          <input required minLength={2} maxLength={80} value={form.name} onChange={set('name')} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Email
-          <input type="email" required value={form.email} onChange={set('email')} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Role
-          <select value={form.role} onChange={set('role')} className={fieldClass}>
-            {EDITABLE_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_NAMES[r]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={labelClass}>
-          Club
-          <select value={form.clubId} onChange={set('clubId')} className={fieldClass} required={form.role === 'officer'}>
-            <option value="">No club</option>
-            {data.clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`${labelClass} sm:col-span-2`}>
-          Affiliation
-          <input maxLength={120} placeholder="Senior Lecturer · Faculty of Engineering" value={form.affiliation} onChange={set('affiliation')} className={fieldClass} />
-        </label>
-      </div>
-      <button type="submit" disabled={!admin.canAct || Boolean(admin.busy)} className={`${buttonClass.primary} mt-4`}>
-        Add person
-      </button>
-    </form>
   );
 }
 

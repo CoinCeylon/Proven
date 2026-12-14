@@ -1,16 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { LockedPreview } from '@/components/LockedPreview';
+import { useAppState } from '@/state/useAppState';
 import type { AdminConsole } from '@/lib/adminData';
-import { buttonClass, fieldClass, labelClass } from './styles';
+import { buttonClass } from './styles';
 
-const SECTIONS = [
-  { to: '/admin', label: 'Overview', end: true },
-  { to: '/admin/people', label: 'People and registry', end: false },
-  { to: '/admin/activity', label: 'Activity', end: false },
-];
-
-/** Header, sub-navigation, sign-in and messages shared by the admin pages. */
+/** Header, admin gate and messages shared by the admin pages. The menu lives in the main navigation. */
 export function AdminPage({
   title,
   description,
@@ -26,30 +21,13 @@ export function AdminPage({
     <AppShell title={title} showBottomNav>
       <header className="border-b border-[var(--border-subtle)] pb-5">
         <h1 className="text-4xl font-extrabold tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-2xl text-[var(--muted)]">{description}</p>
-        <nav aria-label="Admin sections" className="mt-4 flex flex-wrap gap-1.5">
-          {SECTIONS.map((s) => (
-            <NavLink
-              key={s.to}
-              to={s.to}
-              end={s.end}
-              className={({ isActive }) =>
-                `inline-flex min-h-11 items-center rounded-lg px-3 text-[14px] transition-colors ${
-                  isActive
-                    ? 'bg-[var(--lime-tint)] font-bold text-[var(--lime)]'
-                    : 'font-semibold text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
-                }`
-              }
-            >
-              {s.label}
-            </NavLink>
-          ))}
-        </nav>
+        <p className="mt-2 text-[var(--muted)]">{description}</p>
       </header>
 
-      <AdminSignInCard admin={admin} />
+      {admin.me ? null : <AdminGate admin={admin} />}
+      {admin.me ? <AdminSignInCard admin={admin} /> : null}
 
-      {admin.notice ? (
+      {admin.me && admin.notice ? (
         <div
           role={admin.notice.tone === 'error' ? 'alert' : 'status'}
           className={`mt-4 flex items-start justify-between gap-3 rounded-[18px] px-4 py-3 text-[14px] font-semibold ${
@@ -63,77 +41,67 @@ export function AdminPage({
         </div>
       ) : null}
 
-      {admin.loadError ? (
+      {admin.me && admin.loadError ? (
         <p role="alert" className="proven-surface mt-4 rounded-[24px] p-5 text-sm text-[var(--coral)]">
           Could not load the admin data: {admin.loadError}
         </p>
       ) : null}
 
-      {admin.data ? children : admin.loading ? <p className="mt-6 text-sm text-[var(--muted)]">Loading…</p> : null}
+      {admin.me ? (admin.data ? children : admin.loading ? <p className="mt-6 text-sm text-[var(--muted)]">Loading…</p> : null) : null}
     </AppShell>
   );
 }
 
-function AdminSignInCard({ admin }: { admin: AdminConsole }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+/** Stands in for the admin pages until an admin signs in: blurred blocks with one button in the middle. */
+function AdminGate({ admin }: { admin: AdminConsole }) {
+  const { currentUser, openSignIn } = useAppState();
+  const notAdmin = Boolean(currentUser) && currentUser?.role !== 'admin';
+  const waiting = admin.busy === 'sign-in';
+  const title = notAdmin ? 'This account is not an admin' : 'Admin access';
+  const text = notAdmin
+    ? `You are signed in as ${currentUser?.name}. Only admin wallets can access the admin panel. Sign in with an admin wallet to continue.`
+    : currentUser
+      ? 'Sign a message with your admin wallet to access the admin panel.'
+      : 'Sign in with your admin wallet to access the admin panel.';
 
+  return (
+    <LockedPreview id="admin-gate-title" title={title} text={text}>
+      <button
+        type="button"
+        disabled={waiting}
+        onClick={() => (currentUser?.role === 'admin' ? void admin.unlock() : openSignIn())}
+        className={`${buttonClass.primary} mt-4 min-h-11 px-6`}
+      >
+        {waiting ? 'Waiting for the wallet and the relayer…' : 'Login as admin'}
+      </button>
+      {admin.notice?.tone === 'error' ? (
+        <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--coral)]">
+          {admin.notice.text}
+        </p>
+      ) : null}
+    </LockedPreview>
+  );
+}
+
+function AdminSignInCard({ admin }: { admin: AdminConsole }) {
   if (admin.mode === 'mock') {
     return (
       <p className="proven-surface mt-5 rounded-[20px] px-4 py-3 text-[14px] text-[var(--muted)]">
-        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, admins sign
-        in with their own account before they can change anything.
+        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, an admin
+        unlocks changes by signing with their wallet.
       </p>
-    );
-  }
-
-  if (admin.me) {
-    return (
-      <div className="proven-surface mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3">
-        <p className="text-[14px]">
-          Signed in as <b>{admin.me.name}</b>
-          {admin.signedInEmail ? <span className="text-[var(--muted)]"> · {admin.signedInEmail}</span> : null}
-        </p>
-        <button type="button" onClick={() => void admin.signOut()} className={buttonClass.secondary}>
-          Sign out
-        </button>
-      </div>
     );
   }
 
   return (
-    <form
-      className="proven-surface mt-5 rounded-[24px] p-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void admin.signIn(email, password);
-      }}
-    >
-      <h2 className="text-[18px] font-extrabold">Sign in to make changes</h2>
-      <p className="mt-1 text-[14px] text-[var(--muted)]">
-        Anyone on the team can look. Changes need an admin account, made with <code className="font-mono-code text-[14px]">supabase/add-admin.mjs</code>.
+    <div className="proven-surface mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3">
+      <p className="text-[14px]">
+        Changes unlocked for <b>{admin.me?.name}</b>
       </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <label className={labelClass}>
-          Email
-          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={fieldClass} />
-        </label>
-        <label className={labelClass}>
-          Password
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={fieldClass}
-          />
-        </label>
-        <button type="submit" disabled={admin.busy === 'sign-in'} className={`${buttonClass.primary} min-h-11`}>
-          {admin.busy === 'sign-in' ? 'Signing in…' : 'Sign in'}
-        </button>
-      </div>
-    </form>
+      <button type="button" onClick={() => void admin.lock()} className={buttonClass.secondary}>
+        Lock
+      </button>
+    </div>
   );
 }
 

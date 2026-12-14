@@ -141,7 +141,7 @@ export function CreateCampaignScreen() {
                 <input name="title" required pattern={'.*\\S.*'} placeholder="e.g. Robotics Lab Expansion" className={fieldClass} />
               </label>
               <label className={`${labelClass} sm:col-span-2`}>
-                Summary for backers
+                Summary for contributors
                 <textarea name="description" rows={3} placeholder="Describe the project and what the funding will make possible." className={fieldClass} />
               </label>
               <label className={labelClass}>
@@ -283,7 +283,7 @@ export function CreateCampaignScreen() {
             ))}
           </dl>
           <p className="mt-3 text-sm text-[var(--muted)]">
-            The advisor approves the campaign before backers can see it, and reviews evidence before a vote can open.
+            The advisor approves the campaign before contributors can see it, and reviews evidence before a vote can open.
           </p>
           <StickyActionBar>
             <button

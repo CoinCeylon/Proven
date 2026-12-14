@@ -40,7 +40,7 @@ Node 22.18 or newer runs the TypeScript directly. On older Node 22, add `--exper
 | `src/adapters.ts` | Real connections: vote service client, Supabase, `supabaseOps`, `dryRunChain` and `cardanoChain`. |
 | `contracts/cardano/src/chain.ts` | The Cardano side: finds the escrow, builds, signs and submits. |
 | `supabase/migrations/…_relayer_settlement.sql` | `begin_settlement` / `finish_settlement`, service key only. |
-| `supabase/migrations/…_admin_console.sql` | The admin console tables and the relayer's functions for them, service key only. |
+| `supabase/migrations/…_admin_console.sql`, `…_admin_wallet_login.sql` | The admin console tables, wallet sign-in sessions and the relayer's functions for them, service key only. |
 
 Milestones are matched by the app's id (`<campaign>-m<n>`) on Midnight and by number on Cardano
 (milestone `n` is escrow tranche `n - 1`).
@@ -90,6 +90,7 @@ others, and the heartbeat is always written, with the last error, so the console
 |---|---|
 | Heartbeat | Relayer wallet balance and collateral, the vote service `/health`, campaigns past a milestone deadline (`relayer_status`). |
 | Wallet checks | Checks each advisor's or admin's signed challenge (CIP-30 `signData`) and that the key matches the address. Only then is the key linked to the profile. |
+| Admin sign-ins | Checks the wallet signature an admin sends to unlock the console and that it comes from the wallet saved on the admin profile, then opens an 8-hour session. |
 | Registry mirror | Reads the registry UTxO from Cardano into `registry_state`, for display and for the approval guard. |
 | Registry changes | Builds the transaction for a proposed change, waits for the admins' Lace signatures, signs as fee payer and sends it, then marks it done once the registry shows it. Unsigned changes expire after 25 minutes. |
 | Admin requests | Re-check a pending settlement, refund a campaign past a milestone deadline, open a vote, close a vote and settle it. |

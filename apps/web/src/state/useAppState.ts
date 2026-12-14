@@ -57,7 +57,6 @@ export interface AppStateContextValue {
   role: UserRole;
   unreadCount: number;
   signInAsPersona: (userId: string) => void;
-  signInWithEmail: (email: string, role?: UserRole) => void;
   /** Connects Lace or Eternl and signs in as the profile for that wallet (a new backer if unknown). */
   signInWithWallet: (provider: 'Lace' | 'Eternl') => Promise<void>;
   /** The wallet picker. Every sign-in button opens it. */

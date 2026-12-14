@@ -84,6 +84,7 @@ export function mockAdminSnapshot(now = Date.now()): AdminSnapshot {
       dueForRefund: [],
       lastError: null,
     },
+    advisorRequests: [],
     actions: [
       {
         id: 2,

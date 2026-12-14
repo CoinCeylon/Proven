@@ -1,11 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { SignInRequired } from '@/components/SignInRequired';
 import { RouteMessage } from '@/components/RouteMessage';
 import { SignInDialog } from '@/components/SignInDialog';
 import type { UserRole } from '@/data/types';
 import { AdminActivityScreen } from '@/screens/admin/AdminActivityScreen';
 import { AdminOverviewScreen } from '@/screens/admin/AdminOverviewScreen';
-import { AdminPeopleScreen } from '@/screens/admin/AdminPeopleScreen';
+import { AdminAdvisorsScreen } from '@/screens/admin/AdminAdvisorsScreen';
 import { AdvisorsScreen } from '@/screens/AdvisorsScreen';
 import { ApprovalsScreen } from '@/screens/ApprovalsScreen';
 import { AuditorScreen } from '@/screens/AuditorScreen';
@@ -79,13 +80,23 @@ export function AppRoutes() {
     <SignInDialog />
     <Routes>
       <Route path="/" element={<HomeRoute />} />
-      {/* Admin pages sign in with their own Supabase account (AdminPage), not the app's user. */}
+      {/* Each admin page checks for an admin session itself (AdminPage). */}
       <Route path="/admin" element={<AdminOverviewScreen />} />
-      <Route path="/admin/people" element={<AdminPeopleScreen />} />
+      <Route path="/admin/advisors" element={<AdminAdvisorsScreen />} />
       <Route path="/admin/activity" element={<AdminActivityScreen />} />
+      {/* Everything else needs a signed-in wallet; signed out, the landing page asks for one. */}
       <Route element={<RequireSignIn />}>
-      <Route path="/backed" element={<DiscoverScreen backedOnly />} />
-      <Route path="/dashboard" element={<DashboardScreen />} />
+      <Route
+        path="/dashboard"
+        element={
+          <SignInRequired
+            title="Dashboard"
+            description="Track projects you contributed to, review ballots, submit milestone receipts, or review advisor and auditor records."
+          >
+            <DashboardScreen />
+          </SignInRequired>
+        }
+      />
       <Route path="/profile" element={<ProfileScreen />} />
       <Route
         path="/campaigns/new"
@@ -101,8 +112,22 @@ export function AppRoutes() {
         path="/campaigns/:id/milestones/:milestoneId/vote"
         element={<MilestoneVoteScreen />}
       />
-      <Route path="/votes" element={<VotesScreen />} />
-      <Route path="/updates" element={<UpdatesScreen />} />
+      <Route
+        path="/votes"
+        element={
+          <SignInRequired title="Votes" description="Review milestone evidence and decide whether a project should receive its next payment.">
+            <VotesScreen />
+          </SignInRequired>
+        }
+      />
+      <Route
+        path="/updates"
+        element={
+          <SignInRequired title="Updates" description="Votes, refunds and news about the projects you follow.">
+            <UpdatesScreen />
+          </SignInRequired>
+        }
+      />
       <Route path="/clubs/:clubId" element={<ClubRecordScreen />} />
       <Route
         path="/campaigns/:id/milestones/:milestoneId/submit"
@@ -124,9 +149,13 @@ export function AppRoutes() {
       <Route
         path="/auditor"
         element={
-          <RoleRoute roles={['auditor', 'advisor']}>
+          <SignInRequired
+            title="Auditor access"
+            description="Read-only money trail and contributor ledger, with a CSV download."
+            roles={['auditor', 'advisor']}
+          >
             <AuditorScreen />
-          </RoleRoute>
+          </SignInRequired>
         }
       />
       </Route>

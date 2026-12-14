@@ -18,6 +18,7 @@ const walletMock = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/cardano/wallet', () => walletMock);
 
+
 function renderAt(path = '/') {
   return render(
     <AppStateProvider>
