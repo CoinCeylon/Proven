@@ -38,8 +38,13 @@ export function DiscoverScreen() {
   const spotlightRef = useRef<HTMLElement>(null);
   const asideRef = useRef<HTMLElement>(null);
 
-  const spotlight = campaigns.find((campaign) => campaign.id === 'compsoc-hackathon-2027');
-  const spotlightMilestone = spotlight?.milestones.find((milestone) => milestone.status === 'voting' && milestone.voteSummary);
+  // Spotlight an open vote, preferring a campaign that is really on Cardano over the seed one.
+  const openVote = (campaign: (typeof campaigns)[number]) =>
+    campaign.milestones.find((milestone) => milestone.status === 'voting' && milestone.voteSummary);
+  const spotlight =
+    campaigns.find((campaign) => campaign.escrowTxHash && openVote(campaign)) ??
+    campaigns.find((campaign) => campaign.id === 'compsoc-hackathon-2027');
+  const spotlightMilestone = spotlight ? openVote(spotlight) : undefined;
   const backedCampaigns = currentUser?.role === 'backer'
     ? campaigns.filter((campaign) => campaign.userBackedLkr > 0)
     : [];

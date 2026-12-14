@@ -232,7 +232,8 @@ export function ProfileScreen() {
               Notification preferences
             </h2>
             <p className="mt-1 text-[14px] text-[var(--muted)]">
-              Set your notification preferences.
+              Choose which updates count on the Updates badge. Saved on this device; every update still appears in
+              Updates. Email and push alerts are not built yet.
             </p>
 
             <div className="mt-4 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
