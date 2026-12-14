@@ -157,16 +157,9 @@ describe('Proven Web Application', () => {
     await user.click(screen.getByRole('button', { name: /account menu/i }));
     await user.click(screen.getByRole('button', { name: 'Club Treasurer' }));
     await user.click(screen.getByRole('link', { name: 'Open test destination' }));
-    await user.click(screen.getByRole('button', { name: 'Open vote for contributors' }));
-
-    expect(screen.getByRole('heading', { name: 'Milestone 2 vote' })).toBeInTheDocument();
-    expect(screen.getByText('Approve 0%')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Inspect files' }));
-    expect(screen.getByRole('button', { name: 'Download catering_receipt.pdf' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Updates' }));
-    expect(screen.getByRole('link', { name: 'Review ballot for Vote open: Milestone 2' })).toHaveAttribute(
-      'href', '/campaigns/compsoc-hackathon-2027/milestones/m2/vote',
-    );
+    // Milestone 1 is still being voted on, so milestone 2's vote must wait: votes run one at a time.
+    expect(screen.getByText(/Finish the earlier milestones first/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open vote for contributors' })).not.toBeInTheDocument();
   });
 
   it('Screen 8: renders Auditor access with semantic backer table and money trail', async () => {
