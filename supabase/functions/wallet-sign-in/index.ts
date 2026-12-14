@@ -10,7 +10,8 @@ const MESSAGE = /^Proven sign-in\. Address: (addr_test1[0-9a-z]+)\. Session: ([0
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  // The app's session headers are allowed too, so a browser that still holds an old session can sign in.
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-user-token, x-admin-token',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 const reply = (status: number, body: unknown) =>

@@ -571,13 +571,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [clubs, currentUser?.clubId, sync, users],
   );
 
-  // A campaign that is not live is only shown to its club's officers and its advisor.
+  // A campaign that is not live is only shown to its club's officers, its advisor and the admins.
   const visibleCampaigns = useMemo(
     () =>
       campaigns.filter(
         (c) =>
           !c.approval ||
           c.approval === 'live' ||
+          role === 'admin' ||
           (role === 'officer' && c.clubId === (currentUser?.clubId ?? 'compsoc')) ||
           (role === 'advisor' && (!c.advisorId || c.advisorId === currentUser?.id)),
       ),

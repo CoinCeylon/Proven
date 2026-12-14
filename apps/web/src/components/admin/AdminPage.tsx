@@ -19,13 +19,21 @@ export function AdminPage({
 }) {
   return (
     <AppShell title={title} showBottomNav>
-      <header className="border-b border-[var(--border-subtle)] pb-5">
-        <h1 className="text-4xl font-extrabold tracking-tight">{title}</h1>
-        <p className="mt-2 text-[var(--muted)]">{description}</p>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-[var(--border-subtle)] pb-5">
+        <div className="min-w-0">
+          <h1 className="text-4xl font-extrabold tracking-tight">{title}</h1>
+          <p className="mt-2 text-[var(--muted)]">{description}</p>
+        </div>
+        {admin.me && admin.mode !== 'mock' ? <AdminSession admin={admin} /> : null}
       </header>
 
       {admin.me ? null : <AdminGate admin={admin} />}
-      {admin.me ? <AdminSignInCard admin={admin} /> : null}
+      {admin.me && admin.mode === 'mock' ? (
+        <p className="proven-surface mt-5 rounded-[20px] px-4 py-3 text-[14px] text-[var(--muted)]">
+          <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, an admin
+          signs in by signing a message with their wallet.
+        </p>
+      ) : null}
 
       {admin.me && admin.notice ? (
         <div
@@ -98,25 +106,13 @@ function AdminGate({ admin }: { admin: AdminConsole }) {
   );
 }
 
-function AdminSignInCard({ admin }: { admin: AdminConsole }) {
-  if (admin.mode === 'mock') {
-    return (
-      <p className="proven-surface mt-5 rounded-[20px] px-4 py-3 text-[14px] text-[var(--muted)]">
-        <b className="text-[var(--text)]">Preview data.</b> Changes stay in this browser tab. With Supabase set up, an admin
-        unlocks changes by signing with their wallet.
-      </p>
-    );
-  }
-
+/** Who holds the admin session. It lasts 8 hours. */
+function AdminSession({ admin }: { admin: AdminConsole }) {
   return (
-    <div className="proven-surface mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] px-4 py-3">
-      <p className="text-[14px]">
-        Changes unlocked for <b>{admin.me?.name}</b>
-      </p>
-      <button type="button" onClick={() => void admin.lock()} className={buttonClass.secondary}>
-        Lock
-      </button>
-    </div>
+    <span className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[var(--lime-tint)] px-3.5 text-[13px] font-bold text-[var(--lime)]">
+      <i aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--lime)]" />
+      Signed in as admin: {admin.me?.name}
+    </span>
   );
 }
 

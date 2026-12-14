@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAppState } from '@/state/useAppState';
+import { AdminAccessLink } from './AdminAccessLink';
 import { BottomNav } from './BottomNav';
 import { BellIcon, ProvenMark } from './Icons';
 import { AccountBadge, UserMenu } from './UserMenu';
@@ -99,7 +100,8 @@ export function AppShell({
         ].join(' ')}
       >
         {sidebar ? (
-          <div className="proven-topbar no-print mb-4 flex justify-end">
+          <div className="proven-topbar no-print mb-4 flex items-center justify-end gap-2">
+            <AdminAccessLink />
             <UserMenu />
           </div>
         ) : null}

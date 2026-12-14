@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminPage, SectionTitle } from '@/components/admin/AdminPage';
-import { StatusChip, type Tone } from '@/components/admin/StatusChip';
+import type { Tone } from '@/components/admin/StatusChip';
 import { buttonClass, fieldClass } from '@/components/admin/styles';
+import { ChevronLeftIcon, SearchIcon } from '@/components/Icons';
+import { MilestoneBar } from '@/components/MilestoneBar';
+import { StatusText } from '@/components/admin/ListTools';
+import { Pagination } from '@/components/Pagination';
 import {
   RELAYER_OFFLINE_AFTER_MS,
-  adminAlerts,
   explorerTx,
   isStuck,
   recentRecheck,
@@ -37,7 +40,7 @@ export function AdminOverviewScreen() {
 
   return (
     <AdminPage
-      title="Admin console"
+      title="Admin panel"
       description="The relayer, the advisor registry and every milestone on its way from vote to payout. Admins never move money, approve campaigns or see votes."
       admin={admin}
     >
@@ -45,7 +48,6 @@ export function AdminOverviewScreen() {
         <>
           <Platform data={admin.data} />
           <Health data={admin.data} now={now} />
-          <Alerts data={admin.data} meKey={admin.meKey} now={now} />
           <Pipeline data={admin.data} admin={admin} now={now} />
         </>
       ) : null}
@@ -53,7 +55,7 @@ export function AdminOverviewScreen() {
   );
 }
 
-function Tile({ label, value, tone, detail }: { label: string; value: string; tone?: string; detail: React.ReactNode }) {
+function Tile({ label, value, tone, detail }: { label: string; value: string; tone?: string; detail: ReactNode }) {
   return (
     <div className="proven-surface rounded-[24px] p-4">
       <div className="text-[14px] font-semibold text-[var(--muted)]">{label}</div>
@@ -93,7 +95,7 @@ function Platform({ data }: { data: AdminSnapshot }) {
         <Tile label="Distributed" value={formatRs(distributed)} tone="text-[var(--lime)]" detail={`${formatRs(refunded)} refunded`} />
         <Tile label="Advisors" value={String(advisors)} detail={`${data.registry?.advisors.length ?? 0} in the registry · ${asking} request${asking === 1 ? '' : 's'} waiting`} />
         <Tile label="Contributors" value={String(data.people.filter((p) => p.role === 'backer').length)} detail="People with a contributor account" />
-        <Tile label="Clubs" value={String(data.clubs.length)} detail={`${data.people.filter((p) => p.role === 'officer').length} treasurers`} />
+        <Tile label="Clubs" value={String(data.clubs.length)} detail={`${data.people.filter((p) => p.role === 'officer').length} treasurers · ${data.clubRequests.filter((r) => r.state === 'pending').length} request${data.clubRequests.filter((r) => r.state === 'pending').length === 1 ? '' : 's'} waiting`} />
         <Tile label="Open votes" value={String(openVotes)} tone={openVotes > 0 ? 'text-[var(--amber)]' : undefined} detail="Milestones being voted on" />
       </div>
     </section>
@@ -155,85 +157,346 @@ function Health({ data, now }: { data: AdminSnapshot; now: number }) {
   );
 }
 
-const ALERT_DOT: Record<string, string> = {
-  coral: 'bg-[var(--coral)]',
-  amber: 'bg-[var(--amber)]',
-  periwinkle: 'bg-[var(--periwinkle)]',
-};
+const PAGE_SIZE = 10;
+// The toolbar fields sit in a row with no label above them, so they drop the field's top margin.
+const toolbarField = fieldClass.replace('mt-1.5 ', '');
+const STAGES: Stage[] = ['Awaiting approval', 'Rejected', 'Locked', 'Voting', 'Settling', 'Released', 'Refunded'];
 
-function Alerts({ data, meKey, now }: { data: AdminSnapshot; meKey: string | null; now: number }) {
-  const alerts = adminAlerts(data, meKey, now);
+type SortKey = 'name' | 'updated';
+type SortDirection = 'asc' | 'desc';
+
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+interface CampaignRow {
+  id: string;
+  title: string;
+  /** Every milestone of the campaign. */
+  all: PipelineMilestone[];
+  /** The milestones that match the stage filter. */
+  milestones: PipelineMilestone[];
+  lastUpdate: string | null;
+}
+
+/** The latest recorded time for the campaign: made, a vote opened, a settlement started or finished. */
+function lastUpdateOf(milestones: PipelineMilestone[]): string | null {
+  let latest: string | null = null;
+  for (const m of milestones) {
+    for (const t of [m.campaignCreatedAt, m.votingOpenedAt, m.settlementStartedAt, m.settledAt]) {
+      if (t && (latest === null || Date.parse(t) > Date.parse(latest))) latest = t;
+    }
+  }
+  return latest;
+}
+
+/** Where the campaign stands, in a few words: what an admin would look at first. */
+function campaignStatus(all: PipelineMilestone[], missedMilestone: number | null): { tone: Tone; text: string } {
+  const approval = all[0].approval;
+  if (approval === 'pending') return { tone: 'periwinkle', text: 'Awaiting approval' };
+  if (approval === 'rejected') return { tone: 'neutral', text: 'Rejected' };
+  const at = (stage: Stage) => all.find((m) => stageOf(m) === stage);
+  const settling = at('Settling');
+  if (settling) return { tone: 'amber', text: `Settling M${settling.number}` };
+  const voting = at('Voting');
+  if (voting) return { tone: 'amber', text: `Voting on M${voting.number}` };
+  if (missedMilestone !== null) return { tone: 'coral', text: `M${missedMilestone} deadline missed` };
+  const refunded = at('Refunded');
+  if (refunded) return { tone: 'coral', text: `Refunded at M${refunded.number}` };
+  if (all.every((m) => m.status === 'released')) return { tone: 'lime', text: 'Completed' };
+  return { tone: 'neutral', text: 'In progress' };
+}
+
+function Pipeline({ data, admin, now }: { data: AdminSnapshot; admin: AdminConsole; now: number }) {
+  const [query, setQuery] = useState('');
+  const [stage, setStage] = useState<Stage | 'all'>('all');
+  const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: 'updated', direction: 'desc' });
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+
+  const rows = useMemo(() => {
+    const byCampaign = new Map<string, PipelineMilestone[]>();
+    for (const m of data.pipeline) byCampaign.set(m.campaignId, [...(byCampaign.get(m.campaignId) ?? []), m]);
+
+    const words = query.trim().toLowerCase();
+    const list: CampaignRow[] = [];
+    for (const [id, all] of byCampaign) {
+      const title = all[0].campaignTitle;
+      const milestones = stage === 'all' ? all : all.filter((m) => stageOf(m) === stage);
+      if (milestones.length === 0) continue;
+      const matches =
+        !words ||
+        title.toLowerCase().includes(words) ||
+        id.includes(words) ||
+        all.some((m) => m.title.toLowerCase().includes(words));
+      if (matches) list.push({ id, title, all, milestones, lastUpdate: lastUpdateOf(all) });
+    }
+
+    const time = (r: CampaignRow) => (r.lastUpdate ? Date.parse(r.lastUpdate) : 0);
+    const sign = sort.direction === 'asc' ? 1 : -1;
+    return list.sort((a, b) => sign * (sort.key === 'name' ? a.title.localeCompare(b.title) : time(a) - time(b)));
+  }, [data.pipeline, query, stage, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+
+  const sortBy = (key: SortKey) => {
+    // A new column starts the natural way round: names A to Z, dates newest first.
+    setSort((previous) =>
+      previous.key === key
+        ? { key, direction: previous.direction === 'asc' ? 'desc' : 'asc' }
+        : { key, direction: key === 'name' ? 'asc' : 'desc' },
+    );
+    setPage(1);
+  };
+  const toggle = (id: string) =>
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const clearFilters = () => {
+    setQuery('');
+    setStage('all');
+    setPage(1);
+  };
+
   return (
-    <section className="mt-8" aria-labelledby="alerts">
-      <SectionTitle id="alerts">Needs attention</SectionTitle>
-      {alerts.length === 0 ? (
-        <p className="proven-surface mt-3.5 rounded-[24px] p-5 text-sm text-[var(--muted)]">Nothing needs attention.</p>
-      ) : (
-        <ul className="mt-3.5 flex flex-col gap-2.5">
-          {alerts.map((a) => (
-            <li key={a.id} className="proven-surface flex items-start gap-3 rounded-[20px] p-4">
-              <span aria-hidden="true" className={`mt-1.5 h-2 w-2 flex-none rounded-full ${ALERT_DOT[a.tone]}`} />
-              <div className="min-w-0 flex-1">
-                <b className="block text-[15px] font-extrabold">{a.title}</b>
-                <span className="mt-0.5 block break-words text-[14px] text-[var(--muted)]">{a.detail}</span>
-              </div>
-              {a.href ? (
-                a.href.startsWith('#') ? (
-                  <a href={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
-                    Show ›
-                  </a>
-                ) : (
-                  <Link to={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
-                    Open ›
-                  </Link>
-                )
-              ) : null}
-            </li>
+    <section className="mt-8" aria-labelledby="pipeline">
+      <SectionTitle
+        id="pipeline"
+        aside={
+          <span className="text-[13px] font-semibold text-[var(--muted)]">
+            {rows.length} campaign{rows.length === 1 ? '' : 's'}
+          </span>
+        }
+      >
+        Campaigns and milestones
+      </SectionTitle>
+
+      <div className="mt-3.5 flex flex-col gap-3 sm:flex-row">
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon
+            width={18}
+            height={18}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]"
+          />
+          <input
+            type="search"
+            aria-label="Search campaign"
+            placeholder="Search campaign"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            className={`${toolbarField} pl-10`}
+          />
+        </div>
+        <select
+          aria-label="Filter by stage"
+          value={stage}
+          onChange={(e) => {
+            setStage(e.target.value as Stage | 'all');
+            setPage(1);
+          }}
+          className={`${toolbarField} sm:w-56`}
+        >
+          <option value="all">All stages</option>
+          {STAGES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
-        </ul>
-      )}
+        </select>
+      </div>
+
+      <div className="proven-surface mt-3.5 overflow-x-auto rounded-[24px]">
+        <table className="w-full min-w-[640px] border-collapse text-left">
+          <thead>
+            <tr className="text-[13px] text-[var(--muted)]">
+              <th scope="col" className="w-14 py-2.5 pl-3">
+                <span className="sr-only">Milestones</span>
+              </th>
+              <SortHeader label="Campaign" active={sort.key === 'name'} direction={sort.direction} onSort={() => sortBy('name')} />
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                Status
+              </th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                Milestones
+              </th>
+              <SortHeader
+                label="Last update"
+                active={sort.key === 'updated'}
+                direction={sort.direction}
+                onSort={() => sortBy('updated')}
+              />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 ? (
+              <tr className="border-t border-[var(--border-subtle)]">
+                <td colSpan={5} className="px-4 py-8 text-center text-[14px] text-[var(--muted)]">
+                  No campaigns match.{' '}
+                  <button type="button" onClick={clearFilters} className="cursor-pointer font-bold text-[var(--lime)] hover:underline">
+                    Clear search and filter
+                  </button>
+                </td>
+              </tr>
+            ) : (
+              shown.map((row) => (
+                <CampaignRows
+                  key={row.id}
+                  row={row}
+                  data={data}
+                  admin={admin}
+                  now={now}
+                  open={expanded.has(row.id)}
+                  onToggle={() => toggle(row.id)}
+                />
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Pagination page={current} pageCount={pageCount} onChange={setPage} label="Campaign pages" />
     </section>
   );
 }
 
-function Pipeline({ data, admin, now }: { data: AdminSnapshot; admin: AdminConsole; now: number }) {
-  const campaigns = [...new Map(data.pipeline.map((m) => [m.campaignId, m])).values()];
+function SortHeader({
+  label,
+  active,
+  direction,
+  onSort,
+}: {
+  label: string;
+  active: boolean;
+  direction: SortDirection;
+  onSort: () => void;
+}) {
+  const ascending = active && direction === 'asc';
   return (
-    <section className="mt-8" aria-labelledby="pipeline">
-      <SectionTitle id="pipeline">Campaigns and milestones</SectionTitle>
-      <ul className="mt-3.5 flex flex-col gap-3">
-        {campaigns.map((c) => {
-          const milestones = data.pipeline.filter((m) => m.campaignId === c.campaignId);
-          const due = data.relayer?.dueForRefund.find((d) => d.campaignId === c.campaignId);
-          return (
-            <li key={c.campaignId} id={`pipeline-${c.campaignId}`} className="proven-surface scroll-mt-24 rounded-[24px] p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="text-[18px] font-extrabold">
-                  <Link to={`/campaigns/${c.campaignId}`} className="hover:underline">
-                    {c.campaignTitle}
-                  </Link>
-                </h3>
-                {due ? (
-                  <button
-                    type="button"
-                    disabled={!admin.canAct || Boolean(admin.busy)}
-                    onClick={() => void admin.request('refund_missed_deadline', c.campaignId, null)}
-                    className={buttonClass.danger}
-                  >
-                    Refund contributors (milestone {due.milestoneNumber} missed)
-                  </button>
-                ) : null}
+    <th scope="col" aria-sort={active ? (ascending ? 'ascending' : 'descending') : 'none'} className="px-3 py-2.5 font-semibold">
+      <button
+        type="button"
+        onClick={onSort}
+        className={`inline-flex min-h-8 cursor-pointer items-center gap-1 hover:text-[var(--text)] ${active ? 'text-[var(--text)]' : ''}`}
+      >
+        {label}
+        <ChevronLeftIcon
+          width={14}
+          height={14}
+          className={`transition-transform ${ascending ? 'rotate-90' : '-rotate-90'} ${active ? '' : 'opacity-35'}`}
+        />
+      </button>
+    </th>
+  );
+}
+
+/** A campaign's row, and under it a row with its milestones that opens from the arrow. */
+function CampaignRows({
+  row,
+  data,
+  admin,
+  now,
+  open,
+  onToggle,
+}: {
+  row: CampaignRow;
+  data: AdminSnapshot;
+  admin: AdminConsole;
+  now: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const due = data.relayer?.dueForRefund.find((d) => d.campaignId === row.id);
+  const status = campaignStatus(row.all, due?.milestoneNumber ?? null);
+  const released = row.all.filter((m) => m.status === 'released').length;
+  const panelId = `pipeline-${row.id}-milestones`;
+
+  return (
+    <>
+      <tr id={`pipeline-${row.id}`} className="scroll-mt-24 border-t border-[var(--border-subtle)] hover:bg-[var(--surface-hover)]">
+        <td className="py-2 pl-3 align-middle">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={`${open ? 'Hide' : 'Show'} milestones for ${row.title}`}
+            onClick={onToggle}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+          >
+            <ChevronLeftIcon width={18} height={18} className={`motion-safe:transition-transform ${open ? '-rotate-90' : 'rotate-180'}`} />
+          </button>
+        </td>
+        <td className="max-w-[320px] px-3 py-3 align-middle">
+          <Link to={`/campaigns/${row.id}`} className="block truncate text-[15px] font-bold hover:underline" title={row.title}>
+            {row.title}
+          </Link>
+          <span className="block truncate font-mono-code text-[12px] text-[var(--muted)]">{row.id}</span>
+        </td>
+        <td className="px-3 py-3 align-middle text-[14px]">
+          <StatusText tone={status.tone}>{status.text}</StatusText>
+        </td>
+        <td className="px-3 py-3 align-middle">
+          <div className="w-32">
+            <MilestoneBar
+              milestones={row.all.map((m) => ({ id: m.milestoneId, sharePercent: 1, status: m.status }))}
+              ariaLabel={`${released} of ${row.all.length} milestones released`}
+              className="h-[6px]"
+            />
+            <span className="mt-1.5 block text-[13px] text-[var(--muted)]">
+              {released} of {row.all.length} released
+            </span>
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-3 py-3 align-middle">
+          {row.lastUpdate ? (
+            <>
+              <time dateTime={row.lastUpdate} className="block text-[14px]">
+                {dateFormatter.format(new Date(row.lastUpdate))}
+              </time>
+              <span className="block text-[13px] text-[var(--muted)]">{timeAgo(row.lastUpdate, now)}</span>
+            </>
+          ) : (
+            <span className="text-[14px] text-[var(--muted)]">Not recorded</span>
+          )}
+        </td>
+      </tr>
+      <tr hidden={!open}>
+        <td colSpan={5} className="px-3 pb-4">
+          <div id={panelId} className="rounded-[18px] bg-[var(--surface-2)] px-4">
+            {due ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] py-3 text-[14px]">
+                <span className="text-[var(--coral)]">
+                  Milestone {due.milestoneNumber} missed its deadline. {due.backerCount} contributor
+                  {due.backerCount === 1 ? '' : 's'} can be refunded.
+                </span>
+                <button
+                  type="button"
+                  disabled={!admin.canAct || Boolean(admin.busy)}
+                  onClick={() => void admin.request('refund_missed_deadline', row.id, null)}
+                  className={buttonClass.danger}
+                >
+                  Refund contributors
+                </button>
               </div>
-              <ul className="mt-3 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
-                {milestones.map((m) => (
-                  <MilestoneRow key={m.milestoneId} m={m} data={data} admin={admin} now={now} />
-                ))}
-              </ul>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+            ) : null}
+            {row.milestones.length < row.all.length ? (
+              <p className="border-b border-[var(--border-subtle)] py-2.5 text-[13px] text-[var(--muted)]">
+                Showing {row.milestones.length} of {row.all.length} milestones, filtered by stage.
+              </p>
+            ) : null}
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {row.milestones.map((m) => (
+                <MilestoneRow key={m.milestoneId} m={m} data={data} admin={admin} now={now} />
+              ))}
+            </ul>
+          </div>
+        </td>
+      </tr>
+    </>
   );
 }
 
@@ -248,18 +511,21 @@ function MilestoneRow({ m, data, admin, now }: { m: PipelineMilestone; data: Adm
   const why = admin.canAct ? undefined : 'Sign in as an admin to act';
 
   return (
-    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[14px] font-bold break-words">
-            M{m.number}. {m.title}
-          </span>
-          <StatusChip tone={STAGE_TONES[stage]}>{stage}</StatusChip>
-          {isStuck(m, now) ? <StatusChip tone="coral">Pending {m.settlementStartedAt ? timeAgo(m.settlementStartedAt, now).toLowerCase() : ''}</StatusChip> : null}
-          {voteOverdue(m, now) ? <StatusChip tone="amber">Past {m.votingDays} days</StatusChip> : null}
-          {waiting ? <StatusChip tone="periwinkle">Waiting for relayer</StatusChip> : null}
+        <div className="flex items-baseline gap-2.5">
+          <span className="w-7 flex-none text-[13px] font-semibold tabular-nums text-[var(--muted)]">M{m.number}</span>
+          <span className="break-words text-[14px] font-bold">{m.title}</span>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-[var(--muted)]">
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 pl-[38px] text-[13px] text-[var(--muted)]">
+          <StatusText tone={STAGE_TONES[stage]}>{stage}</StatusText>
+          {isStuck(m, now) ? (
+            <span className="text-[var(--coral)]">
+              Settlement pending{m.settlementStartedAt ? ` since ${timeAgo(m.settlementStartedAt, now).toLowerCase()}` : ''}
+            </span>
+          ) : null}
+          {voteOverdue(m, now) ? <span className="text-[var(--amber)]">Open past its {m.votingDays} days</span> : null}
+          {waiting ? <span>Waiting for the relayer</span> : null}
           {m.midnightTxId ? (
             <span>
               Midnight <code className="font-mono-code">{m.midnightTxId.slice(0, 10)}…</code>

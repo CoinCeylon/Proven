@@ -47,16 +47,20 @@ export function clearUserSession() {
   window.localStorage.removeItem(SESSION_KEY);
 }
 
+const requestUrl = (input: RequestInfo | URL) =>
+  typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+
 let client: SupabaseClient | null = null;
 function db(): SupabaseClient {
   if (!URL_ || !KEY) throw new Error('Supabase is not configured');
   client ??= createClient(URL_, KEY, {
     auth: { persistSession: false },
     global: {
-      // Read the token on every request, so signing in or out takes effect at once.
+      // Read the token on every request, so signing in or out takes effect at once. Only database
+      // calls carry it: the wallet-sign-in function does not need it, and its CORS check refuses it.
       fetch: (input, init) => {
         const token = readUserSession()?.token;
-        if (!token) return fetch(input, init);
+        if (!token || !requestUrl(input).includes('/rest/v1/')) return fetch(input, init);
         const headers = new Headers(init?.headers);
         headers.set('x-user-token', token);
         return fetch(input, { ...init, headers });
