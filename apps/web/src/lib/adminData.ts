@@ -740,7 +740,12 @@ export function useAdminConsole() {
   const mock = useSyncExternalStore(subscribeMock, () => mockState);
   const [remote, setRemote] = useState<AdminSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [session, setSession] = useState<{ adminId: string; name: string } | null>(null);
+  // A session kept from earlier in this tab counts at once, so admin pages open without a flash of the
+  // sign-in card. The database checks the token on every change, and the check below drops a stale one.
+  const [session, setSession] = useState<{ adminId: string; name: string } | null>(() => {
+    const kept = remoteEnabled ? readSession() : null;
+    return kept ? { adminId: kept.adminId, name: kept.name } : null;
+  });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The clock the alerts and stuck checks use; it ticks with each refresh.
@@ -775,7 +780,10 @@ export function useAdminConsole() {
     if (readSession()) {
       void rpc<{ id: string; name: string }>('admin_whoami', {})
         .then((me) => liveRef.current && setSession({ adminId: me.id, name: me.name }))
-        .catch(() => window.sessionStorage.removeItem(SESSION_KEY));
+        .catch(() => {
+          window.sessionStorage.removeItem(SESSION_KEY);
+          if (liveRef.current) setSession(null);
+        });
     }
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
     if (import.meta.env.VITE_SUPABASE_REALTIME !== 'off') {

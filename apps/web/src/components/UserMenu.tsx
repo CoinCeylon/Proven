@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { UserRole } from '@/data/types';
 import { shortAddress, testAccountsEnabled } from '@/lib/accounts';
 import { useAppState } from '@/state/useAppState';
-import { LogOutIcon, UserIcon, WalletIcon } from './Icons';
+import { LogOutIcon, ShieldCheckIcon, UserIcon, WalletIcon } from './Icons';
 import { ThemeSwitch } from './ThemeSwitch';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -75,15 +75,20 @@ export function UserMenu() {
       >
         <span
           aria-hidden="true"
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]"
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+            currentUser.role === 'admin' ? 'bg-[var(--coral)] text-[var(--bg)]' : 'bg-[var(--lime)] text-[var(--lime-ink)]'
+          }`}
         >
-          <WalletIcon width={15} height={15} />
+          {currentUser.role === 'admin' ? <ShieldCheckIcon width={15} height={15} /> : <WalletIcon width={15} height={15} />}
         </span>
-        <span className="whitespace-nowrap font-mono text-[13px] font-bold text-[var(--text)]">
-          <span className="sm:hidden">
-            {currentUser.walletAddress.slice(0, 6)}…{currentUser.walletAddress.slice(-4)}
+        {/* Name and role, so it is clear which account (and which permissions) this wallet has. */}
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="hidden max-w-[160px] truncate text-[13px] font-extrabold text-[var(--text)] sm:block">
+            {currentUser.name}
           </span>
-          <span className="hidden sm:inline">{shortAddress(currentUser.walletAddress)}</span>
+          <span className="whitespace-nowrap text-[12px] font-bold text-[var(--muted)] max-sm:text-[13px] max-sm:text-[var(--text)]">
+            {ROLE_LABELS[currentUser.role]}
+          </span>
         </span>
       </button>
 

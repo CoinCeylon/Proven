@@ -46,8 +46,28 @@ function initialUser(): UserAccount | null {
   if (!saved) return testAccountsEnabled() && saved === null ? DEMO_USERS[0] : null;
   const known = DEMO_USERS.find((u) => u.id === saved);
   if (known) return testAccountsEnabled() ? known : null;
-  // A wallet account: keep its id, the first load fills in the rest.
-  return { ...DEMO_USERS[0], id: saved, name: 'Wallet account', initials: 'W' };
+  // A wallet account: keep its id and last known name and role, the first load fills in the rest.
+  const cached = readCachedUser(saved);
+  return { ...DEMO_USERS[0], id: saved, name: 'Wallet account', initials: 'W', ...cached };
+}
+
+const USER_CACHE_KEY = 'proven.userCache';
+
+/** Name, role and wallet from the last load, so a reload doesn't show the wrong role for a moment. */
+function readCachedUser(id: string): Partial<UserAccount> {
+  try {
+    const c = JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null') as Partial<UserAccount> | null;
+    if (!c || c.id !== id) return {};
+    const { name, initials, role, affiliation, walletProvider, walletAddress } = c;
+    return { name, initials, role, affiliation, walletProvider, walletAddress };
+  } catch {
+    return {};
+  }
+}
+
+function writeCachedUser(u: UserAccount) {
+  const { id, name, initials, role, affiliation, walletProvider, walletAddress } = u;
+  window.localStorage.setItem(USER_CACHE_KEY, JSON.stringify({ id, name, initials, role, affiliation, walletProvider, walletAddress }));
 }
 
 /** Test wallets for builds without a Cardano provider. Same wallet, same account. */
@@ -103,7 +123,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setUpdates(snap.updates);
       if (snap.audit) setAudit(snap.audit);
       if (snap.users.length) setUsers(snap.users);
-      if (snap.me) setCurrentUser(snap.me);
+      if (snap.me) {
+        setCurrentUser(snap.me);
+        writeCachedUser(snap.me);
+      }
     } catch (e) {
       console.error('[proven] could not load data', e);
     }

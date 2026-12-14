@@ -47,8 +47,23 @@ export function AdminPage({
         </p>
       ) : null}
 
-      {admin.me ? (admin.data ? children : admin.loading ? <p className="mt-6 text-sm text-[var(--muted)]">Loading…</p> : null) : null}
+      {admin.me ? (admin.data ? children : admin.loading ? <AdminLoading /> : null) : null}
     </AppShell>
+  );
+}
+
+/** Placeholder blocks in the shape of the admin pages while their data loads. */
+function AdminLoading() {
+  return (
+    <div role="status" aria-label="Loading the admin data" className="mt-6 grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="proven-surface h-24 rounded-[24px] motion-safe:animate-pulse" />
+        ))}
+      </div>
+      <div className="proven-surface h-56 rounded-[24px] motion-safe:animate-pulse" />
+      <span className="sr-only">Loading…</span>
+    </div>
   );
 }
 
