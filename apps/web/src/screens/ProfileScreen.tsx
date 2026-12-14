@@ -102,9 +102,9 @@ export function ProfileScreen() {
                 <div className="mt-0.5 text-[14px] text-[var(--muted)]">
                   {currentUser.affiliation}
                 </div>
-                <div className="mt-1 text-[14px] text-[var(--muted)]">
-                  {currentUser.email}
-                </div>
+                {currentUser.email && !currentUser.email.endsWith('@wallet') ? (
+                  <div className="mt-1 text-[14px] text-[var(--muted)]">{currentUser.email}</div>
+                ) : null}
               </div>
             </div>
           </section>
@@ -141,7 +141,14 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <p className="mt-4 text-sm text-[var(--muted)]">{cardanoEnabled ? 'Connect Lace or Eternl on the Preprod test network.' : 'Choose a wallet provider.'}</p>
+            {cardanoEnabled ? (
+              // The wallet is the account: switching it here would move the account to another wallet unsigned.
+              <p className="mt-4 text-sm text-[var(--muted)]">
+                This wallet is your account. To use another wallet, sign out and sign in with it.
+              </p>
+            ) : (
+            <>
+            <p className="mt-4 text-sm text-[var(--muted)]">Choose a wallet provider.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['Lace', 'Eternl', 'Campus Wallet'] as const).map((provider) => {
                 const active = currentUser.walletProvider === provider;
@@ -168,6 +175,8 @@ export function ProfileScreen() {
                 {walletError}
               </p>
             ) : null}
+            </>
+            )}
           </section>
         </div>
 

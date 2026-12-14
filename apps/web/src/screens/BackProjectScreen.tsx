@@ -296,6 +296,8 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                   </span>
                 </label>
 
+                {/* Campus wallet only records pretend money, so it is offered only when Cardano is off. */}
+                {cardanoEnabled ? null : (
                 <label className="proven-choice-card flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4 py-2">
                   <input
                     type="radio"
@@ -326,6 +328,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                     </span>
                   </span>
                 </label>
+                )}
               </div>
             </fieldset>
           </div>

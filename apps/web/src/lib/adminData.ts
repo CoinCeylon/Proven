@@ -382,7 +382,10 @@ const toAdvisorRequest = (a: any): AdvisorRequestView => ({
 async function loadRemote(): Promise<AdminSnapshot> {
   const s = adminDb();
   const [people, clubs, registry, proofs, changes, requests, relayer, actions, asks, campaigns] = await Promise.all([
-    rows<any>(s.from('profiles').select('id, name, email, role, club_id, is_demo').order('sort').order('created_at')),
+    // Emails are admin-only: without an admin session, the list comes without them.
+    rpc<any[]>('admin_people', {}).catch(() =>
+      rows<any>(s.from('profiles').select('id, name, role, club_id, is_demo').order('sort').order('created_at')),
+    ),
     rows<any>(s.from('clubs').select('id, name').order('name')),
     rows<any>(s.from('registry_state').select('*')),
     rows<any>(s.from('wallet_proofs').select('profile_id, check_state, note, key_hash, proven_key_hash, submitted_at, proven_at')),
@@ -391,7 +394,8 @@ async function loadRemote(): Promise<AdminSnapshot> {
     rows<any>(s.from('relayer_status').select('*')),
     rows<any>(s.from('admin_actions').select('*').order('created_at', { ascending: false }).limit(100)),
     // Older databases have no requests table yet; the rest of the console still works.
-    rows<any>(s.from('advisor_requests').select('*').order('created_at', { ascending: false }).limit(100)).catch(() => []),
+    // Requests hold names and emails, so only an admin session can read them.
+    rpc<any[]>('admin_advisor_requests', {}).catch(() => []),
     rows<any>(
       s
         .from('campaigns')
@@ -605,7 +609,7 @@ export function useAdvisorRequest(profileId: string | null | undefined) {
     if (!remoteEnabled || !profileId) return;
     let live = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rows<any>(adminDb().from('advisor_requests').select('*').eq('profile_id', profileId).order('created_at', { ascending: false }).limit(1))
+    rpc<any[]>('my_advisor_request', { p_profile: profileId })
       .then((r) => live && setRemote(r[0] ? toAdvisorRequest(r[0]) : null))
       .catch((e) => console.error('[proven] could not load the advisor request', e));
     return () => {
