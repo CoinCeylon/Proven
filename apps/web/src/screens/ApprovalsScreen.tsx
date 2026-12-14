@@ -5,6 +5,7 @@ import { AdvisorWalletCard } from '@/components/AdvisorWalletCard';
 import { AppShell } from '@/components/AppShell';
 import type { Campaign } from '@/data/types';
 import { useAdvisorRegistry } from '@/lib/adminData';
+import { advisedBy } from '@/lib/advisorQueue';
 import { formatRs } from '@/lib/format';
 import { cardanoEnabled } from '@/lib/cardano/config';
 import { remote, remoteEnabled } from '@/lib/remoteData';
@@ -16,8 +17,9 @@ export function ApprovalsScreen() {
   const registry = useAdvisorRegistry(currentUser?.id);
   // The escrow refuses a campaign whose advisor is not in the registry, so wait for it.
   const blocked = remoteEnabled && registry.registryKnown && !registry.inRegistry;
-  const pending = campaigns.filter((c) => c.approval === 'pending');
-  const reviewed = campaigns.filter((c) => c.approval === 'rejected');
+  const mine = advisedBy(campaigns, currentUser?.id);
+  const pending = mine.filter((c) => c.approval === 'pending');
+  const reviewed = mine.filter((c) => c.approval === 'rejected');
 
   return (
     <AppShell title="Approvals" showBottomNav>

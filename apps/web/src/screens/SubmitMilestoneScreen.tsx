@@ -14,6 +14,7 @@ import {
 } from '@/components/Icons';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { Campaign, EvidenceFile, Milestone } from '@/data/types';
+import { voteOpenProblem } from '@/lib/advisorQueue';
 import { formatRs, shortFingerprint } from '@/lib/format';
 import { computeFileFingerprint, sameEvidence } from '@/lib/hash';
 import { useAppState } from '@/state/useAppState';
@@ -50,7 +51,8 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
   const [saving, setSaving] = useState(false);
   // Compared by hash, so the list reloaded from the database still counts as the signed one.
   const unchanged = sameEvidence(files, milestone.evidenceFiles);
-  const canOpenVote = unchanged && milestone.advisorSigned;
+  const voteProblem = voteOpenProblem(campaign, milestone);
+  const canOpenVote = unchanged && milestone.advisorSigned && !voteProblem;
   const [votingDays, setVotingDays] = useState<3 | 5 | 7>(milestone.votingDays);
   const [dragging, setDragging] = useState(false);
 
@@ -264,6 +266,12 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
               );
             })}
           </div>
+
+          {unchanged && milestone.advisorSigned && voteProblem ? (
+            <p role="status" className="mt-4 text-[14px] leading-[1.45] text-[var(--muted)]">
+              {voteProblem}
+            </p>
+          ) : null}
 
           <StickyActionBar>
             <button

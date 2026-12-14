@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAppState } from '@/state/useAppState';
-import { advisorEvidenceQueue } from '@/lib/advisorQueue';
+import { advisedBy, advisorEvidenceQueue } from '@/lib/advisorQueue';
 import { useAdminConsole, adminAlerts } from '@/lib/adminData';
 import { BellIcon, CheckIcon, ChevronLeftIcon, DashboardIcon, DiscoverIcon, ShieldCheckIcon, UserIcon, VotesIcon } from './Icons';
 
@@ -12,8 +12,8 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
   const { campaigns, currentUser, role, unreadCount } = useAppState();
   const isAdvisor = role === 'advisor';
   const approvalsCount = isAdvisor
-    ? campaigns.filter((c) => c.approval === 'pending').length +
-      advisorEvidenceQueue(campaigns).filter((q) => !q.milestone.advisorSigned).length
+    ? advisedBy(campaigns, currentUser?.id).filter((c) => c.approval === 'pending').length +
+      advisorEvidenceQueue(campaigns, currentUser?.id).filter((q) => !q.milestone.advisorSigned).length
     : 0;
   const { pathname } = useLocation();
   const isBallot = pathname.endsWith('/vote');

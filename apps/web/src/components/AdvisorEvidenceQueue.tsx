@@ -5,8 +5,8 @@ import { EvidenceDownload } from './EvidenceDownload';
 import { CheckIcon } from './Icons';
 
 export function AdvisorEvidenceQueue() {
-  const { campaigns, toggleAdvisorApproval } = useAppState();
-  const queue = advisorEvidenceQueue(campaigns);
+  const { campaigns, currentUser, toggleAdvisorApproval } = useAppState();
+  const queue = advisorEvidenceQueue(campaigns, currentUser?.id);
 
   return (
     <section>

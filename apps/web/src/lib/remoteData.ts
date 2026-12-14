@@ -4,6 +4,7 @@
 // The browser key can only read tables. Every change goes through a database function
 // (supabase/migrations), which checks its inputs.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { closesInLabel, DAY_MS } from './format';
 import type {
   AuditRecord,
   Campaign,
@@ -161,6 +162,7 @@ export interface MilestoneRow {
   not_voted_percent: number;
   threshold_percent: number;
   closes_in_label: string | null;
+  voting_opened_at?: string | null;
 }
 
 export interface CampaignRow {
@@ -341,7 +343,10 @@ export function toMilestone(m: MilestoneRow, myVote?: VoteRow): Milestone {
           rejectPercent: m.reject_percent,
           notVotedPercent: m.not_voted_percent,
           thresholdPercent: m.threshold_percent,
-          closesInLabel: m.closes_in_label ?? `Closes in ${m.voting_days} days`,
+          closesInLabel:
+            m.status === 'voting' && m.voting_opened_at
+              ? closesInLabel(Date.parse(m.voting_opened_at) + m.voting_days * DAY_MS)
+              : (m.closes_in_label ?? `Closes in ${m.voting_days} days`),
           userVote: myVote?.choice ?? null,
           proofId: myVote?.proof_id ?? undefined,
         }

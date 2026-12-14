@@ -10,6 +10,19 @@ export function formatRs(amount: number): string {
   return `Rs ${formatNumber(amount)}`;
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "Closes in 3 days", counted from the vote's real closing time. */
+export function closesInLabel(closesAt: number, now: number = Date.now()): string {
+  const left = closesAt - now;
+  if (left <= 0) return 'Voting time is up';
+  const days = Math.floor(left / DAY_MS);
+  if (days >= 2) return `Closes in ${days} days`;
+  if (days === 1) return 'Closes in 1 day';
+  const hours = Math.ceil(left / (60 * 60 * 1000));
+  return hours <= 1 ? 'Closes within the hour' : `Closes in ${hours} hours`;
+}
+
 export function shortFingerprint(hex: string): string {
   if (hex.length <= 9) return hex;
   return `${hex.slice(0, 4)}…${hex.slice(-4)}`;

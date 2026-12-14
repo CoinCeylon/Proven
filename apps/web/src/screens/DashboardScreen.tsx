@@ -5,7 +5,7 @@ import { CalloutCard } from '@/components/CalloutCard';
 import { PlusIcon } from '@/components/Icons';
 import { ContributedProjects } from '@/components/ContributedProjects';
 import { MilestoneBar } from '@/components/MilestoneBar';
-import { advisorEvidenceQueue } from '@/lib/advisorQueue';
+import { advisedBy, advisorEvidenceQueue } from '@/lib/advisorQueue';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
@@ -46,8 +46,8 @@ export function DashboardScreen() {
   const officerCampaigns = campaigns.filter(
     (c) => c.clubId === societyClub.id,
   );
-  const advisorQueue = advisorEvidenceQueue(campaigns);
-  const pendingReviews = campaigns.filter((c) => c.approval === 'pending').length;
+  const advisorQueue = advisorEvidenceQueue(campaigns, currentUser.id);
+  const pendingReviews = advisedBy(campaigns, currentUser.id).filter((c) => c.approval === 'pending').length;
 
   const summaryRows: { label: string; value: string; tone?: string }[] =
     role === 'backer'
