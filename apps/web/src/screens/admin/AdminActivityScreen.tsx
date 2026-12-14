@@ -73,7 +73,7 @@ function Requests({ data }: { data: AdminSnapshot }) {
                     <b className="text-[15px]">{REQUEST_NAMES[r.kind]}</b>
                     <StatusChip tone={REQUEST_TONES[r.state]}>{r.state}</StatusChip>
                   </div>
-                  <div className="mt-0.5 break-words text-[13px] text-[var(--muted)]">
+                  <div className="mt-0.5 break-words text-[14px] text-[var(--muted)]">
                     {r.campaignId}
                     {r.milestoneId ? ` / ${r.milestoneId}` : ''} · {resultText(r)}
                     {tx ? (
@@ -86,7 +86,7 @@ function Requests({ data }: { data: AdminSnapshot }) {
                     ) : null}
                   </div>
                 </div>
-                <div className="flex-none text-[13px] text-[var(--muted)]">
+                <div className="flex-none text-[14px] text-[var(--muted)]">
                   {name(r.requestedBy)} · {timeAgo(r.createdAt)}
                 </div>
               </li>
@@ -111,9 +111,9 @@ function Log({ data }: { data: AdminSnapshot }) {
             <li key={a.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <b className="text-[15px]">{ACTION_NAMES[a.action] ?? a.action}</b>
-                {a.target ? <span className="ml-2 break-words text-[13px] text-[var(--muted)]">{name(a.target)}</span> : null}
+                {a.target ? <span className="ml-2 break-words text-[14px] text-[var(--muted)]">{name(a.target)}</span> : null}
               </div>
-              <div className="flex-none text-[13px] text-[var(--muted)]">
+              <div className="flex-none text-[14px] text-[var(--muted)]">
                 {name(a.adminId)} · {timeAgo(a.createdAt)}
               </div>
             </li>

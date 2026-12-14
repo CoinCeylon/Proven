@@ -112,7 +112,7 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
 
   return (
     <li className="proven-surface rounded-[24px] p-5">
-      <div className="text-[13px] font-semibold text-[var(--muted)]">
+      <div className="text-[14px] font-semibold text-[var(--muted)]">
         {clubName} · {campaign.category}
       </div>
       <h3 className="mt-1 text-[18px] font-extrabold">
@@ -172,14 +172,14 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="submit"
-              className="min-h-[42px] cursor-pointer rounded-full bg-[var(--coral)] px-4 text-[13px] font-extrabold text-[var(--bg)]"
+              className="min-h-[42px] cursor-pointer rounded-full bg-[var(--coral)] px-4 text-[14px] font-extrabold text-[var(--bg)]"
             >
               Reject campaign
             </button>
             <button
               type="button"
               onClick={() => setRejecting(false)}
-              className="min-h-[42px] cursor-pointer rounded-full px-4 text-[13px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
+              className="min-h-[42px] cursor-pointer rounded-full px-4 text-[14px] font-bold text-[var(--muted)] hover:text-[var(--text)]"
             >
               Cancel
             </button>
@@ -203,14 +203,14 @@ function PendingCampaign({ campaign, clubName, blocked }: { campaign: Campaign; 
             disabled={blocked || waitingForClub || busy}
             title={blocked ? 'Your wallet must be in the advisor registry first' : undefined}
             onClick={() => void approve()}
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--lime)] px-4 text-[14px] font-extrabold text-[var(--lime-ink)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busy ? 'Waiting for your wallet…' : 'Approve and publish'}
           </button>
           <button
             type="button"
             onClick={() => setRejecting(true)}
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-extrabold text-[var(--text)]"
+            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--surface-2)] px-4 text-[14px] font-extrabold text-[var(--text)]"
           >
             Reject…
           </button>

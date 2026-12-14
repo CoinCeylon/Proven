@@ -152,7 +152,7 @@ export function DiscoverScreen() {
                 {role === 'officer' ? (
                   <Link
                     to="/campaigns/new"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--lime)] px-3.5 text-[13px] font-extrabold text-[var(--lime-ink)]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--lime)] px-3.5 text-[14px] font-extrabold text-[var(--lime-ink)]"
                   >
                     <PlusIcon width={15} height={15} />
                     <span>Create campaign</span>
@@ -249,7 +249,7 @@ export function DiscoverScreen() {
               <ul className="mt-3 divide-y divide-[var(--desktop-line)] border-y border-[var(--desktop-line)]">
                 {updates.slice(0, 3).map((item) => (
                   <li key={item.id} className="py-3">
-                    <span className="block text-xs font-semibold text-[var(--muted)]">{item.timeAgo}</span>
+                    <span className="block text-[13px] font-semibold text-[var(--muted)]">{item.timeAgo}</span>
                     <span className="mt-1 block text-sm font-bold">{item.title}</span>
                   </li>
                 ))}

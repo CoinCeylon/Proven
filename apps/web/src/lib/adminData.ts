@@ -382,7 +382,10 @@ const toAdvisorRequest = (a: any): AdvisorRequestView => ({
 async function loadRemote(): Promise<AdminSnapshot> {
   const s = adminDb();
   const [people, clubs, registry, proofs, changes, requests, relayer, actions, asks, campaigns] = await Promise.all([
-    rows<any>(s.from('profiles').select('id, name, email, role, club_id, is_demo').order('sort').order('created_at')),
+    // Emails are admin-only: without an admin session, the list comes without them.
+    rpc<any[]>('admin_people', {}).catch(() =>
+      rows<any>(s.from('profiles').select('id, name, role, club_id, is_demo').order('sort').order('created_at')),
+    ),
     rows<any>(s.from('clubs').select('id, name').order('name')),
     rows<any>(s.from('registry_state').select('*')),
     rows<any>(s.from('wallet_proofs').select('profile_id, check_state, note, key_hash, proven_key_hash, submitted_at, proven_at')),
@@ -391,7 +394,8 @@ async function loadRemote(): Promise<AdminSnapshot> {
     rows<any>(s.from('relayer_status').select('*')),
     rows<any>(s.from('admin_actions').select('*').order('created_at', { ascending: false }).limit(100)),
     // Older databases have no requests table yet; the rest of the console still works.
-    rows<any>(s.from('advisor_requests').select('*').order('created_at', { ascending: false }).limit(100)).catch(() => []),
+    // Requests hold names and emails, so only an admin session can read them.
+    rpc<any[]>('admin_advisor_requests', {}).catch(() => []),
     rows<any>(
       s
         .from('campaigns')
@@ -605,7 +609,7 @@ export function useAdvisorRequest(profileId: string | null | undefined) {
     if (!remoteEnabled || !profileId) return;
     let live = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rows<any>(adminDb().from('advisor_requests').select('*').eq('profile_id', profileId).order('created_at', { ascending: false }).limit(1))
+    rpc<any[]>('my_advisor_request', { p_profile: profileId })
       .then((r) => live && setRemote(r[0] ? toAdvisorRequest(r[0]) : null))
       .catch((e) => console.error('[proven] could not load the advisor request', e));
     return () => {
@@ -740,7 +744,12 @@ export function useAdminConsole() {
   const mock = useSyncExternalStore(subscribeMock, () => mockState);
   const [remote, setRemote] = useState<AdminSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [session, setSession] = useState<{ adminId: string; name: string } | null>(null);
+  // A session kept from earlier in this tab counts at once, so admin pages open without a flash of the
+  // sign-in card. The database checks the token on every change, and the check below drops a stale one.
+  const [session, setSession] = useState<{ adminId: string; name: string } | null>(() => {
+    const kept = remoteEnabled ? readSession() : null;
+    return kept ? { adminId: kept.adminId, name: kept.name } : null;
+  });
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // The clock the alerts and stuck checks use; it ticks with each refresh.
@@ -775,7 +784,10 @@ export function useAdminConsole() {
     if (readSession()) {
       void rpc<{ id: string; name: string }>('admin_whoami', {})
         .then((me) => liveRef.current && setSession({ adminId: me.id, name: me.name }))
-        .catch(() => window.sessionStorage.removeItem(SESSION_KEY));
+        .catch(() => {
+          window.sessionStorage.removeItem(SESSION_KEY);
+          if (liveRef.current) setSession(null);
+        });
     }
     let channel: ReturnType<SupabaseClient['channel']> | null = null;
     if (import.meta.env.VITE_SUPABASE_REALTIME !== 'off') {

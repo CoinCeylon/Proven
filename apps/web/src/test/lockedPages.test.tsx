@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,27 +19,20 @@ describe('pages that need a signed-in wallet', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['/votes', 'Votes', 'Open ballots'],
-    ['/auditor', 'Auditor access', 'Money trail'],
-  ])('locks %s until someone signs in', async (path, title, hidden) => {
+    ['/votes', 'Open ballots'],
+    ['/auditor', 'Money trail'],
+    ['/updates', 'Updates'],
+  ])('sends a signed-out visit to %s to the front page, which asks for a wallet', async (path, hidden) => {
     vi.stubEnv('VITE_TEST_ACCOUNTS', '');
     const user = userEvent.setup();
     renderAt(path);
-    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sign in to access this page' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /fund the progress/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: hidden })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Updates/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /download/i })).not.toBeInTheDocument();
 
-    const card = screen.getByRole('heading', { name: 'Sign in to access this page' }).closest('section')!;
-    await user.click(within(card).getByRole('button', { name: 'Sign in' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  it('shows the Updates tab only after sign-in, and locks the page', () => {
-    vi.stubEnv('VITE_TEST_ACCOUNTS', '');
-    renderAt('/updates');
-    expect(screen.queryByRole('link', { name: /^Updates/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sign in to access this page' })).toBeInTheDocument();
   });
 
   it('keeps the Updates tab for a signed-in wallet', () => {

@@ -18,7 +18,6 @@ const walletMock = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/cardano/wallet', () => walletMock);
 
-const lockedCard = () => screen.getByRole('heading', { name: 'Sign in to access this page' }).closest('section')!;
 
 function renderAt(path = '/') {
   return render(
@@ -59,11 +58,12 @@ describe('wallet sign-in popup', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('the dashboard button opens the same popup', async () => {
+  it('a signed-out visit to the dashboard shows the front page, whose button opens the same popup', async () => {
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    await user.click(within(lockedCard()).getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { level: 1, name: /fund the progress/i })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Connect wallet' })[0]);
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
   });
 
@@ -84,13 +84,13 @@ describe('wallet sign-in popup', () => {
     expect(shortAddress(address)).toBe('addr_test1qne…abcd');
   });
 
-  it('a known wallet opens its own profile', async () => {
+  it('a known wallet opens its own profile, back on the page it asked for', async () => {
     // Nethmi's address in the mock data.
     walletMock.connectCardanoWallet.mockResolvedValue({ name: 'eternl', address: 'addr_test1qr9m21e8c4k0p7v3n5s8x2j4k8p', balanceAda: 640 });
     const user = userEvent.setup();
     renderAt('/dashboard');
 
-    await user.click(within(lockedCard()).getByRole('button', { name: 'Sign in' }));
+    await user.click(screen.getAllByRole('button', { name: 'Connect wallet' })[0]);
     await user.click(screen.getByRole('button', { name: 'Connect Eternl' }));
 
     expect(walletMock.connectCardanoWallet).toHaveBeenCalledWith('eternl');

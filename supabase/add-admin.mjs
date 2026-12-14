@@ -43,6 +43,21 @@ if (existing.length > 0) {
   console.log(`Profile ${existing[0].id} is now an admin.`);
 } else {
   const id = `user-admin-${email.split('@')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`;
+  const [old] = await call('GET', `/rest/v1/profiles?id=eq.${encodeURIComponent(id)}&select=id`);
+  if (old) {
+    // An admin made before wallet sign-in (email only) keeps its profile and gets the wallet.
+    await call('PATCH', `/rest/v1/profiles?id=eq.${encodeURIComponent(id)}`, {
+      role: 'admin',
+      club_id: null,
+      name,
+      initials,
+      wallet_provider: 'Lace',
+      wallet_address: wallet,
+    });
+    console.log(`Admin profile ${id} now signs in with this wallet.`);
+    console.log('Sign in with that wallet, open /admin and choose "Sign with wallet". The relayer must be running.');
+    process.exit(0);
+  }
   await call('POST', '/rest/v1/profiles', {
     id,
     name,

@@ -52,7 +52,7 @@ export function SignInDialog() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="sign-in-title"
-        className="proven-surface w-full max-w-sm rounded-[24px] border border-[var(--border-subtle)] p-6 shadow-[0_22px_48px_rgba(0,0,0,0.56)]"
+        className="proven-surface w-full max-w-sm rounded-[24px] border border-[var(--border-subtle)] p-6 shadow-[var(--pop-shadow)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -100,7 +100,7 @@ export function SignInDialog() {
 
         {testAccountsEnabled() ? (
           <div className="mt-5 border-t border-[var(--border-subtle)] pt-4">
-            <div className="text-[12px] font-bold text-[var(--muted)]">Test accounts</div>
+            <div className="text-[13px] font-bold text-[var(--muted)]">Test accounts</div>
             <div className="mt-2 grid grid-cols-2 gap-1.5">
               {availableUsers.map((user) => (
                 <button
@@ -110,7 +110,7 @@ export function SignInDialog() {
                     signInAsPersona(user.id);
                     closeSignIn();
                   }}
-                  className="min-h-[36px] cursor-pointer rounded-[10px] bg-[var(--surface-2)] px-2.5 text-left text-[12px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
+                  className="min-h-[36px] cursor-pointer rounded-[10px] bg-[var(--surface-2)] px-2.5 text-left text-[13px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
                 >
                   {user.name}
                 </button>

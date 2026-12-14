@@ -188,13 +188,13 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
         <div className="desktop-flow-grid mt-7 grid grid-cols-1 gap-6">
           <div className="desktop-flow-panel desktop-backing-options">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] font-semibold text-[var(--muted)]">
+              <span className="text-[14px] font-semibold text-[var(--muted)]">
                 Amount
               </span>
               <button
                 type="button"
                 onClick={() => setCustomEditing((v) => !v)}
-                className="min-h-[36px] cursor-pointer px-2 text-[13px] font-bold text-[var(--lime)]"
+                className="min-h-[36px] cursor-pointer px-2 text-[14px] font-bold text-[var(--lime)]"
               >
                 {customEditing ? 'Done' : 'Custom amount'}
               </button>
@@ -288,7 +288,7 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                     <span className="block text-[16px] font-extrabold">
                       Lace wallet
                     </span>
-                    <span className="mt-0.5 block truncate text-[13px] text-[var(--muted)]">
+                    <span className="mt-0.5 block truncate text-[14px] text-[var(--muted)]">
                       {currentUser
                         ? `${currentUser.balanceAda} tADA · Preprod`
                         : 'Cardano testnet'}
@@ -296,6 +296,8 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                   </span>
                 </label>
 
+                {/* Campus wallet only records pretend money, so it is offered only when Cardano is off. */}
+                {cardanoEnabled ? null : (
                 <label className="proven-choice-card flex min-h-[72px] cursor-pointer items-center gap-3.5 rounded-[24px] bg-[var(--surface)] px-4 py-2">
                   <input
                     type="radio"
@@ -321,18 +323,19 @@ function BackingForm({ campaign }: { campaign: Campaign }) {
                     <span className="block text-[16px] font-extrabold">
                       Campus wallet
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-[var(--muted)]">
+                    <span className="mt-0.5 block text-[14px] text-[var(--muted)]">
                       No crypto knowledge needed
                     </span>
                   </span>
                 </label>
+                )}
               </div>
             </fieldset>
           </div>
 
           <aside className="desktop-flow-panel proven-surface rounded-[28px] p-5">
             <div className="mb-4 border-b border-[var(--border-subtle)] pb-4">
-              <div className="text-[13px] font-semibold text-[var(--muted)]">
+              <div className="text-[14px] font-semibold text-[var(--muted)]">
                 Review your contribution
               </div>
               <div className="mt-1 text-[28px] font-extrabold tracking-[-0.03em]">

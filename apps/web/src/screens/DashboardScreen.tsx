@@ -205,10 +205,10 @@ export function DashboardScreen() {
               {pendingRefund && pendingRefund.claimAmountLkr ? (
                 <section className="desktop-refund proven-surface rounded-[28px] p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[12px] font-bold text-[var(--coral)]">
+                    <span className="rounded-full bg-[var(--coral-tint)] px-3 py-1 text-[13px] font-bold text-[var(--coral)]">
                       Refund ready
                     </span>
-                    <span className="text-[13px] text-[var(--muted)]">
+                    <span className="text-[14px] text-[var(--muted)]">
                       Missed milestone deadline
                     </span>
                   </div>
@@ -245,11 +245,11 @@ export function DashboardScreen() {
                             <div className="truncate text-[16px] font-extrabold">
                               {milestone.title}
                             </div>
-                            <div className="truncate text-[13px] text-[var(--muted)]">
+                            <div className="truncate text-[14px] text-[var(--muted)]">
                               {campaign.title}
                             </div>
                           </div>
-                          <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[13px] font-bold text-[var(--amber)]">
+                          <span className="flex-none rounded-full bg-[var(--amber-tint)] px-3 py-1 text-[14px] font-bold text-[var(--amber)]">
                             {milestone.voteSummary?.userVote ? 'Voted' : 'Vote ›'}
                           </span>
                         </Link>
@@ -302,7 +302,7 @@ export function DashboardScreen() {
                         {nextMilestone ? (
                           <Link
                             to={`/campaigns/${campaign.id}/milestones/${nextMilestone.id}/submit`}
-                            className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
+                            className="inline-flex min-h-[40px] items-center rounded-full bg-[var(--lime)] px-4 text-[14px] font-extrabold text-[var(--lime-ink)]"
                           >
                             Submit M{nextMilestone.number} proof ›
                           </Link>
@@ -360,7 +360,7 @@ export function DashboardScreen() {
                 </div>
                 <Link
                   to="/auditor"
-                  className="inline-flex min-h-[44px] flex-none items-center rounded-full bg-[var(--lime)] px-4 text-[13px] font-extrabold text-[var(--lime-ink)]"
+                  className="inline-flex min-h-[44px] flex-none items-center rounded-full bg-[var(--lime)] px-4 text-[14px] font-extrabold text-[var(--lime-ink)]"
                 >
                   Open report ›
                 </Link>
@@ -377,7 +377,7 @@ export function DashboardScreen() {
                       <div className="text-[15px] font-extrabold">
                         {club.name}
                       </div>
-                      <div className="text-[12px] text-[var(--muted)]">
+                      <div className="text-[13px] text-[var(--muted)]">
                         {club.deliveredCount} of {club.totalProjectsCount}{' '}
                         delivered · {club.refundsCount} refunds
                       </div>

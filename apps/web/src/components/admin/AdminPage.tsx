@@ -35,7 +35,7 @@ export function AdminPage({
           }`}
         >
           <span className="break-words">{admin.notice.text}</span>
-          <button type="button" onClick={admin.dismissNotice} className="cursor-pointer text-[13px] font-bold opacity-80 hover:opacity-100">
+          <button type="button" onClick={admin.dismissNotice} className="cursor-pointer text-[14px] font-bold opacity-80 hover:opacity-100">
             Dismiss
           </button>
         </div>
@@ -47,8 +47,23 @@ export function AdminPage({
         </p>
       ) : null}
 
-      {admin.me ? (admin.data ? children : admin.loading ? <p className="mt-6 text-sm text-[var(--muted)]">Loading…</p> : null) : null}
+      {admin.me ? (admin.data ? children : admin.loading ? <AdminLoading /> : null) : null}
     </AppShell>
+  );
+}
+
+/** Placeholder blocks in the shape of the admin pages while their data loads. */
+function AdminLoading() {
+  return (
+    <div role="status" aria-label="Loading the admin data" className="mt-6 grid gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="proven-surface h-24 rounded-[24px] motion-safe:animate-pulse" />
+        ))}
+      </div>
+      <div className="proven-surface h-56 rounded-[24px] motion-safe:animate-pulse" />
+      <span className="sr-only">Loading…</span>
+    </div>
   );
 }
 
@@ -75,7 +90,7 @@ function AdminGate({ admin }: { admin: AdminConsole }) {
         {waiting ? 'Waiting for the wallet and the relayer…' : 'Login as admin'}
       </button>
       {admin.notice?.tone === 'error' ? (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-[var(--coral)]">
+        <p role="alert" className="mt-3 text-[14px] font-semibold text-[var(--coral)]">
           {admin.notice.text}
         </p>
       ) : null}

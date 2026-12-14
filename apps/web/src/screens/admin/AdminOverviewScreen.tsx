@@ -56,9 +56,9 @@ export function AdminOverviewScreen() {
 function Tile({ label, value, tone, detail }: { label: string; value: string; tone?: string; detail: React.ReactNode }) {
   return (
     <div className="proven-surface rounded-[24px] p-4">
-      <div className="text-[13px] font-semibold text-[var(--muted)]">{label}</div>
+      <div className="text-[14px] font-semibold text-[var(--muted)]">{label}</div>
       <div className={`mt-1 text-[20px] font-extrabold tracking-[-0.02em] ${tone ?? 'text-[var(--text)]'}`}>{value}</div>
-      <div className="mt-0.5 text-[13px] text-[var(--muted)]">{detail}</div>
+      <div className="mt-0.5 text-[14px] text-[var(--muted)]">{detail}</div>
     </div>
   );
 }
@@ -149,7 +149,7 @@ function Health({ data, now }: { data: AdminSnapshot; now: number }) {
         />
       </div>
       {relayer?.lastError ? (
-        <p className="mt-3 break-words text-[13px] text-[var(--coral)]">Relayer reported: {relayer.lastError}</p>
+        <p className="mt-3 break-words text-[14px] text-[var(--coral)]">Relayer reported: {relayer.lastError}</p>
       ) : null}
     </section>
   );
@@ -175,15 +175,15 @@ function Alerts({ data, meKey, now }: { data: AdminSnapshot; meKey: string | nul
               <span aria-hidden="true" className={`mt-1.5 h-2 w-2 flex-none rounded-full ${ALERT_DOT[a.tone]}`} />
               <div className="min-w-0 flex-1">
                 <b className="block text-[15px] font-extrabold">{a.title}</b>
-                <span className="mt-0.5 block break-words text-[13px] text-[var(--muted)]">{a.detail}</span>
+                <span className="mt-0.5 block break-words text-[14px] text-[var(--muted)]">{a.detail}</span>
               </div>
               {a.href ? (
                 a.href.startsWith('#') ? (
-                  <a href={a.href} className="flex-none text-[13px] font-bold text-[var(--lime)] hover:underline">
+                  <a href={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
                     Show ›
                   </a>
                 ) : (
-                  <Link to={a.href} className="flex-none text-[13px] font-bold text-[var(--lime)] hover:underline">
+                  <Link to={a.href} className="flex-none text-[14px] font-bold text-[var(--lime)] hover:underline">
                     Open ›
                   </Link>
                 )
@@ -259,7 +259,7 @@ function MilestoneRow({ m, data, admin, now }: { m: PipelineMilestone; data: Adm
           {voteOverdue(m, now) ? <StatusChip tone="amber">Past {m.votingDays} days</StatusChip> : null}
           {waiting ? <StatusChip tone="periwinkle">Waiting for relayer</StatusChip> : null}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] text-[var(--muted)]">
+        <div className="mt-1 flex flex-wrap gap-x-3 text-[13px] text-[var(--muted)]">
           {m.midnightTxId ? (
             <span>
               Midnight <code className="font-mono-code">{m.midnightTxId.slice(0, 10)}…</code>
@@ -319,7 +319,7 @@ function MilestoneRow({ m, data, admin, now }: { m: PipelineMilestone; data: Adm
                   placeholder="Cardano tx hash"
                   value={txHash}
                   onChange={(e) => setTxHash(e.target.value)}
-                  className={`${fieldClass} mt-0 min-h-[38px] w-56 py-1 text-[13px]`}
+                  className={`${fieldClass} mt-0 min-h-[38px] w-56 py-1 text-[14px]`}
                 />
                 <button type="submit" disabled={off} className={buttonClass.primary}>
                   Record tx

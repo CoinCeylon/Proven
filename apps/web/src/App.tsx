@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { SignInRequired } from '@/components/SignInRequired';
 import { RouteMessage } from '@/components/RouteMessage';
 import { SignInDialog } from '@/components/SignInDialog';
@@ -16,6 +16,7 @@ import { ClubRecordScreen } from '@/screens/ClubRecordScreen';
 import { CreateCampaignScreen } from '@/screens/CreateCampaignScreen';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { DiscoverScreen } from '@/screens/DiscoverScreen';
+import { LandingScreen } from '@/screens/LandingScreen';
 import { MilestoneVoteScreen } from '@/screens/MilestoneVoteScreen';
 import { ProfileScreen } from '@/screens/ProfileScreen';
 import { SubmitMilestoneScreen } from '@/screens/SubmitMilestoneScreen';
@@ -42,6 +43,24 @@ function RoleRoute({ roles, children }: { roles: UserRole[]; children: ReactNode
   );
 }
 
+/** The app's pages need a signed-in wallet. Signed out, go to the front page and come back after. */
+function RequireSignIn() {
+  const { currentUser } = useAppState();
+  const location = useLocation();
+  if (currentUser) return <Outlet />;
+  return <Navigate to="/" replace state={{ from: `${location.pathname}${location.search}` }} />;
+}
+
+/** Signed out: the landing page. Signed in: Discover, or the page that sent them to sign in. */
+function HomeRoute() {
+  const { currentUser } = useAppState();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+  if (!currentUser) return <LandingScreen />;
+  if (from && from !== '/') return <Navigate to={from} replace />;
+  return <DiscoverScreen />;
+}
+
 export function AppRoutes() {
   const { pathname } = useLocation();
   const navigation = useNavigationType();
@@ -60,7 +79,13 @@ export function AppRoutes() {
     <>
     <SignInDialog />
     <Routes>
-      <Route path="/" element={<DiscoverScreen />} />
+      <Route path="/" element={<HomeRoute />} />
+      {/* Each admin page checks for an admin session itself (AdminPage). */}
+      <Route path="/admin" element={<AdminOverviewScreen />} />
+      <Route path="/admin/advisors" element={<AdminAdvisorsScreen />} />
+      <Route path="/admin/activity" element={<AdminActivityScreen />} />
+      {/* Everything else needs a signed-in wallet; signed out, the landing page asks for one. */}
+      <Route element={<RequireSignIn />}>
       <Route
         path="/dashboard"
         element={
@@ -121,10 +146,6 @@ export function AppRoutes() {
         }
       />
       <Route path="/advisors" element={<AdvisorsScreen />} />
-      {/* Each admin page checks for an admin session itself (AdminPage). */}
-      <Route path="/admin" element={<AdminOverviewScreen />} />
-      <Route path="/admin/advisors" element={<AdminAdvisorsScreen />} />
-      <Route path="/admin/activity" element={<AdminActivityScreen />} />
       <Route
         path="/auditor"
         element={
@@ -137,6 +158,7 @@ export function AppRoutes() {
           </SignInRequired>
         }
       />
+      </Route>
       <Route
         path="*"
         element={<RouteMessage title="Page unavailable" message="This address does not match a page in Proven." />}

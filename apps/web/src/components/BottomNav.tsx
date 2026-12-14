@@ -21,9 +21,9 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
     [
-      'flex flex-1 md:flex-initial flex-col md:flex-row items-center justify-center gap-[3px] md:gap-2 min-h-[44px] md:px-4 rounded-[22px] md:rounded-full text-[12px] md:text-[14px] transition-colors',
+      'flex flex-1 md:flex-initial flex-col md:flex-row items-center justify-center gap-[3px] md:gap-2 min-h-[44px] md:px-4 rounded-[22px] md:rounded-full text-[13px] md:text-[14px] transition-colors',
       isActive
-        ? 'bg-[rgba(255,255,255,0.09)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]'
+        ? 'bg-[var(--selected-tint)] font-extrabold text-[var(--text)] shadow-[inset_0_0_0_1px_var(--selected-line)]'
         : 'font-semibold text-[var(--muted)] hover:text-[var(--text)]',
     ].join(' ');
 
@@ -78,7 +78,7 @@ export function BottomNav({ showOnMobile = true }: BottomNavProps) {
                 {approvalsCount > 0 ? (
                   <i
                     aria-hidden="true"
-                    className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--lime)] px-1 text-center text-[10px] font-extrabold not-italic leading-4 text-[var(--lime-ink)]"
+                    className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--lime)] px-1 text-center text-[12px] font-extrabold not-italic leading-4 text-[var(--lime-ink)]"
                   >
                     {approvalsCount}
                   </i>
@@ -143,7 +143,7 @@ function AdminTab({ className }: { className: (state: { isActive: boolean }) => 
             {count > 0 ? (
               <i
                 aria-hidden="true"
-                className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--coral)] px-1 text-center text-[10px] font-extrabold not-italic leading-4 text-[var(--bg)]"
+                className="absolute -right-1.5 -top-1 min-w-4 rounded-full bg-[var(--coral)] px-1 text-center text-[12px] font-extrabold not-italic leading-4 text-[var(--bg)]"
               >
                 {count}
               </i>

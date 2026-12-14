@@ -1,0 +1,146 @@
+/* Landing page. The ink panels stay dark in both themes, so they set their own tokens. */
+.landing-ink {
+  --ink: #0f1311;
+  --ink-2: #171c19;
+  --ink-3: #222925;
+  --ink-line: rgba(255, 255, 255, 0.09);
+  --text: #f1f0e9;
+  --muted: #a3aaa2;
+  --lime: #b4d17a;
+  --lime-ink: #0b0c0c;
+  --lime-tint: rgba(180, 209, 122, 0.14);
+  --amber: #e8b84a;
+  --amber-tint: rgba(232, 184, 74, 0.16);
+  --periwinkle: #a3adf0;
+  --periwinkle-tint: rgba(163, 173, 240, 0.14);
+  --surface-3: #2c322e;
+  --hover-tint: rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+  background-color: var(--ink);
+  /* Keeps the panel's edge visible on the dark theme's page. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  /* A quiet ledger grid, no glow. */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 88px 88px;
+  background-position: -1px -1px;
+}
+
+.landing-ink.landing-plain {
+  background-image: none;
+}
+
+/* Glossy surfaces: a lit top edge, a 1px rim and depth below. */
+.landing-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 48px -24px rgba(0, 0, 0, 0.7);
+}
+
+.landing-solid {
+  background: linear-gradient(180deg, #1b201d, #151916);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 40px -18px rgba(0, 0, 0, 0.8);
+}
+
+/* The app window in the hero. */
+.landing-window {
+  position: relative;
+  border-radius: 28px;
+  padding: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 40%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 40px 80px -30px rgba(0, 0, 0, 0.9);
+}
+.landing-window::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(180, 209, 122, 0.8), transparent);
+}
+.landing-window-screen {
+  border-radius: 21px;
+  background:
+    radial-gradient(70% 50% at 50% 0%, rgba(180, 209, 122, 0.08), transparent 70%),
+    #101411;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+/* Fades the bottom of a block into the panel behind it. */
+.landing-fade {
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+  mask-image: linear-gradient(180deg, #000 72%, transparent);
+}
+
+/* The avatar button. */
+.landing-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* The paper card inside an ink panel. */
+.landing-paper {
+  --text: #171a16;
+  --muted: #5b625a;
+  --lime: #3d6b1e;
+  --lime-tint: rgba(61, 107, 30, 0.1);
+  --amber: #8f6200;
+  --amber-tint: rgba(143, 98, 0, 0.1);
+  --surface-3: #e3e2da;
+  --line: rgba(23, 26, 22, 0.1);
+  color-scheme: light;
+  background: #f8f7f2;
+  color: var(--text);
+}
+
+.landing-serif {
+  font-family: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.landing-faq summary {
+  list-style: none;
+}
+.landing-faq summary::-webkit-details-marker {
+  display: none;
+}
+.landing-faq[open] .landing-faq-icon {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-rise {
+    animation: landing-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .landing-rise-2 {
+    animation-delay: 0.12s;
+  }
+  .landing-rise-3 {
+    animation-delay: 0.24s;
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -32,13 +32,30 @@ function db(): SupabaseClient {
 /** The campaign the auditor screen shows. */
 export const AUDIT_CAMPAIGN_ID = 'compsoc-hackathon-2027';
 
+/** Profile columns anyone may read. Emails are not public (only admins get them, through admin_people). */
+const PROFILE_COLUMNS =
+  'id, name, initials, role, affiliation, club_id, wallet_provider, wallet_address, balance_ada, midnight_commitment_ready, nullifiers_used';
+
+/** The database records only that someone voted. Their choice stays in this browser, for their own view. */
+const voteKey = (userId: string, campaignId: string, milestoneId: string) =>
+  `proven.vote.${userId}.${campaignId}.${milestoneId}`;
+
+function savedChoice(userId: string, campaignId: string, milestoneId: string): VoteChoice | null {
+  try {
+    const v = window.localStorage.getItem(voteKey(userId, campaignId, milestoneId));
+    return v === 'approve' || v === 'reject' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- Row shapes (as stored) ----------------------------------------------
 
 export interface ProfileRow {
   id: string;
   name: string;
   initials: string;
-  email: string;
+  email?: string;
   role: UserAccount['role'];
   affiliation: string;
   club_id: string | null;
@@ -154,7 +171,7 @@ export interface BackingRow {
 export interface VoteRow {
   campaign_id: string;
   milestone_id: string;
-  choice: VoteChoice;
+  choice: VoteChoice | null;
   proof_id: string | null;
 }
 
@@ -182,7 +199,7 @@ export function toUser(r: ProfileRow): UserAccount {
     id: r.id,
     name: r.name,
     initials: r.initials,
-    email: r.email,
+    email: r.email ?? '',
     role: r.role,
     affiliation: r.affiliation,
     clubId: r.club_id ?? undefined,
@@ -339,8 +356,8 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
   const uid = userId ?? '__nobody__';
   const [users, me, clubs, campaigns, myBackings, auditBackings, myVotes, updates, states] = await Promise.all([
     // Test accounts, plus every staff advisor: a wallet account given the advisor role must be choosable.
-    rows<ProfileRow>(s.from('profiles').select('*').or('is_demo.eq.true,role.eq.advisor').order('sort')),
-    rows<ProfileRow>(s.from('profiles').select('*').eq('id', uid)),
+    rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).or('is_demo.eq.true,role.eq.advisor').order('sort')),
+    rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).eq('id', uid)),
     rows<ClubRow>(s.from('clubs').select('*')),
     rows<CampaignRow>(
       s.from('campaigns').select('*, milestones(*), escrow_drafts(*)').order('created_at', { ascending: false }),
@@ -349,7 +366,9 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
     rows<BackingRow>(
       s.from('backings').select('*').eq('campaign_id', AUDIT_CAMPAIGN_ID).order('sort').order('created_at'),
     ),
-    rows<VoteRow>(s.from('votes').select('*').eq('user_id', uid)),
+    rows<Omit<VoteRow, 'choice'>>(s.rpc('my_votes', { p_user: uid })).then((votes) =>
+      votes.map((v) => ({ ...v, choice: savedChoice(uid, v.campaign_id, v.milestone_id) })),
+    ),
     rows<UpdateRow>(
       s.from('updates').select('*').or(`user_id.is.null,user_id.eq.${uid}`).order('created_at', { ascending: false }),
     ),
@@ -413,8 +432,13 @@ export const remote = {
     choice: VoteChoice,
     tally: { approvePercent: number; rejectPercent: number; notVotedPercent: number },
     proofId: string,
-  ) =>
-    call('cast_vote', {
+  ) => {
+    try {
+      window.localStorage.setItem(voteKey(userId, campaignId, milestoneId), choice);
+    } catch {
+      // Private mode: the choice just isn't remembered here.
+    }
+    return call('cast_vote', {
       p_campaign: campaignId,
       p_milestone: milestoneId,
       p_user: userId,
@@ -423,7 +447,8 @@ export const remote = {
       p_reject: tally.rejectPercent,
       p_not_voted: tally.notVotedPercent,
       p_proof: proofId,
-    }),
+    });
+  },
   setUpdateState: (updateId: string, userId: string, read: boolean, claimed: boolean) =>
     call('set_update_state', { p_update: updateId, p_user: userId, p_read: read, p_claimed: claimed }),
   markAllRead: (userId: string) => call('mark_all_updates_read', { p_user: userId }),
@@ -459,7 +484,7 @@ export const remote = {
   /** The profile that already uses this wallet address, if any. */
   profileByWallet: async (address: string): Promise<UserAccount | null> => {
     const found = await rows<ProfileRow>(
-      db().from('profiles').select('*').eq('wallet_address', address).order('sort').order('created_at').limit(1),
+      db().from('profiles').select(PROFILE_COLUMNS).eq('wallet_address', address).order('sort').order('created_at').limit(1),
     );
     return found[0] ? toUser(found[0]) : null;
   },

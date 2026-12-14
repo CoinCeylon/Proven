@@ -22,11 +22,11 @@ export function AdvisorEvidenceQueue() {
           <li key={`${campaign.id}-${milestone.id}`} className="proven-surface rounded-[24px] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-[13px] font-semibold text-[var(--muted)]">{campaign.title}</div>
+                <div className="text-[14px] font-semibold text-[var(--muted)]">{campaign.title}</div>
                 <div className="mt-1 text-[18px] font-extrabold">
                   Milestone {milestone.number}: {milestone.title}
                 </div>
-                <div className="mt-1 text-[13px] text-[var(--muted)]">
+                <div className="mt-1 text-[14px] text-[var(--muted)]">
                   Fingerprint{' '}
                   <code className="font-mono-code text-[var(--text)]">
                     {milestone.evidenceFingerprint ?? 'Unavailable'}
@@ -38,7 +38,7 @@ export function AdvisorEvidenceQueue() {
               <button
                 type="button"
                 onClick={() => toggleAdvisorApproval(campaign.id, milestone.id)}
-                className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-extrabold transition-colors ${
+                className={`inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-[14px] font-extrabold transition-colors ${
                   milestone.advisorSigned
                     ? 'bg-[var(--lime-tint)] text-[var(--lime)]'
                     : 'bg-[var(--lime)] text-[var(--lime-ink)]'

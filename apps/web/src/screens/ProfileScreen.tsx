@@ -4,6 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { CalloutCard } from '@/components/CalloutCard';
 import { AdvisorRequestDialog } from '@/components/AdvisorRequestDialog';
 import { CopyButton } from '@/components/CopyButton';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -78,7 +79,7 @@ export function ProfileScreen() {
         <button
           type="button"
           onClick={openSignIn}
-          className="inline-flex min-h-[42px] cursor-pointer items-center rounded-full bg-[var(--surface-2)] px-4 text-[13px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
+          className="inline-flex min-h-[42px] cursor-pointer items-center rounded-full bg-[var(--surface-2)] px-4 text-[14px] font-bold text-[var(--text)] hover:bg-[var(--surface-3)]"
         >
           Switch wallet
         </button>
@@ -101,9 +102,9 @@ export function ProfileScreen() {
                 <div className="mt-0.5 text-[14px] text-[var(--muted)]">
                   {currentUser.affiliation}
                 </div>
-                <div className="mt-1 text-[13px] text-[var(--muted)]">
-                  {currentUser.email}
-                </div>
+                {currentUser.email && !currentUser.email.endsWith('@wallet') ? (
+                  <div className="mt-1 text-[14px] text-[var(--muted)]">{currentUser.email}</div>
+                ) : null}
               </div>
             </div>
           </section>
@@ -113,7 +114,7 @@ export function ProfileScreen() {
               <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
                 Wallet
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[12px] font-bold text-[var(--lime)]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lime-tint)] px-3 py-1 text-[13px] font-bold text-[var(--lime)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />
                 {cardanoEnabled ? 'Preprod wallet' : 'Test wallet'}
               </span>
@@ -130,7 +131,7 @@ export function ProfileScreen() {
                 </span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-2">
-                <code className="font-mono-code truncate text-[13px] text-[var(--muted)]">
+                <code className="font-mono-code truncate text-[14px] text-[var(--muted)]">
                   {currentUser.walletAddress}
                 </code>
                 <CopyButton
@@ -140,7 +141,14 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <p className="mt-4 text-sm text-[var(--muted)]">{cardanoEnabled ? 'Connect Lace or Eternl on the Preprod test network.' : 'Choose a wallet provider.'}</p>
+            {cardanoEnabled ? (
+              // The wallet is the account: switching it here would move the account to another wallet unsigned.
+              <p className="mt-4 text-sm text-[var(--muted)]">
+                This wallet is your account. To use another wallet, sign out and sign in with it.
+              </p>
+            ) : (
+            <>
+            <p className="mt-4 text-sm text-[var(--muted)]">Choose a wallet provider.</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['Lace', 'Eternl', 'Campus Wallet'] as const).map((provider) => {
                 const active = currentUser.walletProvider === provider;
@@ -151,7 +159,7 @@ export function ProfileScreen() {
                     aria-pressed={active}
                     disabled={connecting !== null}
                     onClick={() => void handleConnect(provider)}
-                    className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-[13px] font-bold transition-colors ${
+                    className={`min-h-11 cursor-pointer rounded-xl px-3.5 text-[14px] font-bold transition-colors ${
                       active
                         ? 'bg-[var(--text)] text-[var(--lime-ink)]'
                         : 'bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--surface-3)]'
@@ -167,6 +175,8 @@ export function ProfileScreen() {
                 {walletError}
               </p>
             ) : null}
+            </>
+            )}
           </section>
         </div>
 
@@ -214,10 +224,14 @@ export function ProfileScreen() {
           </CalloutCard>
 
           <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6">
+            <ThemeSwitch className="max-w-sm" />
+          </section>
+
+          <section className="proven-surface rounded-2xl border border-[var(--border-subtle)] p-5 sm:p-6">
             <h2 className="text-[20px] font-extrabold tracking-[-0.02em]">
               Notification preferences
             </h2>
-            <p className="mt-1 text-[13px] text-[var(--muted)]">
+            <p className="mt-1 text-[14px] text-[var(--muted)]">
               Set your notification preferences.
             </p>
 
@@ -255,12 +269,12 @@ export function ProfileScreen() {
                       <span className="block text-[14px] font-extrabold">
                         {pref.label}
                       </span>
-                      <span className="block text-[12px] text-[var(--muted)]">
+                      <span className="block text-[13px] text-[var(--muted)]">
                         {pref.hint}
                       </span>
                     </span>
                     <span
-                      className={`inline-flex h-7 items-center gap-1 rounded-full px-3 text-[12px] font-extrabold ${
+                      className={`inline-flex h-7 items-center gap-1 rounded-full px-3 text-[13px] font-extrabold ${
                         enabled
                           ? 'bg-[var(--lime-tint)] text-[var(--lime)]'
                           : 'bg-[var(--surface-3)] text-[var(--muted)]'
