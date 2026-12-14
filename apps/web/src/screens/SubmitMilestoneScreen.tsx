@@ -15,7 +15,7 @@ import {
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { Campaign, EvidenceFile, Milestone } from '@/data/types';
 import { formatRs, shortFingerprint } from '@/lib/format';
-import { computeFileFingerprint } from '@/lib/hash';
+import { computeFileFingerprint, sameEvidence } from '@/lib/hash';
 import { useAppState } from '@/state/useAppState';
 
 const VOTING_PERIODS: (3 | 5 | 7)[] = [3, 5, 7];
@@ -47,7 +47,10 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const canOpenVote = files === milestone.evidenceFiles && milestone.advisorSigned;
+  const [saving, setSaving] = useState(false);
+  // Compared by hash, so the list reloaded from the database still counts as the signed one.
+  const unchanged = sameEvidence(files, milestone.evidenceFiles);
+  const canOpenVote = unchanged && milestone.advisorSigned;
   const [votingDays, setVotingDays] = useState<3 | 5 | 7>(milestone.votingDays);
   const [dragging, setDragging] = useState(false);
 
@@ -97,16 +100,23 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
     setFiles((prev) => prev.filter((f) => f.id !== fileId));
   }
 
-  function handleSubmit() {
-    if (!submitMilestoneProof({ campaignId: campaign.id, milestoneId: milestone.id, files, openVote: canOpenVote, votingDays })) {
-      setError('This milestone has changed. Return to the campaign and try again.');
+  async function handleSubmit() {
+    setError('');
+    setNotice('');
+    setSaving(true);
+    try {
+      await submitMilestoneProof({ campaignId: campaign.id, milestoneId: milestone.id, files, openVote: canOpenVote, votingDays });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the evidence. Try again.');
       return;
+    } finally {
+      setSaving(false);
     }
 
     if (canOpenVote) {
       navigate(`/campaigns/${campaign.id}/milestones/${milestone.id}/vote`);
     } else {
-      setNotice('Evidence saved for advisor review.');
+      setNotice('Evidence uploaded and saved. Your advisor can now review and co-sign it.');
     }
   }
 
@@ -258,11 +268,13 @@ function EvidenceForm({ campaign, milestone }: { campaign: Campaign; milestone: 
           <StickyActionBar>
             <button
               type="button"
-              onClick={handleSubmit}
-              disabled={uploading || files.length === 0 || (!canOpenVote && files === milestone.evidenceFiles && votingDays === milestone.votingDays)}
+              onClick={() => void handleSubmit()}
+              disabled={saving || uploading || files.length === 0 || (!canOpenVote && unchanged && votingDays === milestone.votingDays)}
               className="flex h-[58px] w-full cursor-pointer items-center justify-center rounded-full bg-[var(--lime)] text-[17px] font-extrabold text-[var(--lime-ink)] transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {canOpenVote ? 'Open vote for contributors' : 'Save evidence for advisor'}
+              {saving
+                ? canOpenVote ? 'Opening the vote…' : 'Uploading evidence…'
+                : canOpenVote ? 'Open vote for contributors' : 'Save evidence for advisor'}
             </button>
           </StickyActionBar>
         </aside>

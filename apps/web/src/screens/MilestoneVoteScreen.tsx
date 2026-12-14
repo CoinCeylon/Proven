@@ -133,7 +133,7 @@ function Ballot({ campaign, milestone, summary }: { campaign: Campaign; mileston
             </div>
             <div className="mt-1 flex items-center gap-2">
               <span className="font-mono-code text-[15px]">
-                {milestone.evidenceFingerprint ?? 'No fingerprint'}{' '}
+                {milestone.evidenceFingerprint ? shortFingerprint(milestone.evidenceFingerprint) : 'No fingerprint'}{' '}
                 <span className="font-sans font-medium text-[var(--muted)]">
                   · {milestone.evidenceFiles.length} files
                 </span>

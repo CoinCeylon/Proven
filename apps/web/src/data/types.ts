@@ -38,6 +38,10 @@ export interface EvidenceFile {
   sizeLabel?: string;
   file?: File;
   kind: 'pdf' | 'image';
+  /** Storage path, once uploaded: <campaign>/<milestone>/<sha256>.<ext>. */
+  path?: string;
+  /** Public link to the stored file. */
+  url?: string;
 }
 
 export interface VoteSummary {

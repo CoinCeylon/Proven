@@ -27,7 +27,8 @@ import type {
   UserRole,
   VoteChoice,
 } from '@/data/types';
-import { allocateMilestoneFunds, formatRs, shortFingerprint } from '@/lib/format';
+import { allocateMilestoneFunds, formatRs } from '@/lib/format';
+import { evidenceHash, sameEvidence } from '@/lib/hash';
 import { summaryAfterVote, type LiveTally } from '@/lib/voteSummary';
 import {
   AppStateContext,
@@ -397,6 +398,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const toggleAdvisorApproval = useCallback(
     (campaignId: string, milestoneId: string) => {
       if (role !== 'advisor') return;
+      const target = campaignsRef.current.find((c) => c.id === campaignId)?.milestones.find((m) => m.id === milestoneId);
+      // The co-signature names the exact evidence set, by its hash.
+      const hash = target?.evidenceFingerprint;
+      if (!target || !hash || target.status !== 'locked' || target.evidenceFiles.length === 0) return;
       setCampaigns((prev) =>
         prev.map((c) =>
           c.id !== campaignId
@@ -417,28 +422,43 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
               },
         ),
       );
-      sync(() => remote.toggleAdvisor(campaignId, milestoneId));
+      sync((uid) => remote.cosignEvidence(campaignId, milestoneId, uid, hash, !target.advisorSigned));
     },
     [role, sync],
   );
 
   const submitMilestoneProof = useCallback(
-    ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
+    async ({ campaignId, milestoneId, files, openVote, votingDays }: SubmitMilestonePayload) => {
       const campaign = campaigns.find((item) => item.id === campaignId);
       const milestone = campaign?.milestones.find((item) => item.id === milestoneId);
       if (!campaign || !milestone || role !== 'officer' || campaign.clubId !== currentUser?.clubId ||
-        milestone.status !== 'locked' || files.length === 0) return false;
+        milestone.status !== 'locked' || files.length === 0) {
+        throw new Error('This milestone has changed. Return to the campaign and try again.');
+      }
 
-      const signed = files === milestone.evidenceFiles && milestone.advisorSigned;
-      if (openVote && !signed) return false;
+      const unchanged = sameEvidence(files, milestone.evidenceFiles);
+      const signed = unchanged && milestone.advisorSigned;
+      if (openVote && !signed) throw new Error('The advisor has to co-sign this evidence before the vote opens.');
+
+      // New or changed files: upload them and save the draft, so the advisor sees it on any device.
+      let hash = milestone.evidenceFingerprint;
+      let saved = files;
+      if (!unchanged || !hash) {
+        const uid = userIdRef.current;
+        hash = remoteEnabled && uid
+          ? await remote.saveEvidence(campaignId, milestoneId, uid, files)
+          : await evidenceHash(files.map((f) => f.fingerprint));
+      } else {
+        saved = milestone.evidenceFiles;
+      }
 
       setCampaigns((previous) => previous.map((item) => item.id === campaignId ? {
         ...item,
         milestones: item.milestones.map((entry) => entry.id === milestoneId ? {
           ...entry,
           status: openVote ? 'voting' : 'locked',
-          evidenceFiles: files,
-          evidenceFingerprint: shortFingerprint(files[0].fingerprint),
+          evidenceFiles: saved,
+          evidenceFingerprint: hash,
           advisorSigned: signed,
           advisorSignedAt: signed ? entry.advisorSignedAt : undefined,
           votingDays,
@@ -466,21 +486,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }, ...previous]);
       }
 
-      // Supabase only knows "vote open". Saving evidence as a draft stays on this device.
-      if (openVote) {
-        sync(() => remote.submitMilestoneProof(
-          campaignId,
-          milestoneId,
-          files,
-          shortFingerprint(files[0].fingerprint),
-          true,
-          votingDays,
-        ));
+      // The database opens the vote only for the stored evidence the advisor co-signed (by hash).
+      if (remoteEnabled) {
+        if (openVote && hash) await remote.submitMilestoneProof(campaignId, milestoneId, saved, hash, true, votingDays);
+        void refresh();
       }
-
-      return true;
     },
-    [campaigns, currentUser?.clubId, role, sync],
+    [campaigns, currentUser?.clubId, role, refresh],
   );
 
   const createCampaign = useCallback(

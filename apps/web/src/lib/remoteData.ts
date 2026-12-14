@@ -32,6 +32,29 @@ function db(): SupabaseClient {
 /** The campaign the auditor screen shows. */
 export const AUDIT_CAMPAIGN_ID = 'compsoc-hackathon-2027';
 
+const EXTENSIONS: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/heic': 'heic',
+};
+
+/** The Storage file extension, from the type or else the name. */
+function evidenceExtension(f: EvidenceFile): string {
+  const byType = f.file?.type ? EXTENSIONS[f.file.type] : undefined;
+  const byName = f.name.toLowerCase().split('.').pop() ?? '';
+  return byType ?? (Object.values(EXTENSIONS).includes(byName) ? byName : f.kind === 'pdf' ? 'pdf' : 'jpg');
+}
+
+/** A stored evidence row, as save_evidence keeps it, shown with a link to the file. */
+function toEvidenceFile(f: EvidenceFile & { hash?: string }): EvidenceFile {
+  if (!f.path) return f;
+  const url = db().storage.from('evidence').getPublicUrl(f.path).data.publicUrl;
+  return { id: f.id, name: f.name, kind: f.kind, sizeLabel: f.sizeLabel, fingerprint: f.hash ?? f.fingerprint, path: f.path, url };
+}
+
 /** Profile columns anyone may read. Emails are not public (only admins get them, through admin_people). */
 const PROFILE_COLUMNS =
   'id, name, initials, role, affiliation, club_id, wallet_provider, wallet_address, balance_ada, midnight_commitment_ready, nullifiers_used';
@@ -272,7 +295,7 @@ export function toMilestone(m: MilestoneRow, myVote?: VoteRow): Milestone {
     deadlineLabel: m.deadline_label ?? undefined,
     deadlineAt: timeOf(m.deadline_at),
     evidenceFingerprint: m.evidence_fingerprint ?? undefined,
-    evidenceFiles: m.evidence_files ?? [],
+    evidenceFiles: (m.evidence_files ?? []).map(toEvidenceFile),
     advisorSigned: m.advisor_signed,
     advisorSignedAt: m.advisor_signed_at ?? undefined,
     votingDays: m.voting_days,
@@ -452,8 +475,35 @@ export const remote = {
   setUpdateState: (updateId: string, userId: string, read: boolean, claimed: boolean) =>
     call('set_update_state', { p_update: updateId, p_user: userId, p_read: read, p_claimed: claimed }),
   markAllRead: (userId: string) => call('mark_all_updates_read', { p_user: userId }),
-  toggleAdvisor: (campaignId: string, milestoneId: string) =>
-    call('toggle_advisor_approval', { p_campaign: campaignId, p_milestone: milestoneId }),
+  /** The advisor co-signs (or withdraws from) the evidence set with this hash. */
+  cosignEvidence: (campaignId: string, milestoneId: string, advisorId: string, hash: string, signed: boolean) =>
+    call('cosign_evidence', { p_campaign: campaignId, p_milestone: milestoneId, p_advisor: advisorId, p_hash: hash, p_signed: signed }),
+  /**
+   * Uploads each file to Storage under its own hash, then saves the list as the milestone's evidence.
+   * Returns the evidence hash the database computed.
+   */
+  saveEvidence: async (campaignId: string, milestoneId: string, userId: string, files: EvidenceFile[]): Promise<string> => {
+    const stored = await Promise.all(
+      files.map(async (f) => {
+        const path = f.path ?? `${campaignId}/${milestoneId}/${f.fingerprint}.${evidenceExtension(f)}`;
+        if (!f.path) {
+          if (!f.file) throw new Error(`${f.name} is no longer on this device. Add it again.`);
+          const { error } = await db().storage.from('evidence').upload(path, f.file, { upsert: false, contentType: f.file.type || undefined });
+          // The same file (same hash) is already stored: nothing to do.
+          if (error && !/exists|duplicate/i.test(error.message)) throw new Error(`Could not upload ${f.name}: ${error.message}`);
+        }
+        return { id: f.id, name: f.name, hash: f.fingerprint, path, kind: f.kind, sizeLabel: f.sizeLabel };
+      }),
+    );
+    const { data, error } = await db().rpc('save_evidence', {
+      p_campaign: campaignId,
+      p_milestone: milestoneId,
+      p_user: userId,
+      p_files: stored,
+    });
+    if (error) throw new Error(error.message);
+    return data as string;
+  },
   submitMilestoneProof: (
     campaignId: string,
     milestoneId: string,

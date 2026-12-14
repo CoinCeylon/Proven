@@ -1,5 +1,5 @@
 import { advisorEvidenceQueue } from '@/lib/advisorQueue';
-import { formatRs } from '@/lib/format';
+import { formatRs, shortFingerprint } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 import { EvidenceDownload } from './EvidenceDownload';
 import { CheckIcon } from './Icons';
@@ -29,7 +29,7 @@ export function AdvisorEvidenceQueue() {
                 <div className="mt-1 text-[14px] text-[var(--muted)]">
                   Fingerprint{' '}
                   <code className="font-mono-code text-[var(--text)]">
-                    {milestone.evidenceFingerprint ?? 'Unavailable'}
+                    {milestone.evidenceFingerprint ? shortFingerprint(milestone.evidenceFingerprint) : 'Unavailable'}
                   </code>{' '}
                   · {milestone.evidenceFiles.length} {milestone.evidenceFiles.length === 1 ? 'file' : 'files'} ·{' '}
                   {formatRs(milestone.amountLkr)}
