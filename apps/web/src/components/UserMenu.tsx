@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { UserRole } from '@/data/types';
 import { shortAddress, testAccountsEnabled } from '@/lib/accounts';
 import { useAppState } from '@/state/useAppState';
@@ -214,14 +214,15 @@ export function UserMenu() {
 /** Who is signed in and with which role, at the foot of the sidebar. The address stays in the top bar. */
 export function AccountBadge() {
   const { currentUser } = useAppState();
+  // On the admin pages it only labels the account: a link out would swap the admin menu for the main one.
+  const inAdmin = useLocation().pathname.startsWith('/admin');
   if (!currentUser) return null;
   const admin = currentUser.role === 'admin';
-  return (
-    <Link
-      to="/profile"
-      aria-label={`Signed in as ${currentUser.name}, ${ROLE_LABELS[currentUser.role]}. Open profile`}
-      className="proven-account-badge mt-auto flex min-h-[52px] items-center gap-2.5 rounded-[14px] border border-[var(--desktop-line)] bg-[var(--surface)] px-2.5 py-2 transition-colors hover:bg-[var(--surface-2)]"
-    >
+  const label = `Signed in as ${currentUser.name}, ${ROLE_LABELS[currentUser.role]}`;
+  const box =
+    'proven-account-badge mt-auto flex min-h-[52px] items-center gap-2.5 rounded-[14px] border border-[var(--desktop-line)] bg-[var(--surface)] px-2.5 py-2';
+  const content = (
+    <>
       <span
         aria-hidden="true"
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
@@ -236,6 +237,15 @@ export function AccountBadge() {
           {ROLE_LABELS[currentUser.role]}
         </span>
       </span>
+    </>
+  );
+  return inAdmin ? (
+    <div aria-label={label} role="group" className={box}>
+      {content}
+    </div>
+  ) : (
+    <Link to="/profile" aria-label={`${label}. Open profile`} className={`${box} transition-colors hover:bg-[var(--surface-2)]`}>
+      {content}
     </Link>
   );
 }
