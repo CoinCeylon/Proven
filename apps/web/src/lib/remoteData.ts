@@ -425,8 +425,10 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
     rows<BackingRow>(
       s.from('backings').select('*').eq('campaign_id', AUDIT_CAMPAIGN_ID).order('sort').order('created_at'),
     ),
-    rows<Omit<VoteRow, 'choice'>>(s.rpc('my_votes', { p_user: uid })).then((votes) =>
-      votes.map((v) => ({ ...v, choice: savedChoice(uid, v.campaign_id, v.milestone_id) })),
+    // Refused without a live session (signed out, or the session expired): no votes to show, not a failed load.
+    rows<Omit<VoteRow, 'choice'>>(s.rpc('my_votes', { p_user: uid })).then(
+      (votes) => votes.map((v) => ({ ...v, choice: savedChoice(uid, v.campaign_id, v.milestone_id) })),
+      () => [],
     ),
     rows<UpdateRow>(
       s.from('updates').select('*').or(`user_id.is.null,user_id.eq.${uid}`).order('created_at', { ascending: false }),
