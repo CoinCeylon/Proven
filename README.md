@@ -4,7 +4,7 @@
 
 Crowdfunding for university clubs where backers' money waits in a Cardano escrow and is paid out one milestone at a time, only after the backers vote yes, in private.
 
-> Built by team Genesis Block (University of Moratuwa) for **UniHack 2026** by CoinCeylon. Runs on Cardano **Preprod** and a local **Midnight** network. Testnet only.
+> Built by team Genesis Block (University of Moratuwa) for **UniHack 2026** by CoinCeylon. Runs on Cardano **Preprod** and a standalone **Midnight** network on our server. Testnet only.
 
 ![Proven](docs/cover.png)
 
@@ -50,6 +50,7 @@ A club splits its project into milestones, each worth a share of the money. Back
 - **Advisors are on-chain.** The list of staff advisors is a Cardano registry the escrow reads. A campaign with an advisor who is not on it cannot be created. Changes need the admins' wallet signatures and are public transactions.
 - **Evidence cannot be swapped.** Files are named by their hash and cannot be overwritten. The advisor signs the set's hash, a changed set needs a new signature, and the vote opens only on the signed set.
 - **Votes are private.** Each vote is a zero-knowledge proof on Midnight. The count is public, but not who voted how. The app's database stores only *that* someone voted, never their choice.
+- **A backing counts only once Cardano shows it.** Wallet users must send the transaction that paid, each transaction counts once, and the relayer checks it on Preprod: an escrow output with the campaign's token and id that lists the backer's key. Anything else, or a transaction that never appears, is taken back out.
 - **The wallet is the account.** Signing in is a wallet signature, checked on the server by an Edge Function (COSE_Sign1, Ed25519, and the key must be the address's payment key). It opens a session, and every database function checks the user it acts for against that session.
 - **Personal data stays private.** Emails and advisor requests are readable only through admin-only functions, not with the app's public key.
 
@@ -85,7 +86,7 @@ A club splits its project into milestones, each worth a share of the money. Back
 | Part | Status |
 |---|---|
 | Cardano escrow (v6, with the advisor registry) | ✅ Deployed on Preprod: [registry deploy](https://preprod.cardanoscan.io/transaction/8d47400e056cd0b2c3509629ea6087362e0e4b00a1fb1edc1a65f8f6d5fa9ff5), escrow `addr_test1wzm896sx6zxa44a9chgqadxld2trfvu423f723vdr3fyvsqekadc0` |
-| Midnight vote | ✅ Real zero-knowledge proofs on a local Midnight network |
+| Midnight vote | ✅ Real zero-knowledge proofs on a standalone Midnight network; the live app votes through the vote service on our server |
 | Relayer | ✅ Settles closed votes on Preprod: releases and refunds, never paying twice |
 | Web app | ✅ Live on Vercel: landing page, light and dark themes, wallet sign-in, campaigns, evidence upload, voting, dashboards |
 | Wallet sessions | ✅ Server-checked wallet signature; the database acts only for the signed-in wallet |
@@ -158,7 +159,9 @@ The full Preprod lifecycle: `cd contracts/cardano && npm run e2e` (needs `contra
 ## Honest limitations
 
 - **Testnet only, not audited.**
-- **The relayer and the vote service run on a laptop.** Settlement, voting and admin sign-in need them running; the hosted app cannot reach a vote service over plain http.
+- **Midnight is a standalone network, not Midnight's public testnet.** It runs in Docker on our server with the vote service in front of it. Moving to the public testnet is a configuration change (`MIDNIGHT_NETWORK`).
+- **The relayer runs on a team laptop.** Settlement, payment checks and admin sign-in need it running.
+- **The payment check reads outputs only.** A wallet already listed as a backer could claim a later escrow transaction it did not pay for. Next: also check the transaction's inputs and redeemer.
 - **The relayer holds the advisor's key** so it can sign releases. Next: the advisor signs each release in their own wallet, as they already do for campaign creation.
 - **The vote service sees each voter's secret key** to build the proof. Votes are anonymous on-chain, but whoever runs the service could link them. Next: build the proof on the voter's device.
 - **Some numbers come from the app, not the chain:** campaign totals, contributor counts and the vote percentages shown are what the app recorded. The escrow and the Midnight count are what actually decide payments. Next: the relayer writes totals from the escrow datum and the vote service's count.
