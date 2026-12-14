@@ -4,7 +4,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useAppState } from '@/state/useAppState';
 import { BottomNav } from './BottomNav';
 import { BellIcon, ProvenMark } from './Icons';
-import { UserMenu } from './UserMenu';
+import { AccountBadge, UserMenu } from './UserMenu';
 
 interface AppShellProps {
   title: string;
@@ -60,7 +60,7 @@ export function AppShell({
 
           <BottomNav showOnMobile={showBottomNav} />
 
-          {sidebar ? null : (
+          {sidebar ? <AccountBadge /> : (
             <div className="proven-account flex items-center gap-2">
               <UserMenu />
               {currentUser ? (

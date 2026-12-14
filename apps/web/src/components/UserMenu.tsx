@@ -75,20 +75,15 @@ export function UserMenu() {
       >
         <span
           aria-hidden="true"
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-            currentUser.role === 'admin' ? 'bg-[var(--coral)] text-[var(--bg)]' : 'bg-[var(--lime)] text-[var(--lime-ink)]'
-          }`}
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--lime)] text-[var(--lime-ink)]"
         >
-          {currentUser.role === 'admin' ? <ShieldCheckIcon width={15} height={15} /> : <WalletIcon width={15} height={15} />}
+          <WalletIcon width={15} height={15} />
         </span>
-        {/* Name and role, so it is clear which account (and which permissions) this wallet has. */}
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="hidden max-w-[160px] truncate text-[13px] font-extrabold text-[var(--text)] sm:block">
-            {currentUser.name}
+        <span className="whitespace-nowrap font-mono text-[13px] font-bold text-[var(--text)]">
+          <span className="sm:hidden">
+            {currentUser.walletAddress.slice(0, 6)}…{currentUser.walletAddress.slice(-4)}
           </span>
-          <span className="whitespace-nowrap text-[12px] font-bold text-[var(--muted)] max-sm:text-[13px] max-sm:text-[var(--text)]">
-            {ROLE_LABELS[currentUser.role]}
-          </span>
+          <span className="hidden sm:inline">{shortAddress(currentUser.walletAddress)}</span>
         </span>
       </button>
 
@@ -213,5 +208,34 @@ export function UserMenu() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Who is signed in and with which role, at the foot of the sidebar. The address stays in the top bar. */
+export function AccountBadge() {
+  const { currentUser } = useAppState();
+  if (!currentUser) return null;
+  const admin = currentUser.role === 'admin';
+  return (
+    <Link
+      to="/profile"
+      aria-label={`Signed in as ${currentUser.name}, ${ROLE_LABELS[currentUser.role]}. Open profile`}
+      className="proven-account-badge mt-auto flex min-h-[52px] items-center gap-2.5 rounded-[14px] border border-[var(--desktop-line)] bg-[var(--surface)] px-2.5 py-2 transition-colors hover:bg-[var(--surface-2)]"
+    >
+      <span
+        aria-hidden="true"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+          admin ? 'bg-[var(--coral)] text-[var(--bg)]' : 'bg-[var(--lime)] text-[var(--lime-ink)]'
+        }`}
+      >
+        {admin ? <ShieldCheckIcon width={16} height={16} /> : <WalletIcon width={16} height={16} />}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate text-[14px] font-extrabold text-[var(--text)]">{currentUser.name}</span>
+        <span className={`truncate text-[12px] font-bold ${admin ? 'text-[var(--coral)]' : 'text-[var(--muted)]'}`}>
+          {ROLE_LABELS[currentUser.role]}
+        </span>
+      </span>
+    </Link>
   );
 }

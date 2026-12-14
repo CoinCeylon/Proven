@@ -67,7 +67,7 @@ describe('wallet sign-in popup', () => {
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('a new wallet becomes a contributor, shown by name and role in the menu button', async () => {
+  it('a new wallet becomes a backer, shown by its short address in the menu button', async () => {
     const address = 'addr_test1qnewwallet9xyz42abcd';
     walletMock.connectCardanoWallet.mockResolvedValue({ name: 'lace', address, balanceAda: 77 });
     const user = userEvent.setup();
@@ -80,8 +80,7 @@ describe('wallet sign-in popup', () => {
     expect(walletMock.confirmWalletOwnership).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const menu = await screen.findByRole('button', { name: /account menu/i });
-    expect(menu).toHaveTextContent('Wallet …42abcd');
-    expect(menu).toHaveTextContent('Contributor');
+    expect(menu).toHaveTextContent('addr_test1qne…abcd');
     expect(shortAddress(address)).toBe('addr_test1qne…abcd');
   });
 
