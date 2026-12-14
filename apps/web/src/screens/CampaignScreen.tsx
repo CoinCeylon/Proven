@@ -8,6 +8,7 @@ import { MilestoneBar } from '@/components/MilestoneBar';
 import { RouteMessage } from '@/components/RouteMessage';
 import { StickyActionBar } from '@/components/StickyActionBar';
 import type { MilestoneStatus } from '@/data/types';
+import { explorerTxUrl } from '@/lib/cardano/escrow';
 import { formatRs } from '@/lib/format';
 import { useAppState } from '@/state/useAppState';
 
@@ -187,13 +188,31 @@ export function CampaignScreen() {
                     </Link>
                   </dd>
                 </div>
-                <div>
-                  <dt>Sample escrow address</dt>
-                  <dd className="flex flex-wrap items-center gap-2">
-                    <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
-                    <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
-                  </dd>
-                </div>
+                {campaign.escrowTxHash ? (
+                  <div>
+                    <dt>Escrow on Cardano Preprod</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
+                      <CopyButton value={campaign.escrowAddress} label="Copy escrow address" />
+                      <a
+                        href={explorerTxUrl(campaign.escrowTxHash)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[13px] font-bold text-[var(--periwinkle)] hover:underline"
+                      >
+                        Creation transaction ›
+                      </a>
+                    </dd>
+                  </div>
+                ) : (
+                  <div>
+                    <dt>Sample escrow address</dt>
+                    <dd className="flex flex-wrap items-center gap-2">
+                      <code className="font-mono-code text-[13px] text-[var(--text)]">{campaign.escrowAddress}</code>
+                      <CopyButton value={campaign.escrowAddress} label="Copy sample escrow address" />
+                    </dd>
+                  </div>
+                )}
               </dl>
             </details>
           </section>

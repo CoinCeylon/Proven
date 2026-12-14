@@ -227,6 +227,7 @@ export interface BackingRow {
   is_address: boolean;
   amount_lkr: number;
   tx_hash?: string | null;
+  chain_state?: 'none' | 'checking' | 'confirmed' | 'rejected';
 }
 
 export interface VoteRow {
@@ -385,7 +386,7 @@ export function toAudit(c: CampaignRow, backers: BackingRow[]): AuditRecord {
     campaignId: c.id,
     campaignTitle: c.title,
     officeName: c.audit_office,
-    backers: backers.map((b) => ({
+    backers: backers.filter((b) => b.chain_state !== 'rejected').map((b) => ({
       id: b.id,
       label: b.label,
       isAddress: b.is_address,
@@ -418,7 +419,7 @@ async function rows<T>(q: PromiseLike<{ data: T[] | null; error: { message: stri
 export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
   const s = db();
   const uid = userId ?? '__nobody__';
-  const [users, me, clubs, campaigns, myBackings, auditBackings, myVotes, updates, states] = await Promise.all([
+  const [users, me, clubs, campaigns, myBackings, myVotes, updates, states] = await Promise.all([
     // Test accounts, plus every staff advisor: a wallet account given the advisor role must be choosable.
     rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).or('is_demo.eq.true,role.eq.advisor').order('sort')),
     rows<ProfileRow>(s.from('profiles').select(PROFILE_COLUMNS).eq('id', uid)),
@@ -427,9 +428,6 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
       s.from('campaigns').select('*, milestones(*), escrow_drafts(*)').order('created_at', { ascending: false }),
     ),
     rows<BackingRow>(s.from('backings').select('*').eq('user_id', uid)),
-    rows<BackingRow>(
-      s.from('backings').select('*').eq('campaign_id', AUDIT_CAMPAIGN_ID).order('sort').order('created_at'),
-    ),
     // Refused without a live session (signed out, or the session expired): no votes to show, not a failed load.
     rows<Omit<VoteRow, 'choice'>>(s.rpc('my_votes', { p_user: uid })).then(
       (votes) => votes.map((v) => ({ ...v, choice: savedChoice(uid, v.campaign_id, v.milestone_id) })),
@@ -441,7 +439,14 @@ export async function loadSnapshot(userId: string | null): Promise<Snapshot> {
     rows<UpdateStateRow>(s.from('update_state').select('*').eq('user_id', uid)),
   ]);
 
-  const auditCampaign = campaigns.find((c) => c.id === AUDIT_CAMPAIGN_ID);
+  // The auditor follows the newest campaign that is really on Cardano; the seed campaign only until one is.
+  const auditCampaign =
+    campaigns.find((c) => c.escrow_tx_hash && c.approval === 'live') ?? campaigns.find((c) => c.id === AUDIT_CAMPAIGN_ID);
+  const auditBackings = auditCampaign
+    ? await rows<BackingRow>(
+        s.from('backings').select('*').eq('campaign_id', auditCampaign.id).order('sort').order('created_at'),
+      )
+    : [];
   const now = Date.now();
   return {
     users: users.map(toUser),

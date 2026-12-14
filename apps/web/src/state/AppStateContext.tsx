@@ -39,6 +39,7 @@ import {
 } from './useAppState';
 
 const USER_KEY = 'proven.userId';
+const PREFS_KEY = 'proven.notificationPrefs';
 
 function initialUser(): UserAccount | null {
   // The wallet is the account. Test accounts only start signed in when they are switched on.
@@ -154,18 +155,26 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [userId, refresh]);
 
   useEffect(() => (remoteEnabled ? subscribeToChanges(() => void refresh()) : undefined), [refresh]);
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>({
-    milestoneVotes: true,
-    trancheReleases: true,
-    refundAlerts: true,
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(() => {
+    const defaults: NotificationPrefs = { milestoneVotes: true, trancheReleases: true, refundAlerts: true };
+    try {
+      return { ...defaults, ...JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? '{}') };
+    } catch {
+      return defaults;
+    }
   });
 
   const role: UserRole = currentUser?.role ?? 'backer';
 
-  const unreadCount = useMemo(
-    () => updates.filter((u) => u.unread).length,
-    [updates],
-  );
+  // The badge counts only the kinds of update the user asked to be alerted about; the feed keeps them all.
+  const unreadCount = useMemo(() => {
+    const muted: Partial<Record<string, boolean>> = {
+      Vote: !notificationPrefs.milestoneVotes,
+      Released: !notificationPrefs.trancheReleases,
+      Refund: !notificationPrefs.refundAlerts,
+    };
+    return updates.filter((u) => u.unread && !muted[u.kind]).length;
+  }, [updates, notificationPrefs]);
 
   const signInAsPersona = useCallback(
     (id: string) => {
@@ -261,7 +270,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const toggleNotificationPref = useCallback((key: keyof NotificationPrefs) => {
-    setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+    setNotificationPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      return next;
+    });
   }, []);
 
   const backCampaign = useCallback(
