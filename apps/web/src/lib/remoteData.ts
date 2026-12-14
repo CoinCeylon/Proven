@@ -22,10 +22,46 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const remoteEnabled = Boolean(URL_ && KEY);
 
+// ---- Wallet session -------------------------------------------------------------------------------
+// The wallet-sign-in Edge Function opens a session after checking the wallet's signature. Its token
+// goes with every request as x-user-token, and the database checks it before acting for a user.
+const SESSION_KEY = 'proven.session';
+
+interface StoredUserSession {
+  token: string;
+  profileId: string;
+  expiresAt: number;
+}
+
+export function readUserSession(): StoredUserSession | null {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(SESSION_KEY) ?? 'null') as StoredUserSession | null;
+    return s && s.expiresAt > Date.now() ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearUserSession() {
+  window.localStorage.removeItem(SESSION_KEY);
+}
+
 let client: SupabaseClient | null = null;
 function db(): SupabaseClient {
   if (!URL_ || !KEY) throw new Error('Supabase is not configured');
-  client ??= createClient(URL_, KEY, { auth: { persistSession: false } });
+  client ??= createClient(URL_, KEY, {
+    auth: { persistSession: false },
+    global: {
+      // Read the token on every request, so signing in or out takes effect at once.
+      fetch: (input, init) => {
+        const token = readUserSession()?.token;
+        if (!token) return fetch(input, init);
+        const headers = new Headers(init?.headers);
+        headers.set('x-user-token', token);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
   return client;
 }
 
@@ -438,7 +474,42 @@ async function call(fn: string, args: Record<string, unknown>): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/** SHA-256 hex of a string. */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A fresh session token and the sign-in message the wallet signs for it. */
+export async function newSignInMessage(address: string): Promise<{ token: string; message: string }> {
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const message = `Proven sign-in. Address: ${address}. Session: ${await sha256Hex(token)}. Issued: ${new Date().toISOString()}`;
+  return { token, message };
+}
+
 export const remote = {
+  /** Sends the signed sign-in message; the server checks it and opens a session. Returns the profile. */
+  walletSignIn: async (
+    signed: { token: string; message: string; signature: string; key: string },
+    provider: 'Lace' | 'Eternl',
+  ): Promise<UserAccount> => {
+    const { data, error } = await db().functions.invoke('wallet-sign-in', {
+      body: { message: signed.message, signature: signed.signature, key: signed.key, provider },
+    });
+    if (error) {
+      // The function's own message (bad signature, expired request) is in the response body.
+      const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
+      throw new Error(detail?.error ?? 'Could not sign in. Try again.');
+    }
+    const { profile, expiresAt } = data as { profile: ProfileRow; expiresAt: number };
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify({ token: signed.token, profileId: profile.id, expiresAt }));
+    return toUser(profile);
+  },
+  /** Ends this browser's session on the server, then forgets it here. */
+  endSession: async () => {
+    if (readUserSession()) await db().rpc('end_user_session').then(() => undefined, () => undefined);
+    clearUserSession();
+  },
   backCampaign: (campaignId: string, userId: string, amountLkr: number, method: string, txHash?: string) =>
     call('back_campaign', {
       p_campaign: campaignId,
@@ -511,14 +582,17 @@ export const remote = {
     fingerprint: string,
     advisorSigned: boolean,
     votingDays: number,
+    userId: string,
   ) =>
     call('submit_milestone_proof', {
       p_campaign: campaignId,
       p_milestone: milestoneId,
-      p_files: files,
+      // The database opens the vote on its stored, co-signed files; this list is only for the record.
+      p_files: files.map((f) => ({ name: f.name, hash: f.fingerprint })),
       p_fingerprint: fingerprint,
       p_advisor_signed: advisorSigned,
       p_voting_days: votingDays,
+      p_user: userId,
     }),
   createCampaign: (p: Record<string, unknown>) => call('create_campaign', { p }),
   reviewCampaign: (campaignId: string, advisorId: string, approve: boolean, note: string) =>

@@ -10,7 +10,7 @@ import { mockAdminSnapshot } from '@/data/adminMockData';
 import type { Campaign, MilestoneStatus, UserRole } from '@/data/types';
 import { useAppState } from '@/state/useAppState';
 import { connectWallet, signChallenge, signPartially } from './cip30';
-import { remoteEnabled } from './remoteData';
+import { readUserSession, remoteEnabled } from './remoteData';
 
 // ---- Shapes -----------------------------------------------------------------
 
@@ -346,6 +346,9 @@ function adminDb(): SupabaseClient {
         const headers = new Headers(init?.headers);
         const token = readSession()?.token;
         if (token) headers.set('x-admin-token', token);
+        // The person's own wallet session too: advisor requests and wallet proofs act for them.
+        const userToken = readUserSession()?.token;
+        if (userToken) headers.set('x-user-token', userToken);
         return fetch(input, { ...init, headers });
       },
     },

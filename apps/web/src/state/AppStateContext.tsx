@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { loadSnapshot, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
+import { loadSnapshot, newSignInMessage, readUserSession, remote, remoteEnabled, subscribeToChanges } from '@/lib/remoteData';
 import { cardanoEnabled } from '@/lib/cardano/config';
 import { testAccountsEnabled } from '@/lib/accounts';
 import {
@@ -47,7 +47,9 @@ function initialUser(): UserAccount | null {
   if (!saved) return testAccountsEnabled() && saved === null ? DEMO_USERS[0] : null;
   const known = DEMO_USERS.find((u) => u.id === saved);
   if (known) return testAccountsEnabled() ? known : null;
-  // A wallet account: keep its id and last known name and role, the first load fills in the rest.
+  // A wallet account needs its session; without one (expired, or never opened) sign in again.
+  if (readUserSession()?.profileId !== saved) return null;
+  // Keep its id and last known name and role, the first load fills in the rest.
   const cached = readCachedUser(saved);
   return { ...DEMO_USERS[0], id: saved, name: 'Wallet account', initials: 'W', ...cached };
 }
@@ -180,6 +182,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (cardanoEnabled) {
         const { connectCardanoWallet, confirmWalletOwnership } = await import('@/lib/cardano/wallet');
         wallet = await connectCardanoWallet(provider === 'Lace' ? 'lace' : 'eternl');
+        if (remoteEnabled) {
+          // The server checks the signature and opens a session; the database only acts for that wallet.
+          const signed = await confirmWalletOwnership(newSignInMessage);
+          const user = await remote.walletSignIn(signed, provider);
+          setCurrentUser({ ...user, walletProvider: provider, balanceAda: wallet.balanceAda });
+          return;
+        }
         await confirmWalletOwnership();
       } else {
         wallet = BUILT_IN_WALLETS[provider];
@@ -239,6 +248,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     setCurrentUser(null);
+    if (remoteEnabled) void remote.endSession();
     if (cardanoEnabled) void import('@/lib/cardano/wallet').then((w) => w.disconnectWallet()).catch(() => {});
   }, []);
 
@@ -488,7 +498,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       // The database opens the vote only for the stored evidence the advisor co-signed (by hash).
       if (remoteEnabled) {
-        if (openVote && hash) await remote.submitMilestoneProof(campaignId, milestoneId, saved, hash, true, votingDays);
+        const uid = userIdRef.current;
+        if (openVote && hash && uid) await remote.submitMilestoneProof(campaignId, milestoneId, saved, hash, true, votingDays, uid);
         void refresh();
       }
     },
@@ -541,7 +552,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
       // Backers see it (and the "new project" update) once the advisor approves it.
       setCampaigns((prev) => [newCampaign, ...prev]);
-      sync(() => remote.createCampaign({ ...payload, id, clubId: club.id }));
+      sync((uid) => remote.createCampaign({ ...payload, id, clubId: club.id, userId: uid }));
       return id;
     },
     [clubs, currentUser?.clubId, sync, users],

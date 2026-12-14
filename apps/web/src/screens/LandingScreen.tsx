@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { Avatar, AvatarStack } from '@/components/Avatar';
 import {
   ArrowRightIcon,
@@ -16,7 +16,7 @@ import {
   VotesIcon,
   WalletIcon,
 } from '@/components/Icons';
-import { ThemeSwitch } from '@/components/ThemeSwitch';
+import { applyTheme } from '@/lib/theme';
 import { useAppState } from '@/state/useAppState';
 import '@/styles/landing.css';
 
@@ -420,6 +420,12 @@ export function LandingScreen() {
     document.title = 'Proven · Fund the progress, not the promise';
   }, []);
 
+  // The landing page is always light; the saved app theme comes back on sign-in.
+  useLayoutEffect(() => {
+    applyTheme('light');
+    return () => applyTheme();
+  }, []);
+
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
       <div className="px-2 pb-2 sm:px-3 sm:pb-3" style={{ paddingTop: 'var(--safe-top)' }}>
@@ -749,7 +755,7 @@ export function LandingScreen() {
       </main>
 
       <footer style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}>
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-5 pt-10 sm:px-8 md:flex-row md:items-end md:justify-between">
+        <div className="mx-auto max-w-[1240px] px-5 pt-10 sm:px-8">
           <div>
             <span className="flex items-center gap-2.5">
               <ProvenMark className="w-[26px]" />
@@ -763,7 +769,6 @@ export function LandingScreen() {
               . Illustrations: Notionists by Zoish (CC0).
             </p>
           </div>
-          <ThemeSwitch className="w-full max-w-[280px]" />
         </div>
       </footer>
     </div>
